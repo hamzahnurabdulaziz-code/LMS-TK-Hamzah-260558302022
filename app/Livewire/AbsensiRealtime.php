@@ -1,0 +1,245 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\Absensi;
+use App\Models\Kelas;
+use App\Models\Siswa;
+use App\Models\Notifikasi;
+use Carbon\Carbon;
+use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
+
+class AbsensiRealtime extends Component
+{
+    public string $tanggal = '';
+    public string $kelas_id = '';
+    public string $status_filter = '';
+    public string $search = '';
+
+    // Status map: [siswa_id => ['status' => 'hadir', 'keterangan' => '...']]
+    public array $kehadiran = [];
+
+    // Real-time flash toast
+    public string $toastMessage = '';
+    public string $lastSavedAt = '';
+
+    public function mount()
+    {
+        $this->tanggal = request('tanggal', Carbon::now()->toDateString());
+        if (request('kelas_id')) {
+            $this->kelas_id = (string) request('kelas_id');
+        }
+        $this->loadData();
+    }
+
+    public function updatedTanggal()
+    {
+        $this->loadData();
+    }
+
+    public function updatedKelasId()
+    {
+        $this->loadData();
+    }
+
+    public function updatedStatusFilter()
+    {
+        $this->loadData();
+    }
+
+    public function loadData()
+    {
+        $query = Siswa::query()->where('status', 'aktif');
+
+        if (!empty($this->kelas_id)) {
+            $query->where('kelas_id', $this->kelas_id);
+        }
+
+        $siswas = $query->get();
+
+        $absensiMap = Absensi::where('tanggal', $this->tanggal)
+            ->whereIn('siswa_id', $siswas->pluck('id'))
+            ->get()
+            ->keyBy('siswa_id');
+
+        $this->kehadiran = [];
+        foreach ($siswas as $s) {
+            $record = $absensiMap->get($s->id);
+            $rawStatus = $record ? strtolower($record->status_hadir) : 'hadir';
+            $status = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
+
+            $this->kehadiran[$s->id] = [
+                'status' => $status,
+                'keterangan' => $record ? ($record->keterangan ?? '') : '',
+            ];
+        }
+    }
+
+    /**
+     * Ubah status kehadiran siswa secara real-time dan simpan langsung ke database.
+     */
+    public function setStatus(int $siswaId, string $status)
+    {
+        $validStatuses = ['hadir', 'izin', 'sakit', 'alpa'];
+        if (!in_array($status, $validStatuses)) {
+            return;
+        }
+
+        $ket = $this->kehadiran[$siswaId]['keterangan'] ?? '';
+
+        $this->kehadiran[$siswaId]['status'] = $status;
+
+        $absensi = Absensi::updateOrCreate(
+            [
+                'siswa_id' => $siswaId,
+                'tanggal' => $this->tanggal,
+            ],
+            [
+                'status_hadir' => $status,
+                'keterangan' => $ket,
+            ]
+        );
+
+        // Jika siswa ditandai Alpha atau Sakit, kirim notifikasi ke wali murid
+        if (in_array($status, ['alpa', 'sakit'])) {
+            $siswa = Siswa::with('walis')->find($siswaId);
+            if ($siswa && $siswa->walis->isNotEmpty()) {
+                $statusLabel = $status === 'alpa' ? 'Alpha (Tanpa Keterangan)' : 'Sakit';
+                foreach ($siswa->walis as $wali) {
+                    Notifikasi::create([
+                        'user_id' => Auth::id(),
+                        'wali_murid_id' => $wali->id,
+                        'judul' => "Pemberitahuan Presensi: Ananda {$siswa->nama_lengkap}",
+                        'isi' => "Pada tanggal " . Carbon::parse($this->tanggal)->translatedFormat('d F Y') . ", ananda tercatat {$statusLabel}. " . ($ket ? "Keterangan: {$ket}" : ""),
+                        'dibaca_pada' => null,
+                    ]);
+                }
+            }
+        }
+
+        $this->lastSavedAt = now()->format('H:i:s');
+        $this->toastMessage = "Presensi tersimpan otomatis (Real-time)";
+    }
+
+    /**
+     * Simpan keterangan saat kehilangan fokus (wire:model.blur).
+     */
+    public function saveKeterangan(int $siswaId)
+    {
+        $status = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
+        $ket = trim($this->kehadiran[$siswaId]['keterangan'] ?? '');
+
+        Absensi::updateOrCreate(
+            [
+                'siswa_id' => $siswaId,
+                'tanggal' => $this->tanggal,
+            ],
+            [
+                'status_hadir' => $status,
+                'keterangan' => $ket,
+            ]
+        );
+
+        $this->lastSavedAt = now()->format('H:i:s');
+        $this->toastMessage = "Keterangan diperbarui.";
+    }
+
+    /**
+     * Aksi cepat: Tandai semua santri hadir dalam satu klik real-time.
+     */
+    public function setAllHadir()
+    {
+        $query = Siswa::query()->where('status', 'aktif');
+        if (!empty($this->kelas_id)) {
+            $query->where('kelas_id', $this->kelas_id);
+        }
+
+        $siswas = $query->get();
+
+        foreach ($siswas as $s) {
+            $this->kehadiran[$s->id]['status'] = 'hadir';
+
+            Absensi::updateOrCreate(
+                [
+                    'siswa_id' => $s->id,
+                    'tanggal' => $this->tanggal,
+                ],
+                [
+                    'status_hadir' => 'hadir',
+                    'keterangan' => 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',
+                ]
+            );
+        }
+
+        $this->lastSavedAt = now()->format('H:i:s');
+        $this->toastMessage = "Alhamdulillah! Seluruh santri berhasil ditandai Hadir.";
+    }
+
+    public function render()
+    {
+        $kelasList = Kelas::orderBy('nama_kelas')->get();
+
+        $query = Siswa::with('kelasModel')->where('status', 'aktif');
+        if (!empty($this->kelas_id)) {
+            $query->where('kelas_id', $this->kelas_id);
+        }
+        if (!empty($this->search)) {
+            $query->where(function ($q) {
+                $q->where('nama_lengkap', 'like', '%' . $this->search . '%')
+                  ->orWhere('nis', 'like', '%' . $this->search . '%');
+            });
+        }
+
+        $allSiswas = $query->orderBy('nama_lengkap')->get();
+
+        // Pastikan setiap santri terdaftar di array kehadiran agar tidak memicu uninitialized key
+        foreach ($allSiswas as $s) {
+            if (!isset($this->kehadiran[$s->id])) {
+                $this->kehadiran[$s->id] = [
+                    'status' => 'hadir',
+                    'keterangan' => '',
+                ];
+            }
+        }
+
+        // Hitung statistik real-time dari array $this->kehadiran
+        $totalCount = $allSiswas->count();
+        $hadirCount = 0;
+        $izinCount = 0;
+        $sakitCount = 0;
+        $alpaCount = 0;
+
+        foreach ($allSiswas as $s) {
+            $st = $this->kehadiran[$s->id]['status'] ?? 'hadir';
+            if ($st === 'hadir') {
+                $hadirCount++;
+            } elseif ($st === 'izin') {
+                $izinCount++;
+            } elseif ($st === 'sakit') {
+                $sakitCount++;
+            } elseif ($st === 'alpa') {
+                $alpaCount++;
+            }
+        }
+
+        // Filter berdasarkan pill status jika dipilih
+        $filteredSiswas = $allSiswas;
+        if (!empty($this->status_filter)) {
+            $filteredSiswas = $allSiswas->filter(function ($s) {
+                $st = $this->kehadiran[$s->id]['status'] ?? 'hadir';
+                return $st === $this->status_filter;
+            });
+        }
+
+        return view('livewire.absensi-realtime', [
+            'kelasList' => $kelasList,
+            'siswas' => $filteredSiswas,
+            'totalCount' => $totalCount,
+            'hadirCount' => $hadirCount,
+            'izinCount' => $izinCount,
+            'sakitCount' => $sakitCount,
+            'alpaCount' => $alpaCount,
+        ]);
+    }
+}

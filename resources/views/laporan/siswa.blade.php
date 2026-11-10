@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Laporan Data Peserta Didik - TKIT Al-Kautsar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; padding: 0 !important; }
+            @page { margin: 1.5cm; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 sm:p-8 font-sans">
+
+    <!-- Top Action Bar -->
+    <div class="max-w-5xl mx-auto mb-6 no-print flex items-center justify-between">
+        <a href="{{ route('laporan.index') }}" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition">
+            ← Kembali ke Menu Laporan
+        </a>
+        <button onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>Cetak Dokumen (Print / PDF)</span>
+        </button>
+    </div>
+
+    <!-- DOCUMENT SHEET -->
+    <div class="max-w-5xl mx-auto bg-white p-8 sm:p-12 rounded-3xl shadow-lg border border-slate-200 print:shadow-none print:border-none print:p-0">
+        
+        <!-- KOP SURAT RESMI -->
+        <div class="text-center pb-4 border-b-2 border-slate-900 mb-6">
+            <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">YAYASAN PENDIDIKAN ISLAM AL-KAUTSAR</h3>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-wide mt-0.5">TAMAN KANAK-KANAK ISLAM TERPADU (TKIT) AL-KAUTSAR</h1>
+            <p class="text-xs text-slate-600 mt-1">
+                Kompleks Perumahan Al-Kautsar, Kabupaten Bekasi, Jawa Barat | Telp: (021) 8983-4567 | Email: info@tkit-alkautsar.sch.id
+            </p>
+        </div>
+
+        <div class="text-center mb-6">
+            <h2 class="text-base font-extrabold text-slate-900 uppercase underline decoration-2 underline-offset-4">
+                BUKU INDUK / REKAPITULASI DATA PESERTA DIDIK
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">
+                {{ $selectedKelas ? 'Rombel: ' . $selectedKelas->nama_kelas . ' • ' : '' }} Tahun Ajaran 2026/2027 • Tanggal Cetak: {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}
+            </p>
+        </div>
+
+        <table class="w-full text-left text-xs border border-slate-300">
+            <thead class="bg-slate-100 uppercase text-[10px] font-bold text-slate-700">
+                <tr>
+                    <th class="border border-slate-300 p-2 text-center w-8">No</th>
+                    <th class="border border-slate-300 p-2">NIS</th>
+                    <th class="border border-slate-300 p-2">Nama Santri</th>
+                    <th class="border border-slate-300 p-2 text-center">L/P</th>
+                    <th class="border border-slate-300 p-2">Tempat, Tgl Lahir</th>
+                    <th class="border border-slate-300 p-2">Rombel</th>
+                    <th class="border border-slate-300 p-2">Nama Orang Tua</th>
+                    <th class="border border-slate-300 p-2">No. HP Orang Tua</th>
+                    <th class="border border-slate-300 p-2 text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($siswas as $idx => $s)
+                    <tr class="hover:bg-slate-50">
+                        <td class="border border-slate-300 p-2 text-center">{{ $idx + 1 }}</td>
+                        <td class="border border-slate-300 p-2 font-mono font-bold">{{ $s->nis }}</td>
+                        <td class="border border-slate-300 p-2 font-bold">{{ $s->nama_lengkap }}</td>
+                        <td class="border border-slate-300 p-2 text-center">{{ $s->jenis_kelamin }}</td>
+                        <td class="border border-slate-300 p-2">
+                            {{ $s->tempat_lahir }}, {{ $s->tanggal_lahir ? $s->tanggal_lahir->format('d/m/Y') : '-' }}
+                        </td>
+                        <td class="border border-slate-300 p-2">{{ $s->kelasModel->nama_kelas ?? ($s->kelas ?? '-') }}</td>
+                        <td class="border border-slate-300 p-2">{{ $s->nama_ayah ?? $s->nama_ibu ?? '-' }}</td>
+                        <td class="border border-slate-300 p-2">{{ $s->no_telepon_orang_tua ?? '-' }}</td>
+                        <td class="border border-slate-300 p-2 text-center capitalize font-semibold text-emerald-700">
+                            {{ $s->status }}
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <!-- TANDA TANGAN -->
+        <div class="mt-12 pt-6 flex justify-between text-xs text-slate-700">
+            <div>
+                <p>Mengetahui,</p>
+                <p class="font-bold">Ketua Komite Sekolah</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ............................................ )</p>
+            </div>
+            <div class="text-right">
+                <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
+                <p class="font-bold">Kepala Sekolah TKIT Al-Kautsar</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">Ustadzah Hj. Khadijah, M.Pd</p>
+                <p class="text-[11px] text-slate-500">NIP. 198204122008012001</p>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

@@ -2,14 +2,16 @@
 
 namespace App\Livewire;
 
-use App\Models\Siswa;
+use App\Models\AuditLog;
 use App\Models\Guru;
-use App\Models\PerkembanganSiswa;
-use App\Models\Pengumuman;
 use App\Models\Notifikasi;
+use App\Models\Pengumuman;
+use App\Models\PerkembanganSiswa;
+use App\Models\Siswa;
+use App\Models\User;
 use App\Services\GeminiAiService;
-use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Component;
 
 class AiAsistenRealtime extends Component
 {
@@ -54,6 +56,9 @@ class AiAsistenRealtime extends Component
     public string $custom_api_key = '';
     public ?array $connectionResult = null;
 
+    // Concurrency & Duplicate Request Guard
+    public bool $isGenerating = false;
+
     // Navigation & Alerts
     public string $activeTab = 'rapikan'; // 'rapikan' | 'pengumuman' | 'faq' | 'pengaturan'
     public string $successAlert = '';
@@ -83,7 +88,7 @@ class AiAsistenRealtime extends Component
         return [];
     }
 
-    protected $messages = [
+    protected array $messages = [
         'siswa_id.required' => 'Pilih santri terlebih dahulu.',
         'aspek.required' => 'Pilih aspek perkembangan anak.',
         'catatan_kasar.required' => 'Tuliskan poin kasar pengamatan guru di kelas.',
@@ -92,13 +97,19 @@ class AiAsistenRealtime extends Component
         'pengumumanDetail.required' => 'Tuliskan rincian pokok kegiatan pengumuman.',
     ];
 
-    public function mount()
+    public function mount(): void
     {
+        /** @var User|null $user */
+        $user = Auth::user();
+        if (!$user || (!$user->isGuru() && !$user->isAdmin())) {
+            abort(403, 'Akses AI Asisten terbatas untuk Tenaga Pendidik dan Administrator.');
+        }
+
         $this->custom_api_key = session('gemini_api_key', config('services.gemini.key') ?? '');
         $this->aspek = 'Nilai Agama & Moral';
     }
 
-    public function updatedSiswaId($value)
+    public function updatedSiswaId($value): void
     {
         if (!empty($value)) {
             $siswa = Siswa::find($value);
@@ -108,7 +119,7 @@ class AiAsistenRealtime extends Component
         }
     }
 
-    public function setTab(string $tab)
+    public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
         $this->successAlert = '';
@@ -118,7 +129,7 @@ class AiAsistenRealtime extends Component
     // -------------------------------------------------------------
     // FUNGSI TAB 1: ASISTEN GURU RAPIKAN CATATAN
     // -------------------------------------------------------------
-    public function isiContoh(string $pilihanAspek = '')
+    public function isiContoh(string $pilihanAspek = ''): void
     {
         if ($pilihanAspek) {
             $this->aspek = $pilihanAspek;
@@ -137,8 +148,12 @@ class AiAsistenRealtime extends Component
         $this->errorMessage = '';
     }
 
-    public function generate()
+    public function generate(): void
     {
+        if ($this->isGenerating) {
+            return;
+        }
+
         $this->validate([
             'siswa_id' => 'required|exists:siswas,id',
             'aspek' => 'required|string',
@@ -146,35 +161,41 @@ class AiAsistenRealtime extends Component
             'tone' => 'required|in:islami,formal,ringkas',
         ]);
 
+        $this->isGenerating = true;
         $this->successAlert = '';
         $this->errorMessage = '';
 
-        $siswa = Siswa::find($this->siswa_id);
-        if (!$siswa) {
-            $this->errorMessage = 'Santri tidak ditemukan.';
-            return;
-        }
+        try {
+            $siswa = Siswa::find($this->siswa_id);
+            if (!$siswa) {
+                $this->errorMessage = 'Santri tidak ditemukan.';
+                return;
+            }
 
-        $service = app(GeminiAiService::class);
-        $result = $service->rapikanCatatan(
-            $siswa->nama_lengkap,
-            $this->aspek,
-            $this->catatan_kasar,
-            $this->tone,
-            $this->custom_api_key
-        );
+            /** @var GeminiAiService $service */
+            $service = app(GeminiAiService::class);
+            $result = $service->rapikanCatatan(
+                $siswa->nama_lengkap,
+                $this->aspek,
+                $this->catatan_kasar,
+                $this->tone,
+                $this->custom_api_key
+            );
 
-        if (($result['status'] ?? '') === 'success') {
-            $this->outCatatan = $result['catatan_terapikan'];
-            $this->outRekomendasi = $result['rekomendasi_ai'];
-            $this->activeSource = $result['source'] ?? 'pedagogical-engine';
-            $this->activeModel = $result['model'] ?? 'standar';
-        } else {
-            $this->errorMessage = 'Gagal memproses catatan. Silakan coba kembali.';
+            if (($result['status'] ?? '') === 'success') {
+                $this->outCatatan = $result['catatan_terapikan'];
+                $this->outRekomendasi = $result['rekomendasi_ai'];
+                $this->activeSource = $result['source'] ?? 'pedagogical-engine';
+                $this->activeModel = $result['model'] ?? 'standar';
+            } else {
+                $this->errorMessage = 'Gagal memproses catatan. Silakan coba kembali.';
+            }
+        } finally {
+            $this->isGenerating = false;
         }
     }
 
-    public function tolakCatatan()
+    public function tolakCatatan(): void
     {
         $this->outCatatan = '';
         $this->outRekomendasi = '';
@@ -183,7 +204,7 @@ class AiAsistenRealtime extends Component
         $this->successAlert = 'Hasil draf observasi AI telah ditolak/direset.';
     }
 
-    public function simpanKeDatabase()
+    public function simpanKeDatabase(): void
     {
         if (empty($this->outCatatan)) {
             $this->errorMessage = 'Belum ada catatan yang dirapikan.';
@@ -196,9 +217,11 @@ class AiAsistenRealtime extends Component
             return;
         }
 
+        /** @var User|null $user */
+        $user = Auth::user();
         $guruId = null;
-        if (Auth::user() && Auth::user()->isGuru()) {
-            $guru = Guru::where('user_id', Auth::id())->first();
+        if ($user && $user->isGuru()) {
+            $guru = Guru::where('user_id', $user->id)->first();
             $guruId = $guru?->id;
         }
         if (!$guruId) {
@@ -240,7 +263,7 @@ class AiAsistenRealtime extends Component
     // -------------------------------------------------------------
     // FUNGSI TAB 2: ASISTEN PENGUMUMAN SEKOLAH
     // -------------------------------------------------------------
-    public function isiContohPengumuman()
+    public function isiContohPengumuman(): void
     {
         $this->pengumumanKategori = 'Kegiatan';
         $this->pengumumanTopik = 'Tadabbur Alam & Outing Class Kebun Raya';
@@ -249,8 +272,12 @@ class AiAsistenRealtime extends Component
         $this->errorMessage = '';
     }
 
-    public function susunPengumuman()
+    public function susunPengumuman(): void
     {
+        if ($this->isGenerating) {
+            return;
+        }
+
         $this->validate([
             'pengumumanTopik' => 'required|string|min:4',
             'pengumumanDetail' => 'required|string|min:5',
@@ -258,29 +285,35 @@ class AiAsistenRealtime extends Component
             'pengumumanTarget' => 'required|in:Semua,Wali Murid,Guru',
         ]);
 
+        $this->isGenerating = true;
         $this->successAlert = '';
         $this->errorMessage = '';
 
-        $service = app(GeminiAiService::class);
-        $result = $service->susunPengumuman(
-            $this->pengumumanKategori,
-            $this->pengumumanTopik,
-            $this->pengumumanDetail,
-            $this->pengumumanTarget,
-            $this->custom_api_key
-        );
+        try {
+            /** @var GeminiAiService $service */
+            $service = app(GeminiAiService::class);
+            $result = $service->susunPengumuman(
+                $this->pengumumanKategori,
+                $this->pengumumanTopik,
+                $this->pengumumanDetail,
+                $this->pengumumanTarget,
+                $this->custom_api_key
+            );
 
-        if (($result['status'] ?? '') === 'success') {
-            $this->outPengumumanJudul = $result['judul'];
-            $this->outPengumumanIsi = $result['isi'];
-            $this->pengumumanSource = $result['source'] ?? 'gemini-ai';
-            $this->pengumumanModel = $result['model'] ?? 'gemini';
-        } else {
-            $this->errorMessage = 'Gagal menyusun pengumuman. Silakan coba kembali.';
+            if (($result['status'] ?? '') === 'success') {
+                $this->outPengumumanJudul = $result['judul'];
+                $this->outPengumumanIsi = $result['isi'];
+                $this->pengumumanSource = $result['source'] ?? 'gemini-ai';
+                $this->pengumumanModel = $result['model'] ?? 'gemini';
+            } else {
+                $this->errorMessage = 'Gagal menyusun pengumuman. Silakan coba kembali.';
+            }
+        } finally {
+            $this->isGenerating = false;
         }
     }
 
-    public function tolakPengumuman()
+    public function tolakPengumuman(): void
     {
         $this->outPengumumanJudul = '';
         $this->outPengumumanIsi = '';
@@ -289,7 +322,7 @@ class AiAsistenRealtime extends Component
         $this->successAlert = 'Draf pengumuman AI telah dibatalkan.';
     }
 
-    public function simpanPengumuman()
+    public function simpanPengumuman(): void
     {
         if (empty($this->outPengumumanJudul) || empty($this->outPengumumanIsi)) {
             $this->errorMessage = 'Belum ada draf pengumuman untuk disimpan.';
@@ -307,7 +340,7 @@ class AiAsistenRealtime extends Component
             'is_active' => true,
         ]);
 
-        \App\Models\AuditLog::log('create', 'pengumumans', $pengumuman->id, "Penerbitan pengumuman via AI Asisten: {$pengumuman->judul}");
+        AuditLog::log('create', 'pengumumans', $pengumuman->id, "Penerbitan pengumuman via AI Asisten: {$pengumuman->judul}");
 
         $this->successAlert = "Alhamdulillah! Pengumuman '{$pengumuman->judul}' berhasil diterbitkan dan siap dibaca oleh sasaran penerima ({$this->pengumumanTarget}).";
     }
@@ -315,31 +348,41 @@ class AiAsistenRealtime extends Component
     // -------------------------------------------------------------
     // FUNGSI TAB 3: INFORMASI SEKOLAH & FAQ
     // -------------------------------------------------------------
-    public function isiContohFaq(string $pertanyaan)
+    public function isiContohFaq(string $pertanyaan): void
     {
         $this->pertanyaanFaq = $pertanyaan;
         $this->errorMessage = '';
     }
 
-    public function tanyaFaq()
+    public function tanyaFaq(): void
     {
+        if ($this->isGenerating) {
+            return;
+        }
+
         if (empty(trim($this->pertanyaanFaq))) {
             $this->errorMessage = 'Tuliskan pertanyaan seputar layanan atau informasi TKIT Al-Kautsar.';
             return;
         }
 
+        $this->isGenerating = true;
         $this->errorMessage = '';
         $this->successAlert = '';
 
-        $service = app(GeminiAiService::class);
-        $result = $service->tanyaFaqSekolah($this->pertanyaanFaq, $this->custom_api_key);
+        try {
+            /** @var GeminiAiService $service */
+            $service = app(GeminiAiService::class);
+            $result = $service->tanyaFaqSekolah($this->pertanyaanFaq, $this->custom_api_key);
 
-        $this->jawabanFaq = $result['jawaban'] ?? '';
-        $this->faqSource = $result['source'] ?? 'faq-engine';
-        $this->faqModel = $result['model'] ?? 'gemini';
+            $this->jawabanFaq = $result['jawaban'] ?? '';
+            $this->faqSource = $result['source'] ?? 'faq-engine';
+            $this->faqModel = $result['model'] ?? 'gemini';
+        } finally {
+            $this->isGenerating = false;
+        }
     }
 
-    public function resetFaq()
+    public function resetFaq(): void
     {
         $this->pertanyaanFaq = '';
         $this->jawabanFaq = '';
@@ -350,8 +393,9 @@ class AiAsistenRealtime extends Component
     // -------------------------------------------------------------
     // FUNGSI TAB 4: UJI KONEKSI & PENGATURAN API KEY
     // -------------------------------------------------------------
-    public function testConnection()
+    public function testConnection(): void
     {
+        /** @var GeminiAiService $service */
         $service = app(GeminiAiService::class);
         $this->connectionResult = $service->testConnection($this->custom_api_key);
 
@@ -367,7 +411,7 @@ class AiAsistenRealtime extends Component
         }
     }
 
-    public function saveApiKeyToSession()
+    public function saveApiKeyToSession(): void
     {
         if (empty(trim($this->custom_api_key))) {
             session()->forget('gemini_api_key');

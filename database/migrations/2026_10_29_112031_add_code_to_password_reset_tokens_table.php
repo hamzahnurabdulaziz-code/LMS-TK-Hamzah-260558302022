@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('password_reset_tokens', function (Blueprint $table) {
-            //
+            if (!Schema::hasColumn('password_reset_tokens', 'code')) {
+                $table->string('code')->nullable()->after('token');
+            }
         });
     }
 
@@ -22,7 +24,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('password_reset_tokens', function (Blueprint $table) {
-            //
+            if (Schema::hasColumn('password_reset_tokens', 'code')) {
+                $table->dropColumn('code');
+            }
         });
     }
 };

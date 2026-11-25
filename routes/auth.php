@@ -1,59 +1,73 @@
 <?php
 
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\ConfirmablePasswordController;
-use App\Http\Controllers\Auth\EmailVerificationNotificationController;
-use App\Http\Controllers\Auth\EmailVerificationPromptController;
-use App\Http\Controllers\Auth\NewPasswordController;
-use App\Http\Controllers\Auth\PasswordController;
-use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\RegisteredUserController;
-use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Livewire\Actions\AuthAction;
+use App\Livewire\Actions\ProfileAction;
+use App\Livewire\Profile\ChangePassword;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Authentication Routes (TKIT Al-Kautsar)
+|--------------------------------------------------------------------------
+|
+| Rute autentikasi akun berbasis Livewire: Login, Registrasi, Lupa/Reset Password,
+| Verifikasi Email, Konfirmasi Password, Pembaruan Password Mandiri,
+| dan Signed URL Verifikasi Perubahan Email.
+|
+*/
+
 Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
+    Route::get('register', [AuthAction::class, 'showRegister'])
         ->name('register');
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post('register', [AuthAction::class, 'register']);
 
-    Route::get('login', [AuthenticatedSessionController::class, 'create'])
+    Route::get('login', [AuthAction::class, 'showLogin'])
         ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post('login', [AuthAction::class, 'login']);
 
-    Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
+    Route::get('forgot-password', [AuthAction::class, 'showForgotPassword'])
         ->name('password.request');
 
-    Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+    Route::post('forgot-password', [AuthAction::class, 'sendResetLinkEmail'])
         ->name('password.email');
 
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
+    Route::get('reset-password/{token}', [AuthAction::class, 'showResetPassword'])
         ->name('password.reset');
 
-    Route::post('reset-password', [NewPasswordController::class, 'store'])
+    Route::post('reset-password', [AuthAction::class, 'resetPassword'])
         ->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('verify-email', EmailVerificationPromptController::class)
+    Route::get('verify-email', [AuthAction::class, 'showVerificationPrompt'])
         ->name('verification.notice');
 
-    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
+    Route::get('verify-email/{id}/{hash}', [AuthAction::class, 'verifyEmail'])
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
 
-    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+    Route::post('email/verification-notification', [AuthAction::class, 'sendVerificationNotification'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
 
-    Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
+    Route::get('confirm-password', [AuthAction::class, 'showConfirmPassword'])
         ->name('password.confirm');
 
-    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+    Route::post('confirm-password', [AuthAction::class, 'confirmPassword']);
 
-    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    Route::put('password', [AuthAction::class, 'updatePassword'])->name('password.update');
 
-    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
+    // Change Password (Dedicated UI dengan Eye Toggle & Validasi Keamanan)
+    Route::get('change-password', ChangePassword::class)->name('password.change');
+    Route::put('change-password', [AuthAction::class, 'changePassword'])->name('password.change.update');
+
+    Route::post('logout', [AuthAction::class, 'logout'])
         ->name('logout');
 });
+
+// Verifikasi perubahan alamat email (Signed URL - dapat diakses langsung dari tautan inbox email)
+Route::get('/profile/email/verify/{user}', [ProfileAction::class, 'verifyEmailChange'])
+    ->middleware(['signed'])
+    ->name('profile.email.verify');

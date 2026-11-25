@@ -15,7 +15,7 @@ return new class extends Migration
         if (!Schema::hasTable('tahun_ajarans')) {
             Schema::create('tahun_ajarans', function (Blueprint $table) {
                 $table->id();
-                $table->string('nama', 20)->unique(); // Contoh: 2026/2027
+                $table->string('nama', 60)->unique(); // Contoh: 2026/2027 atau 2026/2027 Semester Ganjil
                 $table->string('status', 20)->default('aktif'); // aktif, arsip, mendatang
                 $table->date('tanggal_mulai')->nullable();
                 $table->date('tanggal_selesai')->nullable();

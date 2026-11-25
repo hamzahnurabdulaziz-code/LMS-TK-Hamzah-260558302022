@@ -1,0 +1,53 @@
+# ==============================================================================
+# NETLIFY DEPLOYMENT CONFIGURATION - TKIT AL-KAUTSAR
+# ==============================================================================
+# Netlify adalah platform hosting Jamstack & Edge Network statis.
+# Netlify TIDAK menjalankan PHP-FPM secara native.
+#
+# Terdapat 2 opsi arsitektur:
+# 1. Option A (Static Asset Host / Demo Frontend):
+#    Netlify menyajikan aset statis hasil Vite (CSS, JS, images, fonts).
+# 2. Option B (Netlify Edge Gateway & Reverse Proxy - Direkomendasikan):
+#    Netlify berfungsi sebagai CDN edge, SSL terminator, DDoS shield, dan
+#    me-reverse proxy seluruh permintaan dinamis ke backend Laravel (Render/Railway/VPS).
+# ==============================================================================
+
+[build]
+  publish = "public"
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Header Keamanan Produksi
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Caching Optimal untuk Aset Vite
+[[headers]]
+  for = "/build/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# ==============================================================================
+# OPTION B: REVERSE PROXY KE BACKEND UTAMA (RENDER / RAILWAY / VPS)
+# Aktifkan blok di bawah jika ingin Netlify menjadi custom domain gateway:
+# ==============================================================================
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://backend-tkit.up.railway.app/api/:splat"
+#   status = 200
+#   force = true
+#   headers = { X-From = "Netlify-Edge" }
+#
+# [[redirects]]
+#   from = "/*"
+#   to = "https://backend-tkit.up.railway.app/:splat"
+#   status = 200
+#   force = false

@@ -36,10 +36,14 @@ return [
     ],
 
     'gemini' => [
-        'key' => env('GEMINI_API_KEY', env('GOOGLE_GENAI_API_KEY')),
+        'key' => env('GEMINI_API_KEY') ?: env('GOOGLE_GENAI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
-        'timeout' => env('AI_REQUEST_TIMEOUT', 15),
-        'enabled' => env('AI_ENABLED', true),
+        'timeout' => (int) env('AI_REQUEST_TIMEOUT', 15),
+        'enabled' => (bool) env('AI_ENABLED', true),
+    ],
+
+    'monitoring' => [
+        'token' => env('MONITORING_SECRET_TOKEN'),
     ],
 
 ];

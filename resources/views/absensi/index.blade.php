@@ -22,6 +22,6 @@
     </x-slot>
 
     <!-- LIVEWIRE REAL-TIME ATTENDANCE COMPONENT -->
-    <livewire:absensi-realtime />
+    <livewire:absensi.index />
 
 </x-app-layout>

@@ -1,0 +1,22 @@
+# Dockerfile for Vercel Container Deployment
+FROM php:8.3-cli-alpine
+
+RUN apk add --no-cache \
+    curl \
+    unzip \
+    libpng-dev \
+    libzip-dev \
+    oniguruma-dev \
+    && docker-php-ext-install \
+        pdo_mysql \
+        mbstring \
+        zip \
+        bcmath
+
+WORKDIR /var/task
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["php", "-S", "0.0.0.0:3000", "-t", "public"]

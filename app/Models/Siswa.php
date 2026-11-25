@@ -89,6 +89,21 @@ class Siswa extends Model
         ];
     }
 
+    // Mutator untuk kompatibilitas mode ketat MySQL (L/P vs Laki-laki/Perempuan)
+    public function setJenisKelaminAttribute(?string $value): void
+    {
+        if ($value !== null) {
+            $normalized = strtolower(trim($value));
+            if (in_array($normalized, ['l', 'laki-laki', 'laki', 'male', 'ikhwan'], true)) {
+                $value = 'L';
+            } elseif (in_array($normalized, ['p', 'perempuan', 'wanita', 'female', 'akhwat'], true)) {
+                $value = 'P';
+            }
+        }
+
+        $this->attributes['jenis_kelamin'] = $value;
+    }
+
     // Accessor for ERD compatibility
     public function getNamaAttribute()
     {

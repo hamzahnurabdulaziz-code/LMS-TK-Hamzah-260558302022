@@ -77,7 +77,11 @@ class AppServiceProvider extends ServiceProvider
             $user = auth()->user();
             $unreadNotifCount = 0;
             $headerNotifikasis = collect();
-            $headerPengumumans = \App\Models\Pengumuman::where('is_active', true)->latest('tanggal_publish')->take(4)->get();
+
+            $pengumumanQuery = \App\Models\Pengumuman::query();
+            $service = app(\App\Services\PengumumanService::class);
+            $service->filterForUser($pengumumanQuery, $user);
+            $headerPengumumans = $pengumumanQuery->where('is_active', true)->latest('tanggal_publish')->take(4)->get();
 
             if ($user) {
                 if ($user->isWaliMurid() && $user->wali) {

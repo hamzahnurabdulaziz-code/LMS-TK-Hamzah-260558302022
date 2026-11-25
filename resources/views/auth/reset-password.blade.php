@@ -42,20 +42,14 @@
             <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                 Kata Sandi Baru <span class="text-rose-500">*</span>
             </label>
-            <div class="relative">
-                <input id="password"
-                       type="password"
-                       name="password"
-                       required
-                       autocomplete="new-password"
-                       placeholder="Minimal 8 karakter..."
-                       class="w-full px-4 py-2.5 pe-10 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition shadow-xs text-slate-800 @error('password') border-rose-400 bg-rose-50/30 @enderror">
-                <button type="button"
-                        onclick="toggleVisibility('password', this)"
-                        class="absolute inset-y-0 right-0 pe-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-hidden">
-                    <span class="text-sm">👁️</span>
-                </button>
-            </div>
+            <x-forms.password-input
+                id="password"
+                name="password"
+                required
+                autocomplete="new-password"
+                placeholder="Minimal 8 karakter..."
+                :error="$errors->has('password')"
+            />
             @error('password')
                 <p class="text-xs text-rose-600 font-semibold mt-1.5 flex items-center gap-1">
                     <span>⚠️</span> <span>{{ $message }}</span>
@@ -68,20 +62,14 @@
             <label for="password_confirmation" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                 Konfirmasi Kata Sandi Baru <span class="text-rose-500">*</span>
             </label>
-            <div class="relative">
-                <input id="password_confirmation"
-                       type="password"
-                       name="password_confirmation"
-                       required
-                       autocomplete="new-password"
-                       placeholder="Ketik ulang kata sandi baru..."
-                       class="w-full px-4 py-2.5 pe-10 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition shadow-xs text-slate-800 @error('password_confirmation') border-rose-400 bg-rose-50/30 @enderror">
-                <button type="button"
-                        onclick="toggleVisibility('password_confirmation', this)"
-                        class="absolute inset-y-0 right-0 pe-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-hidden">
-                    <span class="text-sm">👁️</span>
-                </button>
-            </div>
+            <x-forms.password-input
+                id="password_confirmation"
+                name="password_confirmation"
+                required
+                autocomplete="new-password"
+                placeholder="Ketik ulang kata sandi baru..."
+                :error="$errors->has('password_confirmation')"
+            />
             @error('password_confirmation')
                 <p class="text-xs text-rose-600 font-semibold mt-1.5 flex items-center gap-1">
                     <span>⚠️</span> <span>{{ $message }}</span>
@@ -99,17 +87,4 @@
             </button>
         </div>
     </form>
-
-    <script>
-        function toggleVisibility(inputId, btn) {
-            const input = document.getElementById(inputId);
-            if (input.type === 'password') {
-                input.type = 'text';
-                btn.innerHTML = '<span class="text-sm">🙈</span>';
-            } else {
-                input.type = 'password';
-                btn.innerHTML = '<span class="text-sm">👁️</span>';
-            }
-        }
-    </script>
 </x-guest-layout>

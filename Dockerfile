@@ -1,0 +1,71 @@
+# ==============================================================================
+# Multi-Stage Dockerfile for Sistem Informasi TKIT Al-Kautsar
+# Target: Render, Railway, VPS, Cloud Containers
+# ==============================================================================
+
+# STAGE 1: Frontend Asset Compilation (Vite + Tailwind CSS)
+FROM node:20-alpine AS frontend
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --silent
+COPY vite.config.js tailwind.config.js postcss.config.js ./
+COPY resources ./resources
+RUN npm run build
+
+# STAGE 2: PHP Application Runtime
+FROM php:8.3-fpm-alpine
+
+# Install system dependencies & PHP extensions
+RUN apk add --no-cache \
+    nginx \
+    supervisor \
+    curl \
+    git \
+    unzip \
+    libpng-dev \
+    libjpeg-turbo-dev \
+    freetype-dev \
+    libzip-dev \
+    oniguruma-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j$(nproc) \
+        pdo_mysql \
+        mbstring \
+        zip \
+        gd \
+        bcmath \
+        opcache
+
+# Salin Composer binary
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# Setup working directory
+WORKDIR /var/www/html
+
+# Salin composer files dan install dependency production
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+# Salin source code proyek
+COPY . .
+
+# Salin compiled frontend assets dari Stage 1
+COPY --from=frontend /app/public/build ./public/build
+
+# Konfigurasi Nginx
+COPY ./docker/nginx.conf /etc/nginx/http.d/default.conf
+
+# Konfigurasi Supervisord
+COPY ./docker/supervisord.conf /etc/supervisord.conf
+
+# Entrypoint script
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Permission storage & cache
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+EXPOSE 8080
+
+ENTRYPOINT ["docker-entrypoint.sh"]

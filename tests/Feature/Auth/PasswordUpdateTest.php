@@ -105,4 +105,3 @@ class PasswordUpdateTest extends TestCase
         $this->assertFalse(Hash::check('newSecret99!', $user->refresh()->password));
     }
 }
-

@@ -17,14 +17,16 @@ use App\Models\RaporSiswa;
 use App\Models\AuditLog;
 use App\Models\BackupLog;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class TkitAkademikDanPenilaianFinalTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate');
         $this->seed();
     }
 
@@ -533,7 +535,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
         $penilaian = PenilaianSiswa::with('siswa', 'kegiatan')->first();
-        if ($penilaian) {
+        if ($penilaian && $penilaian->kegiatan) {
             $response = $this->actingAs($guruUser)->get(route('penilaian.rekap', [
                 'kelas_id' => $penilaian->kegiatan->kelas_id,
                 'tahun_ajaran_id' => $penilaian->kegiatan->tahun_ajaran_id,
@@ -665,9 +667,10 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
         $siswa = Siswa::firstOrFail();
+        $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
         $rapor = RaporSiswa::firstOrCreate(
             ['siswa_id' => $siswa->id, 'semester' => '1'],
-            ['kelas_id' => $siswa->kelas_id, 'tahun_ajaran_id' => 1, 'status' => 'draft']
+            ['kelas_id' => $siswa->kelas_id, 'tahun_ajaran_id' => $ta->id, 'status' => 'draft']
         );
 
         $response = $this->actingAs($guruUser)->get(route('rapor.print', $rapor));
@@ -685,9 +688,10 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
         $anakLain = Siswa::whereNotIn('id', $wali->siswas->pluck('id'))->firstOrFail();
 
         // Rapor anak orang lain yang sudah diterbitkan
+        $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
         $raporAnakLain = RaporSiswa::firstOrCreate(
             ['siswa_id' => $anakLain->id, 'semester' => '1'],
-            ['kelas_id' => $anakLain->kelas_id, 'tahun_ajaran_id' => 1, 'status' => 'sudah_dibagikan']
+            ['kelas_id' => $anakLain->kelas_id, 'tahun_ajaran_id' => $ta->id, 'status' => 'sudah_dibagikan']
         );
 
         // Wali murid mencoba membuka rapor anak lain (IDOR Protection)
@@ -700,9 +704,10 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
         $siswa = Siswa::firstOrFail();
+        $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
         $rapor = RaporSiswa::firstOrCreate(
             ['siswa_id' => $siswa->id, 'semester' => '1'],
-            ['kelas_id' => $siswa->kelas_id, 'tahun_ajaran_id' => 1, 'status' => 'draft', 'versi' => 1]
+            ['kelas_id' => $siswa->kelas_id, 'tahun_ajaran_id' => $ta->id, 'status' => 'draft', 'versi' => 1]
         );
         $versiAwal = $rapor->versi;
 

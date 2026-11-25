@@ -7,6 +7,11 @@
         <exclude-pattern>*/tests/*</exclude-pattern>
     </rule>
 
+    <!-- Mengabaikan soft warning panjang baris pada prompt AI dan query kompleks -->
+    <rule ref="Generic.Files.LineLength">
+        <severity>0</severity>
+    </rule>
+
     <file>app</file>
     <file>routes</file>
     <file>tests</file>

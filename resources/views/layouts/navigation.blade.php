@@ -280,6 +280,17 @@
                         <span>Absensi Anak</span>
                     </a>
 
+                    <a href="{{ route('wali.surat-izin') }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition {{ request()->routeIs('wali.surat-izin') ? 'bg-emerald-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <svg class="w-4 h-4 flex-shrink-0 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <div class="flex items-center justify-between w-full">
+                            <span>Surat Izin AI</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">AI</span>
+                        </div>
+                    </a>
+
                     <a href="{{ route('wali.perkembangan') }}"
                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition {{ request()->routeIs('wali.perkembangan') ? 'bg-emerald-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <svg class="w-4 h-4 flex-shrink-0 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

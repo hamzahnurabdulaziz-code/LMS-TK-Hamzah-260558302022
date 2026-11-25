@@ -1,0 +1,19 @@
+# ==============================================================================
+# ROOT .htaccess FOR SHARED HOSTING (CPANEL / DIRECTADMIN)
+# Gunakan file ini jika Document Root domain belum bisa diubah langsung ke /public
+# ==============================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Cegah akses langsung ke seluruh dotfile sensitif (.env*, .git, dsb.) kecuali .well-known
+    RewriteRule ^\.(?!well-known) - [F,L]
+
+    # Cegah akses langsung ke berkas & direktori internal aplikasi
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|phpcs\.xml|Dockerfile.*|docker-entrypoint\.sh|nginx\.conf|render\.yaml|railway\.json|vercel\.json|netlify\.toml)$ - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|docker|docs|resources|routes|scratch|scripts|storage|tests|vendor)/ - [F,L]
+
+    # Teruskan semua request ke folder public/
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

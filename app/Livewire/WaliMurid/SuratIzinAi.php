@@ -1,0 +1,324 @@
+<?php
+
+namespace App\Livewire\WaliMurid;
+
+use App\Models\Absensi;
+use App\Models\Guru;
+use App\Models\Notifikasi;
+use App\Models\Siswa;
+use App\Models\Wali;
+use App\Services\GeminiAiService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Livewire\Component;
+use Throwable;
+
+class SuratIzinAi extends Component
+{
+    public ?int $siswa_id = null;
+    public string $status_hadir = 'sakit';
+    public string $tanggal = '';
+    public string $alasan = '';
+    public string $draf_surat = '';
+    public string $catatan_resmi = '';
+    public string $pesan_ke_guru = '';
+    public string $balasan_ke_wali = '';
+    public bool $isAiGenerated = false;
+    public bool $isLoadingAi = false;
+    public bool $isSubmitting = false;
+    public string $successMessage = '';
+    public string $errorMessage = '';
+    public ?int $filterAnakId = null;
+
+    /**
+     * Inisialisasi komponen Surat Izin AI
+     */
+    public function mount(?int $anakId = null): void
+    {
+        $this->tanggal = Carbon::now()->toDateString();
+
+        $user = Auth::user();
+        if ($user) {
+            $wali = $user->wali;
+            if ($wali) {
+                $children = $wali->siswas;
+                if ($children->isNotEmpty()) {
+                    if ($anakId && $children->contains('id', $anakId)) {
+                        $this->siswa_id = $anakId;
+                    } else {
+                        $this->siswa_id = (int) $children->first()->id;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Dapatkan daftar anak yang sah terhubung dengan akun Wali Murid
+     *
+     * @return \Illuminate\Support\Collection<int, Siswa>
+     */
+    protected function getAuthorizedChildren()
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return collect();
+        }
+
+        $wali = $user->wali;
+        if (!$wali) {
+            return collect();
+        }
+
+        return $wali->siswas()->with('kelasModel.waliKelas')->get();
+    }
+
+    /**
+     * Generate draf surat izin dengan bantuan Google Gemini AI
+     */
+    public function buatDrafAi(): void
+    {
+        $this->resetFeedback();
+
+        $this->validate([
+            'siswa_id' => 'required|integer|exists:siswas,id',
+            'status_hadir' => 'required|in:izin,sakit',
+            'tanggal' => 'required|date',
+            'alasan' => 'required|string|min:3|max:500',
+        ], [
+            'siswa_id.required' => 'Pilih ananda terlebih dahulu.',
+            'status_hadir.required' => 'Pilih jenis ketidakhadiran (Izin / Sakit).',
+            'tanggal.required' => 'Pilih tanggal ketidakhadiran.',
+            'alasan.required' => 'Tuliskan alasan atau keterangan singkat.',
+            'alasan.min' => 'Alasan minimal terdiri dari 3 karakter.',
+            'alasan.max' => 'Alasan maksimal 500 karakter.',
+        ]);
+
+        // Verifikasi kepemilikan ananda (Authorization Security Check)
+        $children = $this->getAuthorizedChildren();
+        if (!$children->contains('id', $this->siswa_id)) {
+            $this->errorMessage = 'Akses ditolak: Data santri tidak terhubung dengan akun Anda.';
+            return;
+        }
+
+        $siswa = $children->firstWhere('id', $this->siswa_id);
+        $this->isLoadingAi = true;
+
+        try {
+            $aiService = app(GeminiAiService::class);
+            $aiResult = $aiService->prosesSuratIzin(
+                $siswa->nama_lengkap,
+                $this->status_hadir,
+                $this->alasan,
+                $this->tanggal
+            );
+
+            $this->catatan_resmi = $aiResult['catatan_resmi'] ?? '';
+            $this->pesan_ke_guru = $aiResult['pesan_ke_guru'] ?? '';
+            $this->balasan_ke_wali = $aiResult['balasan_ke_wali'] ?? '';
+            $this->draf_surat = $this->pesan_ke_guru ?: $this->alasan;
+            $this->isAiGenerated = true;
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // Fallback aman jika terjadi kegagalan jaringan atau kuota AI
+            $label = $this->status_hadir === 'sakit' ? 'Sakit' : 'Izin';
+            $tglFormat = Carbon::parse($this->tanggal)->translatedFormat('l, d F Y');
+            $this->draf_surat = "Assalamu'alaikum Warahmatullahi Wabarakatuh. "
+                . "Ustadz/Ustadzah wali kelas yang kami hormati, mengabarkan bahwa ananda {$siswa->nama_lengkap} "
+                . "pada {$tglFormat} berhalangan hadir ke sekolah dikarenakan {$label}: '{$this->alasan}'. "
+                . "Mohon izin dan doanya agar ananda lekas sehat/dilancarkan. Jazakumullahu khairan katsiran.";
+            $this->catatan_resmi = "{$label}: " . ucfirst(rtrim($this->alasan, '.')) . " (Surat Wali).";
+            $this->isAiGenerated = true;
+        } finally {
+            $this->isLoadingAi = false;
+        }
+    }
+
+    /**
+     * Kirim surat izin ke sistem sekolah dan rekap ke absensi
+     */
+    public function kirimSurat(): void
+    {
+        if ($this->isSubmitting) {
+            return;
+        }
+        $this->isSubmitting = true;
+        $this->resetFeedback();
+
+        try {
+            $this->validate([
+                'siswa_id' => 'required|integer|exists:siswas,id',
+                'status_hadir' => 'required|in:izin,sakit',
+                'tanggal' => 'required|date',
+                'alasan' => 'required|string|min:3|max:500',
+            ], [
+                'siswa_id.required' => 'Pilih ananda terlebih dahulu.',
+                'status_hadir.required' => 'Pilih jenis ketidakhadiran (Izin / Sakit).',
+                'tanggal.required' => 'Pilih tanggal ketidakhadiran.',
+                'alasan.required' => 'Tuliskan alasan atau keterangan singkat.',
+            ]);
+
+            $children = $this->getAuthorizedChildren();
+            if (!$children->contains('id', $this->siswa_id)) {
+                $this->errorMessage = 'Akses ditolak: Data santri tidak terhubung dengan akun Anda.';
+                $this->isSubmitting = false;
+                return;
+            }
+
+            $siswa = Siswa::with('kelasModel.waliKelas')->findOrFail($this->siswa_id);
+            $user = Auth::user();
+            $wali = $user ? $user->wali : null;
+            $label = $this->status_hadir === 'izin' ? 'Izin' : 'Sakit';
+            $tglFormat = Carbon::parse($this->tanggal)->translatedFormat('l, d F Y');
+
+            // Susun catatan presensi resmi
+            $catatan = $this->catatan_resmi;
+            if (empty($catatan)) {
+                $catatan = "{$label}: " . ucfirst(rtrim($this->alasan, '.')) . " (Pemberitahuan Wali Santri).";
+            }
+
+            // Susun pesan surat yang dikirim ke guru
+            $pesanKirim = !empty($this->draf_surat)
+                ? $this->draf_surat
+                : "Wali santri memberitahukan surat {$label} ananda {$siswa->nama_lengkap} pada {$tglFormat}.";
+
+            // 1. Simpan rekapan presensi ke tabel absensis
+            $tanggalParsed = Carbon::parse($this->tanggal)->startOfDay();
+            Absensi::updateOrCreate(
+                [
+                    'siswa_id' => $siswa->id,
+                    'tanggal' => $tanggalParsed,
+                ],
+                [
+                    'status_hadir' => $this->status_hadir,
+                    'keterangan' => $catatan,
+                ]
+            );
+
+            // 2. Kirim notifikasi ke Wali Kelas
+            $namaKelas = $siswa->kelasModel?->nama_kelas ?? ($siswa->kelas ?? 'TKIT');
+            $notifLink = route('absensi.index', [
+                'tanggal' => $this->tanggal,
+                'kelas_id' => $siswa->kelas_id,
+            ]);
+
+            $notifiedUserIds = [];
+            if ($siswa->kelasModel && $siswa->kelasModel->waliKelas) {
+                $waliKelas = $siswa->kelasModel->waliKelas;
+                Notifikasi::create([
+                    'user_id' => $waliKelas->user_id,
+                    'guru_id' => $waliKelas->id,
+                    'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
+                    'isi' => $pesanKirim,
+                    'tipe' => 'izin_sakit',
+                    'link_url' => $notifLink,
+                    'dibaca_pada' => null,
+                ]);
+                if ($waliKelas->user_id) {
+                    $notifiedUserIds[] = $waliKelas->user_id;
+                }
+            }
+
+            // 3. Notifikasi ke Guru Aktif Lainnya
+            $otherGurus = Guru::where('is_active', true)
+                ->whereNotNull('user_id')
+                ->whereNotIn('user_id', $notifiedUserIds)
+                ->get();
+
+            foreach ($otherGurus as $g) {
+                Notifikasi::create([
+                    'user_id' => $g->user_id,
+                    'guru_id' => $g->id,
+                    'judul' => "Surat {$label} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
+                    'isi' => $pesanKirim,
+                    'tipe' => 'izin_sakit',
+                    'link_url' => $notifLink,
+                    'dibaca_pada' => null,
+                ]);
+            }
+
+            // 4. Catat notifikasi konfirmasi di akun Wali Murid
+            $balasan = $this->balasan_ke_wali;
+            if (empty($balasan)) {
+                $balasan = ($this->status_hadir === 'sakit')
+                    ? "Jazakumullahu khairan. Semoga ananda {$siswa->nama_lengkap} lekas sembuh."
+                    : "Jazakumullahu khairan. Surat izin ananda {$siswa->nama_lengkap} telah diterima.";
+            }
+
+            if ($user) {
+                Notifikasi::create([
+                    'user_id' => $user->id,
+                    'wali_murid_id' => $wali?->id,
+                    'judul' => "Surat {$label}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
+                    'isi' => $balasan . " (Catatan Presensi: {$catatan})",
+                    'tipe' => 'izin_sakit',
+                    'link_url' => route('wali.absensi'),
+                    'dibaca_pada' => null,
+                ]);
+            }
+
+            $this->successMessage = "Alhamdulillah! Surat {$label} ananda {$siswa->nama_lengkap} berhasil dikirim.";
+            $this->alasan = '';
+            $this->draf_surat = '';
+            $this->catatan_resmi = '';
+            $this->pesan_ke_guru = '';
+            $this->balasan_ke_wali = '';
+            $this->isAiGenerated = false;
+        } catch (ValidationException $e) {
+            $this->isSubmitting = false;
+            throw $e;
+        } catch (Throwable $e) {
+            $this->errorMessage = 'Terjadi kendala saat mengirim surat izin: ' . $e->getMessage();
+        } finally {
+            $this->isSubmitting = false;
+        }
+    }
+
+    /**
+     * Batalkan draf AI dan kembali ke mode awal
+     */
+    public function batalDraf(): void
+    {
+        $this->draf_surat = '';
+        $this->catatan_resmi = '';
+        $this->pesan_ke_guru = '';
+        $this->balasan_ke_wali = '';
+        $this->isAiGenerated = false;
+        $this->resetFeedback();
+    }
+
+    /**
+     * Reset notifikasi umpan balik
+     */
+    protected function resetFeedback(): void
+    {
+        $this->successMessage = '';
+        $this->errorMessage = '';
+    }
+
+    /**
+     * Render komponen Livewire Surat Izin AI
+     */
+    public function render()
+    {
+        $anakList = $this->getAuthorizedChildren();
+        $anakIds = $anakList->pluck('id');
+
+        $riwayatIzin = Absensi::with(['siswa.kelasModel'])
+            ->whereIn('siswa_id', $anakIds)
+            ->whereIn('status_hadir', ['izin', 'sakit'])
+            ->when($this->filterAnakId, function ($query) {
+                $query->where('siswa_id', $this->filterAnakId);
+            })
+            ->orderBy('tanggal', 'desc')
+            ->take(15)
+            ->get();
+
+        return view('livewire.wali-murid.surat-izin-ai', [
+            'anakList' => $anakList,
+            'riwayatIzin' => $riwayatIzin,
+        ]);
+    }
+}

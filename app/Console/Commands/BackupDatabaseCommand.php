@@ -51,16 +51,23 @@ class BackupDatabaseCommand extends Command
                 $pass = config('database.connections.mysql.password', '');
 
                 $targetFile = "{$backupDir}/{$filename}.sql";
+                $localMysqlDump = 'D:\\mysql8\\PFiles64\\MySQL\\MySQL Server 8.4\\bin\\mysqldump.exe';
+                $mysqldumpBin = File::exists($localMysqlDump) ? '"' . $localMysqlDump . '"' : 'mysqldump';
+
                 $dumpCmd = sprintf(
-                    'mysqldump -h%s -P%s -u%s %s %s > "%s"',
-                    escapeshellarg($host),
-                    escapeshellarg($port),
-                    escapeshellarg($user),
-                    !empty($pass) ? '-p' . escapeshellarg($pass) : '',
-                    escapeshellarg($db),
-                    $targetFile
+                    '%s -h%s -P%s -u%s %s --single-transaction --quick --no-tablespaces --result-file=%s %s',
+                    $mysqldumpBin,
+                    escapeshellarg((string) $host),
+                    escapeshellarg((string) $port),
+                    escapeshellarg((string) $user),
+                    !empty($pass) ? '-p' . escapeshellarg((string) $pass) : '',
+                    escapeshellarg($targetFile),
+                    escapeshellarg((string) $db)
                 );
-                @exec($dumpCmd, $output, $returnVar);
+                $shellCmd = PHP_OS_FAMILY === 'Windows'
+                    ? 'cmd /c "' . $dumpCmd . '" 2>NUL'
+                    : $dumpCmd . ' 2>/dev/null';
+                @exec($shellCmd, $output, $returnVar);
 
                 // Fallback jika mysqldump CLI belum terinstal: buat SQL dump tabel manual
                 if (!File::exists($targetFile) || File::size($targetFile) === 0) {

@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Livewire\RekapNilai;
+
+use App\Models\Kelas;
+use App\Models\TahunAjaran;
+use App\Models\Kegiatan;
+use App\Models\KategoriKegiatan;
+use App\Models\Siswa;
+use App\Models\PenilaianSiswa;
+use Livewire\Component;
+
+class Index extends Component
+{
+    public ?string $selectedKelasId = '';
+    public ?string $selectedTahunAjaranId = '';
+    public ?string $selectedSemester = '1';
+    public ?string $selectedKategoriId = '';
+    public ?string $searchSiswa = '';
+
+    protected $queryString = [
+        'selectedKelasId' => ['except' => ''],
+        'selectedTahunAjaranId' => ['except' => ''],
+        'selectedSemester' => ['except' => '1'],
+        'selectedKategoriId' => ['except' => ''],
+        'searchSiswa' => ['except' => ''],
+    ];
+
+    public function mount($selectedKelasId = null, $selectedTahunAjaranId = null, $selectedSemester = null, $searchSiswa = '')
+    {
+        $this->selectedKelasId = (string) ($selectedKelasId ?? request('kelas_id') ?? Kelas::orderBy('nama_kelas')->first()?->id ?? '');
+        $this->selectedTahunAjaranId = (string) ($selectedTahunAjaranId ?? request('tahun_ajaran_id') ?? TahunAjaran::active()?->id ?? TahunAjaran::latest()->first()?->id ?? '');
+        $this->selectedSemester = (string) ($selectedSemester ?? request('semester', '1'));
+        $this->selectedKategoriId = (string) request('kategori_id', '');
+        $this->searchSiswa = (string) ($searchSiswa ?? request('q', ''));
+    }
+
+    public function render()
+    {
+        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
+        $kategoris = KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get();
+
+        $siswas = collect();
+        $kegiatans = collect();
+        $matrix = [];
+
+        if (!empty($this->selectedKelasId) && !empty($this->selectedTahunAjaranId)) {
+            $siswaQuery = Siswa::where('kelas_id', $this->selectedKelasId);
+            if (!empty($this->searchSiswa)) {
+                $siswaQuery->where('nama_lengkap', 'like', "%{$this->searchSiswa}%");
+            }
+            $siswas = $siswaQuery->orderBy('nama_lengkap')->get();
+
+            $kegiatanQuery = Kegiatan::where('kelas_id', $this->selectedKelasId)
+                ->where('tahun_ajaran_id', $this->selectedTahunAjaranId)
+                ->where('semester', (int) $this->selectedSemester)
+                ->where('status', 'aktif');
+
+            if (!empty($this->selectedKategoriId)) {
+                $kegiatanQuery->where('kategori_kegiatan_id', $this->selectedKategoriId);
+            }
+
+            $kegiatans = $kegiatanQuery->orderBy('nama_kegiatan')->get();
+
+            if ($siswas->isNotEmpty() && $kegiatans->isNotEmpty()) {
+                $siswaIds = $siswas->pluck('id')->toArray();
+                $kegiatanIds = $kegiatans->pluck('id')->toArray();
+
+                $penilaians = PenilaianSiswa::whereIn('siswa_id', $siswaIds)
+                    ->whereIn('kegiatan_id', $kegiatanIds)
+                    ->orderByDesc('tanggal_penilaian')
+                    ->get();
+
+                foreach ($siswas as $siswa) {
+                    $matrix[$siswa->id] = [];
+                    foreach ($kegiatans as $kegiatan) {
+                        $latest = $penilaians->where('siswa_id', $siswa->id)
+                            ->where('kegiatan_id', $kegiatan->id)
+                            ->first();
+
+                        $matrix[$siswa->id][$kegiatan->id] = $latest ?: 'Belum Dinilai';
+                    }
+                }
+            }
+        }
+
+        return view('livewire.rekap-nilai.index', [
+            'kelasList' => $kelasList,
+            'tahunAjarans' => $tahunAjarans,
+            'kategoris' => $kategoris,
+            'siswas' => $siswas,
+            'kegiatans' => $kegiatans,
+            'matrix' => $matrix,
+        ]);
+    }
+}

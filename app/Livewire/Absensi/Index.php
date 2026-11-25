@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Livewire\Absensi;
+
+use App\Models\Absensi;
+use App\Models\Kelas;
+use App\Models\Siswa;
+use App\Models\Notifikasi;
+use Carbon\Carbon;
+use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
+
+class Index extends Component
+{
+    public string $tanggal = '';
+    public string $kelas_id = '';
+    public string $status_filter = '';
+    public string $search = '';
+
+    // Status map: [siswa_id => ['status' => 'hadir', 'keterangan' => '...']]
+    public array $kehadiran = [];
+
+    // Real-time flash toast
+    public string $toastMessage = '';
+    public string $lastSavedAt = '';
+
+    public function mount()
+    {
+        $this->tanggal = request('tanggal', Carbon::now()->toDateString());
+        if (request('kelas_id')) {
+            $this->kelas_id = (string) request('kelas_id');
+        } elseif (Auth::check() && Auth::user()->isGuru() && Auth::user()->guru) {
+            $ampu = Auth::user()->guru->kelasAmpuan()->where('status', 'aktif')->first();
+            if ($ampu) {
+                $this->kelas_id = (string) $ampu->id;
+            }
+        }
+        $this->loadData();
+    }
+
+    public function updatedTanggal()
+    {
+        $this->loadData();
+    }
+
+    public function updatedKelasId()
+    {
+        $this->loadData();
+    }
+
+    public function updatedStatusFilter()
+    {
+        $this->loadData();
+    }
+
+    public function loadData()
+    {
+        $query = Siswa::query()->where('status', 'aktif');
+
+        if (!empty($this->kelas_id)) {
+            $query->where('kelas_id', $this->kelas_id);
+        }
+
+        $siswas = $query->get();
+
+        $absensiMap = Absensi::where('tanggal', $this->tanggal)
+            ->whereIn('siswa_id', $siswas->pluck('id'))
+            ->get()
+            ->keyBy('siswa_id');
+
+        $this->kehadiran = [];
+        foreach ($siswas as $s) {
+            $record = $absensiMap->get($s->id);
+            $rawStatus = $record ? strtolower($record->status_hadir) : 'hadir';
+            $status = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
+
+            $this->kehadiran[$s->id] = [
+                'status' => $status,
+                'keterangan' => $record ? ($record->keterangan ?? '') : '',
+            ];
+        }
+    }
+
+    public function setStatus(int $siswaId, string $status)
+    {
+        $rawStatus = strtolower($status);
+        $finalStatus = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
+
+        if (!in_array($finalStatus, ['hadir', 'sakit', 'izin', 'alpa'])) {
+            return;
+        }
+
+        $currentUser = Auth::user();
+        $guruId = $currentUser?->guru?->id;
+
+        $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+
+        $existing = Absensi::where('siswa_id', $siswaId)
+            ->where('tanggal', $this->tanggal)
+            ->first();
+
+        $keterangan = $this->kehadiran[$siswaId]['keterangan'] ?? null;
+
+        if ($existing) {
+            $existing->update([
+                'status_hadir' => $finalStatus,
+                'guru_id' => $guruId ?? $existing->guru_id,
+                'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
+            ]);
+        } else {
+            Absensi::create([
+                'siswa_id' => $siswaId,
+                'siswa_kelas_id' => $sk?->id,
+                'guru_id' => $guruId,
+                'tanggal' => $this->tanggal,
+                'status_hadir' => $finalStatus,
+                'keterangan' => $keterangan,
+            ]);
+        }
+
+        $this->kehadiran[$siswaId]['status'] = $finalStatus;
+        $this->lastSavedAt = Carbon::now()->format('H:i:s');
+        $this->toastMessage = "Presensi santri berhasil disimpan ({$finalStatus})";
+    }
+
+    public function saveKeterangan(int $siswaId, string $keterangan)
+    {
+        $existing = Absensi::where('siswa_id', $siswaId)
+            ->where('tanggal', $this->tanggal)
+            ->first();
+
+        if ($existing) {
+            $existing->update(['keterangan' => $keterangan]);
+        }
+
+        $this->kehadiran[$siswaId]['keterangan'] = $keterangan;
+        $this->lastSavedAt = Carbon::now()->format('H:i:s');
+        $this->toastMessage = "Catatan santri berhasil disimpan";
+    }
+
+    public function setBatchStatus(string $status)
+    {
+        $rawStatus = strtolower($status);
+        $finalStatus = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
+
+        foreach (array_keys($this->kehadiran) as $siswaId) {
+            $this->setStatus((int) $siswaId, $finalStatus);
+        }
+
+        $this->toastMessage = "Seluruh santri ditandai " . ucfirst($finalStatus);
+    }
+
+    public function setAllHadir()
+    {
+        $this->setBatchStatus('hadir');
+    }
+
+    public function render()
+    {
+        $kelasList = Kelas::where('status', 'aktif')->orderBy('nama_kelas')->get();
+
+        $query = Siswa::with(['kelasModel', 'absensis' => function ($q) {
+            $q->where('tanggal', $this->tanggal);
+        }])->where('status', 'aktif');
+
+        if (!empty($this->kelas_id)) {
+            $query->where('kelas_id', $this->kelas_id);
+        }
+
+        if (!empty($this->search)) {
+            $query->where(function ($q) {
+                $q->where('nama_lengkap', 'like', '%' . $this->search . '%')
+                  ->orWhere('nis', 'like', '%' . $this->search . '%');
+            });
+        }
+
+        $allSiswas = $query->orderBy('nama_lengkap')->get();
+
+        if (!empty($this->status_filter)) {
+            $siswas = $allSiswas->filter(function ($s) {
+                $st = $this->kehadiran[$s->id]['status'] ?? 'hadir';
+                return $st === $this->status_filter;
+            });
+        } else {
+            $siswas = $allSiswas;
+        }
+
+        $totalCount = $allSiswas->count();
+        $hadirCount = collect($this->kehadiran)->where('status', 'hadir')->count();
+        $sakitCount = collect($this->kehadiran)->where('status', 'sakit')->count();
+        $izinCount = collect($this->kehadiran)->where('status', 'izin')->count();
+        $alpaCount = collect($this->kehadiran)->where('status', 'alpa')->count();
+
+        return view('livewire.absensi.index', [
+            'kelasList' => $kelasList,
+            'siswas' => $siswas,
+            'totalCount' => $totalCount,
+            'hadirCount' => $hadirCount,
+            'sakitCount' => $sakitCount,
+            'izinCount' => $izinCount,
+            'alpaCount' => $alpaCount,
+        ]);
+    }
+}

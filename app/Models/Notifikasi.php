@@ -32,6 +32,7 @@ class Notifikasi extends Model
     protected $fillable = [
         'user_id',
         'wali_murid_id',
+        'pengumuman_id',
         'guru_id',
         'judul',
         'isi',
@@ -60,5 +61,10 @@ class Notifikasi extends Model
     public function guru()
     {
         return $this->belongsTo(Guru::class, 'guru_id');
+    }
+
+    public function pengumuman()
+    {
+        return $this->belongsTo(Pengumuman::class, 'pengumuman_id');
     }
 }

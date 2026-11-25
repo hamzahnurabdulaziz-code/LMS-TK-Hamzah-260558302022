@@ -32,8 +32,14 @@ class Pengumuman extends Model
         'judul',
         'isi',
         'tanggal_publish',
+        'tanggal_kegiatan',
+        'waktu_kegiatan',
+        'tempat_kegiatan',
         'kategori',
         'target',
+        'kelas_id',
+        'tahun_ajaran_id',
+        'lampiran',
         'status',
         'is_active',
     ];
@@ -42,6 +48,7 @@ class Pengumuman extends Model
     {
         return [
             'tanggal_publish' => 'date',
+            'tanggal_kegiatan' => 'date',
             'is_active' => 'boolean',
         ];
     }
@@ -49,5 +56,49 @@ class Pengumuman extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function kelas()
+    {
+        return $this->belongsTo(Kelas::class, 'kelas_id');
+    }
+
+    public function kelasTargets()
+    {
+        return $this->belongsToMany(Kelas::class, 'pengumuman_kelas', 'pengumuman_id', 'kelas_id')
+                    ->withTimestamps();
+    }
+
+    public function tahunAjaran()
+    {
+        return $this->belongsTo(TahunAjaran::class, 'tahun_ajaran_id');
+    }
+
+    public function notifikasis()
+    {
+        return $this->hasMany(Notifikasi::class, 'pengumuman_id');
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === 'draft';
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->status === 'published' && (bool) $this->is_active;
+    }
+
+    public function getLampiranUrlAttribute(): ?string
+    {
+        if (!$this->lampiran) {
+            return null;
+        }
+
+        if (\Illuminate\Support\Str::startsWith($this->lampiran, ['http://', 'https://'])) {
+            return $this->lampiran;
+        }
+
+        return asset('storage/' . ltrim($this->lampiran, '/'));
     }
 }

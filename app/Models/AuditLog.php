@@ -42,6 +42,7 @@ class AuditLog extends Model
         'user_agent',
         'tabel',
         'deskripsi',
+        'description',
         'action',
     ];
 
@@ -67,6 +68,16 @@ class AuditLog extends Model
     }
 
     public function setDeskripsiAttribute(?string $value): void
+    {
+        $this->attributes['keterangan'] = $value;
+    }
+
+    public function getDescriptionAttribute(): ?string
+    {
+        return $this->keterangan;
+    }
+
+    public function setDescriptionAttribute(?string $value): void
     {
         $this->attributes['keterangan'] = $value;
     }

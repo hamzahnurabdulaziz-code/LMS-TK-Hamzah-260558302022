@@ -1,0 +1,45 @@
+<?php
+
+use App\Livewire\Dashboard;
+use App\Livewire\Profile;
+use App\Livewire\Pengumuman;
+use App\Livewire\Actions\ProfileAction;
+use App\Livewire\Actions\WaliMuridAction;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| User Routes (TKIT Al-Kautsar)
+|--------------------------------------------------------------------------
+|
+| Rute bersama untuk semua civitas sekolah yang telah terautentikasi
+| berbasis Full-Page Livewire Components:
+| - Dashboard adaptif berdasarkan peran pengguna
+| - Profil pengguna & pembaruan alamat surel
+| - Penandaan status notifikasi sistem
+| - Papan pengumuman publik internal sekolah
+|
+*/
+
+Route::middleware(['auth'])->group(function () {
+    // DASHBOARD (Full-Page Livewire Component adaptif)
+    Route::get('/dashboard', Dashboard\Index::class)->name('dashboard');
+
+    // PROFILE MANAGEMENT (Full-Page Livewire Component)
+    Route::get('/profile', Profile\Edit::class)->name('profile.edit');
+    Route::patch('/profile', [ProfileAction::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileAction::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/email/change', [ProfileAction::class, 'updateEmail'])->name('profile.email.change');
+    Route::post('/profile/email/cancel', [ProfileAction::class, 'cancelEmailChange'])->name('profile.email.cancel');
+    Route::post('/profile/email/resend', [ProfileAction::class, 'resendEmailChange'])->name('profile.email.resend');
+
+    // NOTIFIKASI READ ACTIONS (AJAX / Form)
+    Route::post('/notifikasi/{id}/read', [WaliMuridAction::class, 'markAsRead'])->name('notifikasi.read');
+    Route::post('/notifikasi/read-all', [WaliMuridAction::class, 'markAllRead'])->name('notifikasi.readAll');
+
+    // PENGUMUMAN PUBLIK INTERNAL (Full-Page Livewire Component)
+    Route::get('/pengumuman', Pengumuman\Index::class)->name('pengumuman.index');
+    Route::get('/pengumuman/{pengumuman}', Pengumuman\Show::class)
+        ->whereNumber('pengumuman')
+        ->name('pengumuman.show');
+});

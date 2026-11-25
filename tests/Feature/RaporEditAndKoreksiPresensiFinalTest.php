@@ -16,10 +16,13 @@ use App\Models\RaporSiswa;
 use App\Models\Absensi;
 use App\Models\AuditLog;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
 class RaporEditAndKoreksiPresensiFinalTest extends TestCase
 {
+    use RefreshDatabase;
+
     private User $guruUser;
     private User $waliUser;
     private User $adminUser;
@@ -31,7 +34,6 @@ class RaporEditAndKoreksiPresensiFinalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate');
         $this->seed();
 
         $this->adminUser = User::where('role', 'admin')->first()

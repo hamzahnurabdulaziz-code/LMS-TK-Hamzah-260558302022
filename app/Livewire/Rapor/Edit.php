@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Livewire\Rapor;
+
+use App\Models\RaporSiswa;
+use App\Models\Siswa;
+use App\Models\Kegiatan;
+use App\Models\PenilaianSiswa;
+use App\Models\Absensi;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Component;
+
+class Edit extends Component
+{
+    public RaporSiswa $rapor;
+    public Siswa $siswa;
+    public array $kategoriHasil = [];
+    public $absensis;
+
+    public function mount(RaporSiswa $rapor, ?Siswa $siswa = null, array $kategoriHasil = [], $absensis = null): void
+    {
+        Gate::authorize('update', $rapor);
+
+        $this->rapor = $rapor;
+        $this->rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran', 'publisher', 'updater']);
+        $this->siswa = $siswa ?? $this->rapor->siswa;
+
+        if (!empty($kategoriHasil)) {
+            $this->kategoriHasil = $kategoriHasil;
+        } else {
+            $kegiatans = Kegiatan::with('kategori')
+                ->where('kelas_id', $this->rapor->kelas_id)
+                ->where('tahun_ajaran_id', $this->rapor->tahun_ajaran_id)
+                ->where('semester', $this->rapor->semester)
+                ->where('status', 'aktif')
+                ->get();
+
+            $penilaians = PenilaianSiswa::where('siswa_id', $this->siswa->id)
+                ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+                ->orderByDesc('tanggal_penilaian')
+                ->get();
+
+            $this->kategoriHasil = [];
+            foreach ($kegiatans as $kegiatan) {
+                $katNama = $kegiatan->kategori?->nama_kategori ?? 'Kegiatan Umum';
+                $latestNilai = $penilaians->where('kegiatan_id', $kegiatan->id)->first();
+
+                $this->kategoriHasil[$katNama][] = [
+                    'kegiatan' => $kegiatan,
+                    'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
+                    'catatan' => $latestNilai?->catatan_guru ?? '-',
+                    'tanggal' => $latestNilai?->tanggal_penilaian?->translatedFormat('d M Y') ?? '-',
+                ];
+            }
+        }
+
+        $this->absensis = $absensis ?? Absensi::where('siswa_id', $this->siswa->id)->orderByDesc('tanggal')->limit(60)->get();
+    }
+
+    public function render()
+    {
+        return view('livewire.rapor.edit');
+    }
+}

@@ -23,10 +23,11 @@ use Tests\TestCase;
 
 class MasterTkitFullAuditTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate');
         $this->seed();
     }
 

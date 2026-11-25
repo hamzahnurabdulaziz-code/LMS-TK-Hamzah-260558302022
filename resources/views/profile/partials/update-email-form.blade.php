@@ -76,13 +76,14 @@
             <label for="change_email_current_password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                 Kata Sandi Saat Ini <span class="text-rose-500">*</span>
             </label>
-            <input id="change_email_current_password"
-                   name="current_password"
-                   type="password"
-                   required
-                   autocomplete="current-password"
-                   placeholder="Masukkan kata sandi login saat ini..."
-                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition shadow-xs text-slate-800 @error('current_password') border-rose-400 bg-rose-50/30 @enderror">
+            <x-forms.password-input
+                id="change_email_current_password"
+                name="current_password"
+                required
+                autocomplete="current-password"
+                placeholder="Masukkan kata sandi login saat ini..."
+                :error="$errors->has('current_password')"
+            />
             @error('current_password')
                 <p class="text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
                     <span>⚠️</span> <span>{{ $message }}</span>

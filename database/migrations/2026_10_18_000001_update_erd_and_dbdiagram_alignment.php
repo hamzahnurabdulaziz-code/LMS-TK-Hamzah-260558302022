@@ -53,7 +53,7 @@ return new class extends Migration
                     $table->string('no_hp', 20)->nullable()->after('jabatan');
                 }
                 if (!Schema::hasColumn('gurus', 'status')) {
-                    $table->enum('status', ['aktif', 'nonaktif'])->default('aktif')->after('no_hp');
+                    $table->string('status', 30)->default('aktif')->after('no_hp');
                 }
             });
         }

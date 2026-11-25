@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
+use Exception;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class GeminiAiService
 {
     /**
-     * Dapatkan API Key Gemini yang aktif.
+     * Dapatkan API Key Gemini yang aktif dari custom key, sesi, konfigurasi, atau environment.
      */
     public static function getActiveKey(?string $customKey = null): ?string
     {
@@ -32,7 +35,90 @@ class GeminiAiService
     }
 
     /**
-     * Uji koneksi API Key Gemini secara langsung.
+     * Dapatkan model utama yang dikonfigurasi.
+     */
+    public static function getActiveModel(): string
+    {
+        return config('services.gemini.model', 'gemini-3.5-flash-lite');
+    }
+
+    /**
+     * Dapatkan daftar prioritas model Gemini dengan model terkonfigurasi sebagai prioritas utama.
+     *
+     * @return array<int, string>
+     */
+    public static function getModelsList(): array
+    {
+        $configured = self::getActiveModel();
+        $defaults = [
+            'gemini-3.5-flash-lite',
+            'gemini-3.5-flash',
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.0-flash',
+            'gemini-1.5-flash',
+            'gemini-flash-latest',
+        ];
+
+        return array_values(array_unique(array_merge([$configured], $defaults)));
+    }
+
+    /**
+     * Sanitasi input teks untuk mencegah prompt injection dan pembatasan panjang data.
+     */
+    public static function sanitizePromptInput(string $input, int $maxLength = 1000): string
+    {
+        $clean = strip_tags(trim($input));
+        $clean = mb_substr($clean, 0, $maxLength, 'UTF-8');
+
+        // Netralkan pola prompt injection berbahaya
+        $injectionPatterns = [
+            '/(ignore|lupakan)\s+(all\s+)?(previous|instruksi)\s+(instructions|sebelumnya)/i',
+            '/system\s+override/i',
+            '/(reveal|tampilkan|bocorkan)\s+(api[_\s]?key|secret|rahasia)/i',
+            '/jailbreak/i',
+            '/you\s+are\s+now\s+in\s+developer\s+mode/i',
+        ];
+
+        return preg_replace($injectionPatterns, '[DISELEKSI]', $clean) ?? $clean;
+    }
+
+    /**
+     * Sanitasi output teks dari model AI untuk mencegah XSS.
+     */
+    public static function sanitizeOutput(string $output): string
+    {
+        $stripped = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $output);
+        $stripped = preg_replace('/on\w+="[^"]*"/i', '', $stripped ?? $output);
+        $stripped = preg_replace('/javascript:/i', '', $stripped ?? $output);
+
+        return trim($stripped ?? $output);
+    }
+
+    /**
+     * Ekstrak JSON murni dari respons teks model (mendukung respons yang dibungkus markdown codeblock).
+     *
+     * @return array<string, mixed>|null
+     */
+    protected static function parseJsonFromAiResponse(?string $text): ?array
+    {
+        if (empty($text)) {
+            return null;
+        }
+
+        $trimmed = trim($text);
+
+        // Jika terbungkus ```json ... ```
+        if (preg_match('/```(?:json)?\s*([\s\S]*?)\s*```/i', $trimmed, $matches)) {
+            $trimmed = trim($matches[1]);
+        }
+
+        $decoded = json_decode($trimmed, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Uji koneksi API Key Gemini secara langsung dengan model terkonfigurasi.
      */
     public function testConnection(?string $customKey = null): array
     {
@@ -46,12 +132,13 @@ class GeminiAiService
             ];
         }
 
-        $modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+        $timeout = (int) config('services.gemini.timeout', 15);
+        $modelsToTry = self::getModelsList();
 
         foreach ($modelsToTry as $model) {
             try {
                 $response = Http::withoutVerifying()
-                    ->timeout(config('services.gemini.timeout', 15))
+                    ->timeout($timeout)
                     ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
                         'contents' => [
                             [
@@ -74,8 +161,8 @@ class GeminiAiService
                 $err = $response->json();
                 $errMsg = $err['error']['message'] ?? ('HTTP ' . $response->status());
 
-                // If it's quota or model issue, check next model
-                if (Str::contains(strtolower($errMsg), ['not found', 'unsupported'])) {
+                // Jika model tidak ditemukan atau tidak didukung pada tier ini, coba model berikutnya
+                if (Str::contains(strtolower($errMsg), ['not found', 'unsupported', 'not available'])) {
                     continue;
                 }
 
@@ -85,8 +172,11 @@ class GeminiAiService
                     'source' => 'google-gemini-api',
                     'message' => 'Koneksi gagal: ' . $errMsg,
                 ];
-            } catch (\Exception $e) {
-                // Next model or network error
+            } catch (Exception $e) {
+                Log::warning('Gemini API testConnection attempt failed', [
+                    'model' => $model,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
 
@@ -103,9 +193,9 @@ class GeminiAiService
     public function rapikanCatatan(string $namaSantri, string $aspek, string $catatanKasar, string $tone = 'islami', ?string $customKey = null): array
     {
         $apiKey = self::getActiveKey($customKey);
-        $draft = trim($catatanKasar);
+        $draft = self::sanitizePromptInput($catatanKasar, 1000);
 
-        // Ekstrak nama panggilan ananda
+        // Ekstrak nama panggilan ananda untuk menjaga privasi data santri
         $namaParts = explode(' ', trim($namaSantri));
         $namaPanggilan = $namaParts[0];
         if (in_array(strtolower($namaPanggilan), ['muhammad', 'ahmad', 'siti', 'nur', 'dr.', 'drs.', 'ustadzah', 'ustadz']) && isset($namaParts[1])) {
@@ -121,15 +211,17 @@ class GeminiAiService
         };
 
         if (!empty($apiKey)) {
-            $models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+            $timeout = (int) config('services.gemini.timeout', 15);
+            $models = self::getModelsList();
 
             foreach ($models as $model) {
                 try {
+                    // Kirimkan hanya panggilan ananda tanpa NIS, alamat, atau data keluarga untuk kepatuhan privasi
                     $prompt = "Anda adalah pakar psikologi anak usia dini (PAUD/TKIT) dan konsultan kurikulum Islam.\n"
                         . "Tugas Anda: Rapikan catatan observasi pengamatan guru TKIT berikut menjadi narasi yang rapi dengan gaya: {$toneDesc}.\n"
                         . "Juga berikan rekomendasi tindak lanjut yang praktis, aplikatif, dan mendidik bagi orang tua di rumah.\n\n"
                         . "DATA OBSERVASI:\n"
-                        . "- Nama Santri: {$namaSantri} (Panggilan: {$panggilanAnanda})\n"
+                        . "- Subjek Pengamatan: {$panggilanAnanda}\n"
                         . "- Aspek Perkembangan: {$aspek}\n"
                         . "- Catatan Kasar Guru: {$draft}\n\n"
                         . "PETUNJUK OUTPUT:\n"
@@ -140,7 +232,7 @@ class GeminiAiService
                         . "}";
 
                     $response = Http::withoutVerifying()
-                        ->timeout(config('services.gemini.timeout', 15))
+                        ->timeout($timeout)
                         ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
                             'contents' => [
                                 [
@@ -158,22 +250,24 @@ class GeminiAiService
                     if ($response->successful()) {
                         $jsonResult = $response->json();
                         $textCandidate = $jsonResult['candidates'][0]['content']['parts'][0]['text'] ?? null;
-                        if ($textCandidate) {
-                            $parsed = json_decode($textCandidate, true);
-                            if (!empty($parsed['catatan_terapikan']) && !empty($parsed['rekomendasi_ai'])) {
-                                return [
-                                    'status' => 'success',
-                                    'source' => 'gemini-ai',
-                                    'model' => $model,
-                                    'panggilan' => $panggilanAnanda,
-                                    'catatan_terapikan' => trim($parsed['catatan_terapikan']),
-                                    'rekomendasi_ai' => trim($parsed['rekomendasi_ai']),
-                                ];
-                            }
+                        $parsed = self::parseJsonFromAiResponse($textCandidate);
+
+                        if ($parsed && !empty($parsed['catatan_terapikan']) && !empty($parsed['rekomendasi_ai'])) {
+                            return [
+                                'status' => 'success',
+                                'source' => 'gemini-ai',
+                                'model' => $model,
+                                'panggilan' => $panggilanAnanda,
+                                'catatan_terapikan' => self::sanitizeOutput((string) $parsed['catatan_terapikan']),
+                                'rekomendasi_ai' => self::sanitizeOutput((string) $parsed['rekomendasi_ai']),
+                            ];
                         }
                     }
-                } catch (\Exception $e) {
-                    // Fallback to next model or offline engine
+                } catch (Exception $e) {
+                    Log::warning('Gemini rapikanCatatan attempt failed, falling back', [
+                        'model' => $model,
+                        'message' => $e->getMessage(),
+                    ]);
                 }
             }
         }
@@ -193,11 +287,12 @@ class GeminiAiService
     {
         $apiKey = self::getActiveKey($customKey);
         $kategori = trim($kategori ?: 'Kegiatan');
-        $topik = trim($topik);
-        $detail = trim($detail);
+        $topik = self::sanitizePromptInput($topik, 200);
+        $detail = self::sanitizePromptInput($detail, 1000);
 
         if (!empty($apiKey)) {
-            $models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+            $timeout = (int) config('services.gemini.timeout', 15);
+            $models = self::getModelsList();
 
             foreach ($models as $model) {
                 try {
@@ -216,7 +311,7 @@ class GeminiAiService
                         . "}";
 
                     $response = Http::withoutVerifying()
-                        ->timeout(config('services.gemini.timeout', 15))
+                        ->timeout($timeout)
                         ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
                             'contents' => [
                                 [
@@ -234,21 +329,23 @@ class GeminiAiService
                     if ($response->successful()) {
                         $jsonResult = $response->json();
                         $textCandidate = $jsonResult['candidates'][0]['content']['parts'][0]['text'] ?? null;
-                        if ($textCandidate) {
-                            $parsed = json_decode($textCandidate, true);
-                            if (!empty($parsed['judul']) && !empty($parsed['isi'])) {
-                                return [
-                                    'status' => 'success',
-                                    'source' => 'gemini-ai',
-                                    'model' => $model,
-                                    'judul' => trim($parsed['judul']),
-                                    'isi' => trim($parsed['isi']),
-                                ];
-                            }
+                        $parsed = self::parseJsonFromAiResponse($textCandidate);
+
+                        if ($parsed && !empty($parsed['judul']) && !empty($parsed['isi'])) {
+                            return [
+                                'status' => 'success',
+                                'source' => 'gemini-ai',
+                                'model' => $model,
+                                'judul' => self::sanitizeOutput((string) $parsed['judul']),
+                                'isi' => self::sanitizeOutput((string) $parsed['isi']),
+                            ];
                         }
                     }
-                } catch (\Exception $e) {
-                    // Fallback to next model or offline engine
+                } catch (Exception $e) {
+                    Log::warning('Gemini susunPengumuman attempt failed, falling back', [
+                        'model' => $model,
+                        'message' => $e->getMessage(),
+                    ]);
                 }
             }
         }
@@ -264,7 +361,7 @@ class GeminiAiService
     public function tanyaFaqSekolah(string $pertanyaan, ?string $customKey = null): array
     {
         $apiKey = self::getActiveKey($customKey);
-        $q = trim($pertanyaan);
+        $q = self::sanitizePromptInput($pertanyaan, 500);
 
         $knowledgeBase = "PROFIL DAN LAYANAN RESMI TKIT AL-KAUTSAR KABUPATEN BEKASI:\n"
             . "- Nama Sekolah: Taman Kanak-Kanak Islam Terpadu (TKIT) Al-Kautsar Kabupaten Bekasi.\n"
@@ -278,7 +375,8 @@ class GeminiAiService
             . "- Privasi & Keamanan: Data pribadi santri (NIS, alamat rumah, identitas keluarga) dilindungi dan tidak dapat dibagikan kepada publik umum. Untuk hal-hal administrasi finansial, pendaftaran santri baru (PPDB), atau konsultasi khusus, wali murid dapat menghubungi Kantor Tata Usaha TKIT Al-Kautsar.\n";
 
         if (!empty($apiKey)) {
-            $models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
+            $timeout = (int) config('services.gemini.timeout', 15);
+            $models = self::getModelsList();
 
             foreach ($models as $model) {
                 try {
@@ -293,7 +391,7 @@ class GeminiAiService
                         . "JAWABAN ANDA:";
 
                     $response = Http::withoutVerifying()
-                        ->timeout(config('services.gemini.timeout', 15))
+                        ->timeout($timeout)
                         ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
                             'contents' => [
                                 [
@@ -315,12 +413,15 @@ class GeminiAiService
                                 'status' => 'success',
                                 'source' => 'gemini-ai',
                                 'model' => $model,
-                                'jawaban' => trim($answer),
+                                'jawaban' => self::sanitizeOutput(trim($answer)),
                             ];
                         }
                     }
-                } catch (\Exception $e) {
-                    // Fallback to next model
+                } catch (Exception $e) {
+                    Log::warning('Gemini tanyaFaqSekolah attempt failed, falling back', [
+                        'model' => $model,
+                        'message' => $e->getMessage(),
+                    ]);
                 }
             }
         }
@@ -454,12 +555,13 @@ class GeminiAiService
     public function prosesSuratIzin(string $namaSantri, string $status, string $alasanKasar, string $tanggal, ?string $customKey = null): array
     {
         $apiKey = self::getActiveKey($customKey);
-        $draft = trim($alasanKasar);
+        $draft = self::sanitizePromptInput($alasanKasar, 500);
         $statusLabel = $status === 'sakit' ? 'Sakit' : 'Izin';
-        $tglFormat = \Carbon\Carbon::parse($tanggal)->translatedFormat('d F Y');
+        $tglFormat = Carbon::parse($tanggal)->translatedFormat('d F Y');
 
         if (!empty($apiKey)) {
-            $models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-2.0-flash'];
+            $timeout = (int) config('services.gemini.timeout', 15);
+            $models = self::getModelsList();
 
             foreach ($models as $model) {
                 try {
@@ -477,38 +579,43 @@ class GeminiAiService
                         . '  "balasan_ke_wali": "..."' . "\n"
                         . "}";
 
-                    $response = Http::timeout(8)->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                        'contents' => [
-                            [
-                                'parts' => [
-                                    ['text' => $prompt]
+                    $response = Http::withoutVerifying()
+                        ->timeout($timeout)
+                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
+                            'contents' => [
+                                [
+                                    'parts' => [
+                                        ['text' => $prompt]
+                                    ]
                                 ]
+                            ],
+                            'generationConfig' => [
+                                'responseMimeType' => 'application/json',
+                                'temperature' => 0.4,
                             ]
-                        ],
-                        'generationConfig' => [
-                            'responseMimeType' => 'application/json',
-                            'temperature' => 0.4,
-                        ]
-                    ]);
+                        ]);
 
                     if ($response->successful()) {
                         $jsonResult = $response->json();
                         $textCandidate = $jsonResult['candidates'][0]['content']['parts'][0]['text'] ?? null;
-                        if ($textCandidate) {
-                            $parsed = json_decode($textCandidate, true);
-                            if (!empty($parsed['catatan_resmi']) && !empty($parsed['pesan_ke_guru'])) {
-                                return [
-                                    'status' => 'success',
-                                    'source' => 'gemini-ai',
-                                    'catatan_resmi' => trim($parsed['catatan_resmi']),
-                                    'pesan_ke_guru' => trim($parsed['pesan_ke_guru']),
-                                    'balasan_ke_wali' => trim($parsed['balasan_ke_wali'] ?? ''),
-                                ];
-                            }
+                        $parsed = self::parseJsonFromAiResponse($textCandidate);
+
+                        if ($parsed && !empty($parsed['catatan_resmi']) && !empty($parsed['pesan_ke_guru'])) {
+                            return [
+                                'status' => 'success',
+                                'source' => 'gemini-ai',
+                                'model' => $model,
+                                'catatan_resmi' => self::sanitizeOutput(trim((string) $parsed['catatan_resmi'])),
+                                'pesan_ke_guru' => self::sanitizeOutput(trim((string) $parsed['pesan_ke_guru'])),
+                                'balasan_ke_wali' => self::sanitizeOutput(trim((string) ($parsed['balasan_ke_wali'] ?? ''))),
+                            ];
                         }
                     }
-                } catch (\Exception $e) {
-                    // Fallback to internal engine
+                } catch (Exception $e) {
+                    Log::warning('Gemini prosesSuratIzin attempt failed, falling back', [
+                        'model' => $model,
+                        'message' => $e->getMessage(),
+                    ]);
                 }
             }
         }
@@ -529,6 +636,7 @@ class GeminiAiService
         return [
             'status' => 'success',
             'source' => 'pedagogical-engine',
+            'model' => 'builtin-nlp-surat-izin',
             'catatan_resmi' => $catatanResmi,
             'pesan_ke_guru' => $pesanGuru,
             'balasan_ke_wali' => $balasanWali,

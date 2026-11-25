@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Livewire\Kelas;
+
+use App\Models\Kelas;
+use App\Models\Guru;
+use App\Models\TahunAjaran;
+use App\Models\AuditLog;
+use Livewire\Component;
+
+class Edit extends Component
+{
+    public Kelas $kelas;
+    public string $nama_kelas = '';
+    public ?string $tahun_ajaran_id = '';
+    public ?string $wali_kelas_id = '';
+    public string $deskripsi = '';
+
+    public function mount($kelas = null, $kela = null): void
+    {
+        $target = $kelas ?? $kela ?? request()->route('kelas') ?? request()->route('kela');
+        if (!$target instanceof Kelas) {
+            $target = Kelas::findOrFail($target);
+        }
+
+        $this->kelas = $target;
+        $this->nama_kelas = $target->nama_kelas;
+        $this->tahun_ajaran_id = $target->tahun_ajaran_id ? (string) $target->tahun_ajaran_id : '';
+        $this->wali_kelas_id = $target->wali_kelas_id ? (string) $target->wali_kelas_id : '';
+        $this->deskripsi = (string) ($target->deskripsi ?? '');
+    }
+
+    public function update()
+    {
+        $this->validate([
+            'nama_kelas' => 'required|string|max:100',
+            'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
+            'wali_kelas_id' => 'nullable|exists:gurus,id',
+            'deskripsi' => 'nullable|string',
+        ]);
+
+        $ta = null;
+        if (!empty($this->tahun_ajaran_id)) {
+            $ta = TahunAjaran::find($this->tahun_ajaran_id);
+        }
+
+        $this->kelas->update([
+            'nama_kelas' => $this->nama_kelas,
+            'tahun_ajaran_id' => $ta?->id ?? $this->kelas->tahun_ajaran_id,
+            'tahun_ajaran' => $ta?->nama ?? $this->kelas->tahun_ajaran,
+            'wali_kelas_id' => $this->wali_kelas_id ?: null,
+            'deskripsi' => $this->deskripsi ?: null,
+        ]);
+
+        AuditLog::log('update', 'kelas', $this->kelas->id, "Memperbarui data rombel/kelas: {$this->kelas->nama_kelas}");
+
+        session()->flash('success', 'Rombongan belajar/kelas berhasil diperbarui!');
+        return redirect()->route('kelas.index');
+    }
+
+    public function render()
+    {
+        $gurus = Guru::where('is_active', true)->orderBy('nama_lengkap')->get();
+        $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
+
+        return view('livewire.kelas.edit', [
+            'gurus' => $gurus,
+            'tahunAjarans' => $tahunAjarans,
+        ]);
+    }
+}

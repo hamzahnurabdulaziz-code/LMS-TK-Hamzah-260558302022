@@ -54,6 +54,8 @@ class Guru extends Model
         'jabatan',
         'foto',
         'status',
+        'alasan_nonaktif',
+        'tanggal_nonaktif',
         'is_active',
     ];
 
@@ -61,7 +63,78 @@ class Guru extends Model
     {
         return [
             'tanggal_lahir' => 'date',
+            'tanggal_nonaktif' => 'date',
             'is_active' => 'boolean',
+        ];
+    }
+
+    public function isActive(): bool
+    {
+        return (bool) ($this->is_active ?? true) && in_array($this->status, ['aktif', null], true);
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->status === 'arsip';
+    }
+
+    /**
+     * Cek apakah guru saat ini masih menjadi wali kelas aktif di tahun ajaran aktif.
+     */
+    public function getActiveKelasAmpuan()
+    {
+        $activeTa = TahunAjaran::active();
+        $query = $this->kelasAmpuan()->where('status', 'aktif');
+        if ($activeTa) {
+            $query->where('tahun_ajaran_id', $activeTa->id);
+        }
+        return $query->get();
+    }
+
+    /**
+     * Validasi ketat keamanan penghapusan permanen data guru.
+     * Mengembalikan array ['can_delete' => bool, 'reason' => string]
+     */
+    public function checkSafeDeletion(): array
+    {
+        if ($this->getActiveKelasAmpuan()->isNotEmpty()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru masih aktif menjadi wali kelas. Harap tugaskan wali kelas pengganti terlebih dahulu.',
+            ];
+        }
+
+        if ($this->penilaians()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru memiliki riwayat penilaian capaian santri. Data tidak boleh dihapus demi integritas dokumen akademik.',
+            ];
+        }
+
+        if ($this->perkembangans()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru memiliki riwayat catatan observasi perkembangan santri.',
+            ];
+        }
+
+        if ($this->kegiatans()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru tercatat sebagai penanggung jawab kegiatan belajar mengajar.',
+            ];
+        }
+
+        if ($this->user && $this->user->pengumumans()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Akun guru memiliki riwayat penerbitan surat pengumuman resmi sekolah.',
+            ];
+        }
+
+        return [
+            'can_delete' => true,
+            'reason' => 'Guru tidak memiliki relasi historis penting dan aman untuk dihapus permanen.',
         ];
     }
 

@@ -15,10 +15,11 @@ use Tests\TestCase;
 
 class TkitSystemWorkflowTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->artisan('migrate');
         $this->seed();
     }
     public function test_login_page_renders_cleanly(): void

@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+PORT=${PORT:-8080}
+sed -i "s/listen 8080;/listen ${PORT};/g" /etc/nginx/http.d/default.conf 2>/dev/null || true
+sed -i "s/listen 80;/listen ${PORT};/g" /etc/nginx/http.d/default.conf 2>/dev/null || true
+
+# Pastikan permission storage dan bootstrap/cache benar
+chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+# Jalankan cache optimization jika APP_KEY terisi
+if [ -n "$APP_KEY" ]; then
+    php artisan config:cache || true
+    php artisan route:cache || true
+    php artisan view:cache || true
+fi
+
+# Jalankan supervisord (Nginx + PHP-FPM)
+exec /usr/bin/supervisord -n -c /etc/supervisord.conf

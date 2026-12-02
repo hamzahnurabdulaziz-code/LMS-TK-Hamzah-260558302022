@@ -52,7 +52,6 @@ class MigrateSqliteToMysqlCommand extends Command
         'password_reset_tokens',
         'gurus',
         'walis',
-        'wali_murids',
         'audit_logs',
         'laporan_aktivitas',
         'kelas',

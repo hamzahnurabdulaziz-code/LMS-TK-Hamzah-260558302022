@@ -99,6 +99,14 @@ class Guru extends Model
     public function getActiveKelasAmpuan()
     {
         $activeTa = TahunAjaran::active();
+
+        if ($this->relationLoaded('kelasAmpuan')) {
+            return $this->kelasAmpuan
+                ->where('status', 'aktif')
+                ->when($activeTa, fn ($collection) => $collection->where('tahun_ajaran_id', $activeTa->id))
+                ->values();
+        }
+
         $query = $this->kelasAmpuan()->where('status', 'aktif');
         if ($activeTa) {
             $query->where('tahun_ajaran_id', $activeTa->id);

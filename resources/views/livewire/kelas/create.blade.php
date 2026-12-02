@@ -65,8 +65,11 @@
                     <a href="{{ route('kelas.index') }}" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
                         Batal
                     </a>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                        Simpan Rombel / Kelas
+                    <button type="submit"
+                            wire:loading.attr="disabled"
+                            class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60">
+                        <span wire:loading.remove wire:target="save">Simpan Rombel / Kelas</span>
+                        <span wire:loading wire:target="save">Menyimpan...</span>
                     </button>
                 </div>
             </form>

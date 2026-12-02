@@ -183,4 +183,51 @@ class RaporSiswa extends Model
         $this->riwayat_revisi = $riwayat;
         $this->save();
     }
+
+    /**
+     * Bangun struktur data_snapshot imutabel dari kondisi capaian & presensi saat ini.
+     */
+    public function buildDataSnapshot(?User $user = null): array
+    {
+        $kegiatans = Kegiatan::with('kategori')
+            ->where('kelas_id', $this->kelas_id)
+            ->where('tahun_ajaran_id', $this->tahun_ajaran_id)
+            ->whereIn('semester', self::semesterVariants($this->semester))
+            ->where('status', 'aktif')
+            ->get();
+
+        $penilaianMap = PenilaianSiswa::where('siswa_id', $this->siswa_id)
+            ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+            ->orderByDesc('tanggal_penilaian')
+            ->get()
+            ->groupBy('kegiatan_id')
+            ->map(fn ($group) => $group->first());
+
+        $penilaianItems = [];
+        foreach ($kegiatans as $kegiatan) {
+            $nilai = $penilaianMap->get($kegiatan->id);
+            $penilaianItems[] = [
+                'kegiatan_id' => $kegiatan->id,
+                'kategori' => $kegiatan->kategori?->nama_kategori ?? 'Kegiatan Umum',
+                'kegiatan' => $kegiatan->nama_kegiatan,
+                'indikator' => $kegiatan->indikator_penilaian,
+                'skala' => $nilai?->skala_capaian ?? 'Belum Dinilai',
+                'catatan' => $nilai?->catatan_guru ?? '-',
+                'tanggal' => $nilai?->tanggal_penilaian?->translatedFormat('d M Y') ?? '-',
+            ];
+        }
+
+        return [
+            'total_hadir' => $this->total_hadir,
+            'total_sakit' => $this->total_sakit,
+            'total_izin' => $this->total_izin,
+            'total_alpa' => $this->total_alpa,
+            'catatan' => $this->catatan_wali_kelas,
+            'narasi_capaian' => $this->narasi_capaian,
+            'rekomendasi' => $this->rekomendasi,
+            'penilaian' => $penilaianItems,
+            'published_at' => now()->toIso8601String(),
+            'published_by' => $user?->name ?? auth()->user()?->name ?? 'Dewan Guru',
+        ];
+    }
 }

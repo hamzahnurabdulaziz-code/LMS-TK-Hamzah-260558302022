@@ -116,47 +116,30 @@ class RaporAction
             if ($actionType === 'publish') {
                 Gate::authorize('publish', $rapor);
 
-                $kegiatans = Kegiatan::where('kelas_id', $rapor->kelas_id)
-                    ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
-                    ->where('semester', $rapor->semester)
-                    ->get();
-
-                $penilaians = PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
-                    ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
-                    ->get()
-                    ->map(fn($p) => [
-                        'kegiatan' => $p->kegiatan?->nama_kegiatan,
-                        'skala' => $p->skala_capaian,
-                        'catatan' => $p->catatan_guru,
-                    ])->toArray();
-
-                $snapshot = [
-                    'total_hadir' => $rapor->total_hadir,
-                    'total_sakit' => $rapor->total_sakit,
-                    'total_izin' => $rapor->total_izin,
-                    'total_alpa' => $rapor->total_alpa,
-                    'catatan' => $rapor->catatan_wali_kelas,
-                    'narasi_capaian' => $rapor->narasi_capaian,
-                    'rekomendasi' => $rapor->rekomendasi,
-                    'penilaian' => $penilaians,
-                    'published_at' => now()->toIso8601String(),
-                    'published_by' => $user->name,
-                ];
-
-                $rapor->status = 'sudah_dibagikan';
+                $rapor->status = RaporSiswa::STATUS_PUBLISHED;
                 $rapor->versi = $rapor->versi + 1;
                 $rapor->tanggal_terbit = now();
                 $rapor->published_by = $user->id;
-                $rapor->data_snapshot = $snapshot;
+                $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
 
                 $rapor->tambahRiwayatRevisi(
                     $validated['catatan_revisi'] ?? "Publikasi rapor resmi versi {$rapor->versi}",
                     $user
                 );
+            } elseif ($actionType === 'revisi') {
+                Gate::authorize('revisi', $rapor);
+
+                $rapor->status = RaporSiswa::STATUS_DRAFT;
+                $rapor->tambahRiwayatRevisi(
+                    $validated['catatan_revisi'] ?? 'Membuka sesi revisi rapor ke mode draft',
+                    $user
+                );
             } else {
-                if ($rapor->status === 'sudah_dibagikan') {
+                if ($rapor->isPublished()) {
+                    $rapor->versi = $rapor->versi + 1;
+                    $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
                     $rapor->tambahRiwayatRevisi(
-                        $validated['catatan_revisi'] ?? 'Pembaruan draft revisi rapor',
+                        $validated['catatan_revisi'] ?? 'Pembaruan revisi rapor terpublikasi',
                         $user
                     );
                 }
@@ -218,6 +201,10 @@ class RaporAction
             }
 
             $rapor->recalculatePresensi();
+            if ($rapor->isPublished()) {
+                $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
+                $rapor->save();
+            }
 
             AuditLog::log(
                 'update',
@@ -308,7 +295,7 @@ class RaporAction
         $kegiatans = Kegiatan::with('kategori')
             ->where('kelas_id', $rapor->kelas_id)
             ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
-            ->where('semester', $rapor->semester)
+            ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
             ->where('status', 'aktif')
             ->get();
 
@@ -340,22 +327,6 @@ class RaporAction
         DB::transaction(function () use ($rapor, $request) {
             $lockedRapor = RaporSiswa::lockForUpdate()->findOrFail($rapor->id);
             $lockedRapor->load(['tahunAjaran', 'siswa']);
-
-            $kegiatans = Kegiatan::where('kelas_id', $lockedRapor->kelas_id)
-                ->where('tahun_ajaran_id', $lockedRapor->tahun_ajaran_id)
-                ->whereIn('semester', RaporSiswa::semesterVariants($lockedRapor->semester))
-                ->get();
-
-            $penilaians = PenilaianSiswa::with('kegiatan')
-                ->where('siswa_id', $lockedRapor->siswa_id)
-                ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
-                ->get()
-                ->map(fn ($p) => [
-                    'kegiatan' => $p->kegiatan?->nama_kegiatan,
-                    'skala' => $p->skala_capaian,
-                    'catatan' => $p->catatan_guru,
-                ])->toArray();
-
             $lockedRapor->recalculatePresensi();
 
             $catatanWali = $request->input('catatan_wali_kelas', $lockedRapor->catatan_wali_kelas);
@@ -363,18 +334,11 @@ class RaporAction
             $rekomendasi = $request->input('rekomendasi', $lockedRapor->rekomendasi);
             $user = Auth::user();
 
-            $snapshot = [
-                'total_hadir' => $lockedRapor->total_hadir,
-                'total_sakit' => $lockedRapor->total_sakit,
-                'total_izin' => $lockedRapor->total_izin,
-                'total_alpa' => $lockedRapor->total_alpa,
-                'catatan' => $catatanWali,
-                'narasi_capaian' => $narasiCapaian,
-                'rekomendasi' => $rekomendasi,
-                'penilaian' => $penilaians,
-                'published_at' => now()->toIso8601String(),
-                'published_by' => $user?->name ?? 'Dewan Guru',
-            ];
+            $lockedRapor->catatan_wali_kelas = $catatanWali;
+            $lockedRapor->narasi_capaian = $narasiCapaian;
+            $lockedRapor->rekomendasi = $rekomendasi;
+
+            $snapshot = $lockedRapor->buildDataSnapshot($user);
 
             $lockedRapor->update([
                 'status' => RaporSiswa::STATUS_PUBLISHED,

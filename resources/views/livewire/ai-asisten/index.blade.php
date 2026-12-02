@@ -422,8 +422,11 @@
                         <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
                             <button type="button"
                                     wire:click="simpanPengumuman"
-                                    class="flex-1 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-700/20 transition flex items-center justify-center gap-2 cursor-pointer">
-                                <span>📢 Terima & Publikasikan Pengumuman</span>
+                                    wire:confirm="Publikasikan pengumuman resmi ini dan kirimkan notifikasi ke sasaran penerima?"
+                                    wire:loading.attr="disabled"
+                                    class="flex-1 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-700/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
+                                <span wire:loading.remove wire:target="simpanPengumuman">📢 Terima & Publikasikan Pengumuman</span>
+                                <span wire:loading wire:target="simpanPengumuman">Mempublikasikan...</span>
                             </button>
 
                             <button type="button"

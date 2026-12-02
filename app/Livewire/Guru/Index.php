@@ -376,13 +376,17 @@ class Index extends Component
 
         $gurus = $query->orderBy($sortColumn, $sortDirection)->paginate($this->perPage);
 
-        $totalGurus = Guru::count();
-        $totalAktif = Guru::where('is_active', true)->where('status', 'aktif')->count();
-        $totalTidakAktif = Guru::where('status', '!=', 'arsip')
-            ->where(function ($q) {
-                $q->where('status', 'tidak_aktif')->orWhere('is_active', false);
-            })->count();
-        $totalArsip = Guru::where('status', 'arsip')->count();
+        $guruStats = Guru::selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN is_active = 1 AND status = 'aktif' THEN 1 ELSE 0 END) as aktif,
+            SUM(CASE WHEN status != 'arsip' AND (status = 'tidak_aktif' OR is_active = 0) THEN 1 ELSE 0 END) as tidak_aktif,
+            SUM(CASE WHEN status = 'arsip' THEN 1 ELSE 0 END) as arsip
+        ")->first();
+
+        $totalGurus = (int) ($guruStats->total ?? 0);
+        $totalAktif = (int) ($guruStats->aktif ?? 0);
+        $totalTidakAktif = (int) ($guruStats->tidak_aktif ?? 0);
+        $totalArsip = (int) ($guruStats->arsip ?? 0);
 
         $activeTa = TahunAjaran::active();
         $kelasQuery = Kelas::where('status', 'aktif')->whereNotNull('wali_kelas_id');

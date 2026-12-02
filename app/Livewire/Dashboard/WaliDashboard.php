@@ -36,7 +36,7 @@ class WaliDashboard extends Component
     {
         $user = Auth::user();
         $wali = $user?->wali;
-        $anakList = $wali ? $wali->siswas()->with(['kelasModel', 'perkembangans.guru', 'absensis'])->get() : collect();
+        $anakList = $wali ? $wali->siswas()->with(['kelasModel.waliKelas'])->get() : collect();
 
         $selectedAnak = $this->selectedAnakId
             ? $anakList->firstWhere('id', $this->selectedAnakId)
@@ -60,11 +60,20 @@ class WaliDashboard extends Component
                 ->take(10)
                 ->get();
 
+            $rekapAbsensi = Absensi::where('siswa_id', $selectedAnak->id)
+                ->selectRaw("
+                    SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                    SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin,
+                    SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa,
+                    SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit
+                ")
+                ->first();
+
             $statsAbsensi = [
-                'hadir' => Absensi::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'hadir')->count(),
-                'izin' => Absensi::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'izin')->count(),
-                'alpa' => Absensi::where('siswa_id', $selectedAnak->id)->whereIn('status_hadir', ['alpa', 'alpha'])->count(),
-                'sakit' => Absensi::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'sakit')->count(),
+                'hadir' => (int) ($rekapAbsensi->hadir ?? 0),
+                'izin' => (int) ($rekapAbsensi->izin ?? 0),
+                'alpa' => (int) ($rekapAbsensi->alpa ?? 0),
+                'sakit' => (int) ($rekapAbsensi->sakit ?? 0),
             ];
 
             $todayAbsensi = Absensi::where('siswa_id', $selectedAnak->id)

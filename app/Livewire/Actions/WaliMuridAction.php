@@ -131,31 +131,9 @@ class WaliMuridAction
 
         $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $siswa = $rapor->siswa;
+        $this->hydrateSnapshotAttributes($rapor);
 
-        $kegiatans = Kegiatan::with('kategori')
-            ->where('kelas_id', $rapor->kelas_id)
-            ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
-            ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
-            ->where('status', 'aktif')
-            ->get();
-
-        $penilaians = PenilaianSiswa::where('siswa_id', $siswa->id)
-            ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
-            ->orderByDesc('tanggal_penilaian')
-            ->get();
-
-        $kategoriHasil = [];
-        foreach ($kegiatans as $kegiatan) {
-            $katNama = $kegiatan->kategori?->nama_kategori ?? 'Kegiatan Umum';
-            $latestNilai = $penilaians->where('kegiatan_id', $kegiatan->id)->first();
-
-            $kategoriHasil[$katNama][] = [
-                'kegiatan' => $kegiatan,
-                'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
-                'catatan' => $latestNilai?->catatan_guru ?? '-',
-                'tanggal' => $latestNilai?->tanggal_penilaian?->translatedFormat('d M Y') ?? '-',
-            ];
-        }
+        $kategoriHasil = $this->buildWaliKategoriHasil($rapor, false);
 
         return view('rapor.show', compact('rapor', 'siswa', 'kategoriHasil'));
     }
@@ -170,6 +148,83 @@ class WaliMuridAction
 
         $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $siswa = $rapor->siswa;
+        $this->hydrateSnapshotAttributes($rapor);
+
+        $kategoriHasil = $this->buildWaliKategoriHasil($rapor, true);
+
+        return view('rapor.print', compact('rapor', 'siswa', 'kategoriHasil'));
+    }
+
+    /**
+     * Terapkan nilai imutabel dari data_snapshot ke objek rapor saat dibaca oleh Wali Murid.
+     */
+    private function hydrateSnapshotAttributes(RaporSiswa $rapor): void
+    {
+        $snapshot = $rapor->data_snapshot;
+        if (!is_array($snapshot) || empty($snapshot)) {
+            return;
+        }
+
+        if (array_key_exists('total_hadir', $snapshot)) {
+            $rapor->total_hadir = (int) $snapshot['total_hadir'];
+        }
+        if (array_key_exists('total_sakit', $snapshot)) {
+            $rapor->total_sakit = (int) $snapshot['total_sakit'];
+        }
+        if (array_key_exists('total_izin', $snapshot)) {
+            $rapor->total_izin = (int) $snapshot['total_izin'];
+        }
+        if (array_key_exists('total_alpa', $snapshot)) {
+            $rapor->total_alpa = (int) $snapshot['total_alpa'];
+        }
+        if (array_key_exists('catatan', $snapshot) && $snapshot['catatan'] !== null) {
+            $rapor->catatan_wali_kelas = $snapshot['catatan'];
+        }
+        if (array_key_exists('narasi_capaian', $snapshot) && $snapshot['narasi_capaian'] !== null) {
+            $rapor->narasi_capaian = $snapshot['narasi_capaian'];
+        }
+        if (array_key_exists('rekomendasi', $snapshot) && $snapshot['rekomendasi'] !== null) {
+            $rapor->rekomendasi = $snapshot['rekomendasi'];
+        }
+    }
+
+    /**
+     * Susun matriks capaian dari data_snapshot imutabel (dengan fallback DB untuk data lama).
+     */
+    private function buildWaliKategoriHasil(RaporSiswa $rapor, bool $forPrint): array
+    {
+        $snapshot = $rapor->data_snapshot;
+        if (is_array($snapshot) && !empty($snapshot['penilaian']) && is_array($snapshot['penilaian'])) {
+            $kategoriHasil = [];
+            foreach ($snapshot['penilaian'] as $item) {
+                $katNama = $item['kategori'] ?? 'Kegiatan Umum';
+                $namaKegiatan = $item['kegiatan'] ?? ($item['nama'] ?? 'Kegiatan Pembelajaran');
+                $indikator = $item['indikator'] ?? null;
+                $capaian = $item['skala'] ?? ($item['capaian'] ?? 'Belum Dinilai');
+                $catatan = $item['catatan'] ?? '-';
+
+                if ($forPrint) {
+                    $kategoriHasil[$katNama][] = [
+                        'nama' => $namaKegiatan,
+                        'indikator' => $indikator,
+                        'capaian' => $capaian,
+                        'catatan' => $catatan,
+                    ];
+                } else {
+                    $kategoriHasil[$katNama][] = [
+                        'kegiatan' => (object) [
+                            'nama_kegiatan' => $namaKegiatan,
+                            'indikator_penilaian' => $indikator,
+                        ],
+                        'capaian' => $capaian,
+                        'catatan' => $catatan,
+                        'tanggal' => $item['tanggal'] ?? '-',
+                    ];
+                }
+            }
+
+            return $kategoriHasil;
+        }
 
         $kegiatans = Kegiatan::with('kategori')
             ->where('kelas_id', $rapor->kelas_id)
@@ -178,7 +233,7 @@ class WaliMuridAction
             ->where('status', 'aktif')
             ->get();
 
-        $penilaians = PenilaianSiswa::where('siswa_id', $siswa->id)
+        $penilaians = PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
             ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
             ->orderByDesc('tanggal_penilaian')
             ->get();
@@ -188,14 +243,24 @@ class WaliMuridAction
             $katNama = $kegiatan->kategori?->nama_kategori ?? 'Kegiatan Umum';
             $latestNilai = $penilaians->where('kegiatan_id', $kegiatan->id)->first();
 
-            $kategoriHasil[$katNama][] = [
-                'kegiatan' => $kegiatan,
-                'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
-                'catatan' => $latestNilai?->catatan_guru ?? '-',
-            ];
+            if ($forPrint) {
+                $kategoriHasil[$katNama][] = [
+                    'nama' => $kegiatan->nama_kegiatan,
+                    'indikator' => $kegiatan->indikator_penilaian,
+                    'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
+                    'catatan' => $latestNilai?->catatan_guru ?? '-',
+                ];
+            } else {
+                $kategoriHasil[$katNama][] = [
+                    'kegiatan' => $kegiatan,
+                    'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
+                    'catatan' => $latestNilai?->catatan_guru ?? '-',
+                    'tanggal' => $latestNilai?->tanggal_penilaian?->translatedFormat('d M Y') ?? '-',
+                ];
+            }
         }
 
-        return view('rapor.print', compact('rapor', 'siswa', 'kategoriHasil'));
+        return $kategoriHasil;
     }
 
     public function markAsRead($id)

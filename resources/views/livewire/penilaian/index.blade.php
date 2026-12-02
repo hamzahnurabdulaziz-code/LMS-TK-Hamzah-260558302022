@@ -175,8 +175,10 @@
 
                 <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                     <button type="submit"
-                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
-                        Simpan Penilaian
+                            wire:loading.attr="disabled"
+                            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60">
+                        <span wire:loading.remove wire:target="saveBatch">Simpan Penilaian</span>
+                        <span wire:loading wire:target="saveBatch">Menyimpan...</span>
                     </button>
                 </div>
             </form>

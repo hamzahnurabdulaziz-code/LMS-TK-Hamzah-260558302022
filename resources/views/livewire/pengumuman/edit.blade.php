@@ -279,7 +279,11 @@
                                 Buka Berkas
                             </a>
                         </div>
-                        <button type="button" wire:click="removeExistingLampiran" class="text-rose-500 hover:text-rose-700 font-bold">
+                        <button type="button"
+                                wire:click="removeExistingLampiran"
+                                wire:confirm="Hapus berkas lampiran saat ini dari pengumuman?"
+                                wire:loading.attr="disabled"
+                                class="text-rose-500 hover:text-rose-700 font-bold disabled:opacity-60">
                             Hapus Berkas Lama
                         </button>
                     </div>

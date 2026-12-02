@@ -31,7 +31,7 @@ class Show extends Component
             $kegiatans = Kegiatan::with('kategori')
                 ->where('kelas_id', $this->rapor->kelas_id)
                 ->where('tahun_ajaran_id', $this->rapor->tahun_ajaran_id)
-                ->where('semester', $this->rapor->semester)
+                ->whereIn('semester', RaporSiswa::semesterVariants($this->rapor->semester))
                 ->where('status', 'aktif')
                 ->get();
 

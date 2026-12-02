@@ -26,8 +26,10 @@ use App\Models\Wali;
 use App\Services\GeminiAiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -261,5 +263,130 @@ class Audit34FindingsRemediationTest extends TestCase
                 && !str_contains($req->url(), 'TEST_CANARY_KEY_XYZ');
         });
         $this->assertSame('Halo', GeminiAiService::sanitizeOutput('<svg onload=alert(1)>Halo<img src=x onerror=alert(2)>'));
+    }
+
+    /** Verifikasi 5 sub-detail akhir: N+1 Guru, imutabilitas data_snapshot Rapor, nginx CSP/PHP 8.4, wire:confirm/loading, & cleanup skema DB */
+    public function test_remaining_5_micro_details_remediated(): void
+    {
+        $ta = TahunAjaran::create([
+            'nama' => '2026/2027',
+            'tanggal_mulai' => '2026-07-01',
+            'tanggal_selesai' => '2027-06-30',
+            'status' => 'aktif',
+        ]);
+
+        // 1. Sub-detail #19: Guru::getActiveKelasAmpuan() 0 query ekstra saat kelasAmpuan sudah eager-loaded
+        $guruUser = $this->makeUser('guru');
+        $guru = Guru::create([
+            'user_id' => $guruUser->id,
+            'nip' => 'NIP-NPLUS1',
+            'nama_lengkap' => 'Ustadzah Tanpa NPlus1',
+            'jenis_kelamin' => 'P',
+            'status' => 'aktif',
+            'is_active' => true,
+        ]);
+        $kelas = Kelas::create([
+            'nama_kelas' => 'TK-B1',
+            'wali_kelas_id' => $guru->id,
+            'tahun_ajaran_id' => $ta->id,
+            'tahun_ajaran' => $ta->nama,
+            'status' => 'aktif',
+        ]);
+
+        TahunAjaran::active();
+        $eagerGurus = Guru::with('kelasAmpuan')->get();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        foreach ($eagerGurus as $item) {
+            $active = $item->getActiveKelasAmpuan();
+            $this->assertCount(1, $active);
+        }
+        $this->assertCount(0, DB::getQueryLog());
+        DB::disableQueryLog();
+
+        // 2. Sub-detail #10: Snapshot Rapor terpublikasi terkunci untuk Wali Murid & wali.rapor.print merender Kegiatan tanpa error
+        $siswa = Siswa::create([
+            'nis' => 'NIS-SNAP1',
+            'nama_lengkap' => 'Ananda Snapshot',
+            'jenis_kelamin' => 'P',
+            'agama' => 'Islam',
+            'kelas_id' => $kelas->id,
+            'status' => 'aktif',
+        ]);
+        $waliUser = $this->makeUser('wali_murid');
+        $wali = Wali::create(['user_id' => $waliUser->id, 'nama' => 'Bunda Snapshot', 'no_hp' => '0819']);
+        $wali->siswas()->attach($siswa->id, ['hubungan' => 'Ibu']);
+
+        $kat = KategoriKegiatan::create(['nama_kategori' => 'Nilai Agama dan Moral', 'kode' => 'NAM-SNAP']);
+        $keg = Kegiatan::create([
+            'kategori_kegiatan_id' => $kat->id,
+            'guru_id' => $guru->id,
+            'kelas_id' => $kelas->id,
+            'tahun_ajaran_id' => $ta->id,
+            'semester' => '1',
+            'nama_kegiatan' => 'Hafalan Doa Harian',
+            'indikator_penilaian' => 'Mampu melafalkan doa sebelum makan',
+            'tanggal_mulai' => '2026-08-01',
+            'status' => 'aktif',
+        ]);
+        $nilai = PenilaianSiswa::create([
+            'siswa_id' => $siswa->id,
+            'kegiatan_id' => $keg->id,
+            'guru_id' => $guru->id,
+            'tanggal_penilaian' => '2026-09-10',
+            'skala_capaian' => 'BSB',
+            'catatan_guru' => 'Capaian asli saat dipublikasikan',
+            'status' => 'final',
+        ]);
+        Absensi::create([
+            'siswa_id' => $siswa->id,
+            'guru_id' => $guru->id,
+            'tanggal' => '2026-09-01',
+            'status_hadir' => 'hadir',
+        ]);
+
+        $rapor = RaporSiswa::create([
+            'siswa_id' => $siswa->id,
+            'kelas_id' => $kelas->id,
+            'tahun_ajaran_id' => $ta->id,
+            'semester' => '1',
+            'status' => 'draft',
+            'versi' => 1,
+        ]);
+
+        $this->actingAs($guruUser)->post(route('rapor.publish', $rapor), [
+            'narasi_capaian' => 'Narasi resmi terpublikasi',
+        ])->assertRedirect(route('rapor.show', $rapor));
+
+        // Ubah tabel live PenilaianSiswa tanpa mempublikasikan ulang rapor
+        $nilai->update([
+            'skala_capaian' => 'BB',
+            'catatan_guru' => 'Perubahan belum dipublikasikan',
+        ]);
+
+        $detailResp = $this->actingAs($waliUser)->get(route('wali.rapor.detail', $rapor->fresh()));
+        $detailResp->assertOk()
+            ->assertSee('Capaian asli saat dipublikasikan')
+            ->assertDontSee('Perubahan belum dipublikasikan');
+
+        $printResp = $this->actingAs($waliUser)->get(route('wali.rapor.print', $rapor->fresh()));
+        $printResp->assertOk()
+            ->assertSee('Hafalan Doa Harian')
+            ->assertSee('Capaian asli saat dipublikasikan')
+            ->assertDontSee('Perubahan belum dipublikasikan');
+
+        // 3. Sub-detail #26 & #32: nginx.conf bersih dari http: CSP & php8.3, serta atribut wire:confirm / wire:loading tersedia
+        $nginxConf = File::get(base_path('nginx.conf'));
+        $this->assertStringNotContainsString("default-src 'self' http:", $nginxConf);
+        $this->assertStringContainsString('php8.4-fpm.sock', $nginxConf);
+
+        $aiBlade = File::get(resource_path('views/livewire/ai-asisten/index.blade.php'));
+        $this->assertStringContainsString('wire:confirm=', $aiBlade);
+
+        // 4. Sub-detail #24 & #27: Tabel orphan wali_murids dan kolom password_reset_tokens.code telah dibersihkan
+        $this->assertFalse(Schema::hasTable('wali_murids'));
+        $this->assertFalse(Schema::hasColumn('password_reset_tokens', 'code'));
+        $this->assertTrue(Schema::hasTable('walis'));
     }
 }

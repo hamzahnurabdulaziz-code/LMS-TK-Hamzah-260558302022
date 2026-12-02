@@ -2,7 +2,7 @@
 ## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
 
 **Platform Target:** cPanel Shared Hosting / Cloud Hosting  
-**Web Server:** Apache / LiteSpeed + PHP 8.2/8.3  
+**Web Server:** Apache / LiteSpeed + PHP 8.4+  
 **Status Evaluasi:** FULLY TESTED & READY
 
 ---
@@ -24,7 +24,7 @@ Atau jika harus berada dalam satu folder, gunakan file `.htaccess` di root yang 
 
 ### Langkah 1: Konfigurasi Versi PHP & Ekstensi
 1. Masuk ke cPanel dashboard.
-2. Cari menu **MultiPHP Manager** dan pilih domain Anda, lalu set ke **PHP 8.2** atau **PHP 8.3**.
+2. Cari menu **MultiPHP Manager** dan pilih domain Anda, lalu set ke **PHP 8.4** (minimum `8.4.1` untuk Laravel 13 & Symfony 8).
 3. Buka menu **Select PHP Version** > **Extensions**.
 4. Aktifkan: `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`, `bcmath`, `intl`, `opcache`.
 

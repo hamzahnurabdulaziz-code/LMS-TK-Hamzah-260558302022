@@ -2,8 +2,8 @@
 ## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
 
 **Platform Target:** Vercel Serverless  
-**Runtime:** `vercel-php@0.7.4`  
-**Status Evaluasi:** FULLY CONFIGURED & COMPATIBLE
+**Runtime:** `vercel-php@0.8.0` (PHP `8.4`)  
+**Status Evaluasi:** CONFIGURED (Dengan Batasan Serverless: Tanpa Storage Persisten & Wajib MySQL Cloud Eksternal)
 
 ---
 
@@ -52,19 +52,20 @@ File `vercel.json` di root direktori telah dikonfigurasi:
 {
   "version": 2,
   "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
   "functions": {
     "api/index.php": {
-      "runtime": "vercel-php@0.7.4"
+      "runtime": "vercel-php@0.8.0"
     }
   },
   "routes": [
     {
-      "src": "/build/(.*)",
-      "dest": "/public/build/$1"
+      "handle": "filesystem"
     },
     {
-      "src": "/(favicon\\.ico|robots\\.txt|images/.*|icons/.*|css/.*|js/.*)",
-      "dest": "/public/$1"
+      "src": "/build/(.*)",
+      "dest": "/build/$1"
     },
     {
       "src": "/(.*)",

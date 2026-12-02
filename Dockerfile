@@ -12,8 +12,8 @@ COPY vite.config.js tailwind.config.js postcss.config.js ./
 COPY resources ./resources
 RUN npm run build
 
-# STAGE 2: PHP Application Runtime
-FROM php:8.3-fpm-alpine
+# STAGE 2: PHP Application Runtime (PHP 8.4 untuk Laravel 13 & Symfony 8)
+FROM php:8.4-fpm-alpine
 
 # Install system dependencies & PHP extensions
 RUN apk add --no-cache \
@@ -22,6 +22,7 @@ RUN apk add --no-cache \
     curl \
     git \
     unzip \
+    icu-dev \
     libpng-dev \
     libjpeg-turbo-dev \
     freetype-dev \
@@ -31,6 +32,7 @@ RUN apk add --no-cache \
     && docker-php-ext-install -j$(nproc) \
         pdo_mysql \
         mbstring \
+        intl \
         zip \
         gd \
         bcmath \

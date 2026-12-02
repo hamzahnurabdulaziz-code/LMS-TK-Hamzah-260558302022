@@ -1,16 +1,19 @@
-# Dockerfile for Vercel Container Deployment
-FROM php:8.3-cli-alpine
+# Dockerfile for Vercel Container Deployment (PHP 8.4 untuk Laravel 13 & Symfony 8)
+FROM php:8.4-cli-alpine
 
 RUN apk add --no-cache \
     curl \
     unzip \
+    icu-dev \
     libpng-dev \
     libzip-dev \
     oniguruma-dev \
     && docker-php-ext-install \
         pdo_mysql \
         mbstring \
+        intl \
         zip \
+        gd \
         bcmath
 
 WORKDIR /var/task

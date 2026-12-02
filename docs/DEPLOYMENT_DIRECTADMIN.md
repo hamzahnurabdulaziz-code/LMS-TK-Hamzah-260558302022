@@ -2,7 +2,7 @@
 ## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
 
 **Platform Target:** DirectAdmin Web Control Panel  
-**Web Server:** Apache / LiteSpeed + PHP 8.2/8.3+  
+**Web Server:** Apache / LiteSpeed + PHP 8.4+  
 **Status Evaluasi:** FULLY TESTED & READY
 
 ---
@@ -23,7 +23,7 @@ Untuk menjalankan Laravel secara aman dan benar di DirectAdmin, terdapat dua met
 ### Langkah 1: Pengaturan Versi PHP
 1. Masuk ke panel DirectAdmin akun Anda.
 2. Buka menu **Domain Setup** > pilih domain Anda.
-3. Klik **PHP Version Selector** dan pilih **PHP 8.2** atau **PHP 8.3**.
+3. Klik **PHP Version Selector** dan pilih **PHP 8.4** (minimum `8.4.1` untuk Laravel 13 & Symfony 8).
 4. Pastikan ekstensi berikut aktif: `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`, `bcmath`, `tokenizer`, `xml`.
 
 ### Langkah 2: Buat Database MySQL & Pengguna

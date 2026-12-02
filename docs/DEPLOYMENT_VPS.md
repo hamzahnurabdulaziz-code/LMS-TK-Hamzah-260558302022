@@ -2,7 +2,7 @@
 ## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
 
 **Platform Target:** Ubuntu 22.04 / 24.04 LTS VPS  
-**Web Server:** Nginx + PHP 8.3/8.4-FPM + MariaDB/MySQL 8  
+**Web Server:** Nginx + PHP 8.4-FPM + MariaDB/MySQL 8  
 **Status Evaluasi:** PRODUCTION-GRADE (MAXIMUM CONTROL & PERFORMANCE)
 
 ---
@@ -26,8 +26,8 @@ sudo apt install -y nginx curl git unzip ufw supervisor mariadb-server certbot p
 # Tambahkan repositori PHP Ondrej
 sudo add-apt-repository ppa:ondrej/php -y
 sudo apt update
-sudo apt install -y php8.3-fpm php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml \
-    php8.3-curl php8.3-zip php8.3-gd php8.3-bcmath php8.3-intl
+sudo apt install -y php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml \
+    php8.4-curl php8.4-zip php8.4-gd php8.4-bcmath php8.4-intl
 
 # Instal Composer
 curl -sS https://getcomposer.org/installer | php

@@ -1,6 +1,6 @@
 <?php
 
-// Vercel Serverless Function Handler for Laravel 13
+// Vercel Serverless Function Handler for Laravel 13 (PHP 8.4 via vercel-php@0.8.0)
 // Di lingkungan serverless Vercel, filesystem bersifat read-only kecuali /tmp
 
 $tmpDirs = [
@@ -8,6 +8,9 @@ $tmpDirs = [
     '/tmp/cache',
     '/tmp/sessions',
     '/tmp/logs',
+    '/tmp/storage/framework/views',
+    '/tmp/storage/framework/cache',
+    '/tmp/storage/framework/sessions',
 ];
 
 foreach ($tmpDirs as $dir) {

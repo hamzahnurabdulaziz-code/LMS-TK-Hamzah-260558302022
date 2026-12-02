@@ -2,7 +2,7 @@ name: CI Pipeline - TKIT Al-Kautsar
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/audit-100-remediation" ]
   pull_request:
     branches: [ "main" ]
 
@@ -16,7 +16,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: tkit_alkautsar_test
+          MYSQL_DATABASE: sistem_informasi_tkit_testing
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
@@ -25,10 +25,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup PHP
+      - name: Setup PHP 8.4 (Laravel 13 & Symfony 8)
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, bcmath, gd, zip
           coverage: none
 
@@ -52,23 +52,30 @@ jobs:
           npm ci
           npm run build
 
-      - name: Prepare Environment
+      - name: Prepare Environment & Verify Production Caches
         run: |
           cp .env.example .env
           php artisan key:generate
-          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=tkit_alkautsar_test/' .env
+          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=sistem_informasi_tkit_testing/' .env
           sed -i 's/^DB_USERNAME=.*/DB_USERNAME=root/' .env
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=root/' .env
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+          php artisan config:clear
+          php artisan route:clear
+          php artisan view:clear
 
       - name: Execute Tests (PHPUnit MySQL)
         env:
+          APP_ENV: testing
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
-          DB_DATABASE: tkit_alkautsar_test
+          DB_DATABASE: sistem_informasi_tkit_testing
           DB_USERNAME: root
           DB_PASSWORD: root
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
-        run: php artisan test
+        run: php -d memory_limit=512M artisan test

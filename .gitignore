@@ -24,4 +24,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+*.exe
 /scratch
+scratch/

@@ -39,6 +39,58 @@ class Kelas extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saved(function (Kelas $kelas): void {
+            $waliChanged = $kelas->wasRecentlyCreated
+                ? !empty($kelas->wali_kelas_id)
+                : $kelas->wasChanged('wali_kelas_id');
+
+            if (!$waliChanged) {
+                return;
+            }
+
+            $oldWaliId = $kelas->getOriginal('wali_kelas_id');
+            if ($oldWaliId && (int) $oldWaliId !== (int) $kelas->wali_kelas_id) {
+                $query = RiwayatMengajarGuru::where('guru_id', $oldWaliId)
+                    ->where('kelas_id', $kelas->id)
+                    ->where('status', 'aktif');
+                if ($kelas->tahun_ajaran_id) {
+                    $query->where('tahun_ajaran_id', $kelas->tahun_ajaran_id);
+                }
+                $query->update([
+                    'status' => 'selesai',
+                    'tanggal_selesai' => now()->toDateString(),
+                    'catatan' => 'Pergantian penugasan wali kelas pada rombel ' . $kelas->nama_kelas,
+                ]);
+            }
+
+            if (!empty($kelas->wali_kelas_id)) {
+                $taId = $kelas->tahun_ajaran_id ?? TahunAjaran::active()?->id;
+                $taNama = $kelas->tahun_ajaran
+                    ?: ($taId ? TahunAjaran::whereKey($taId)->value('nama') : null)
+                    ?: '2026/2027';
+
+                RiwayatMengajarGuru::firstOrCreate(
+                    [
+                        'guru_id' => (int) $kelas->wali_kelas_id,
+                        'kelas_id' => $kelas->id,
+                        'tahun_ajaran_id' => $taId,
+                        'status' => 'aktif',
+                    ],
+                    [
+                        'nama_kelas' => $kelas->nama_kelas,
+                        'tahun_ajaran' => $taNama,
+                        'jabatan' => 'Wali Kelas',
+                        'tanggal_mulai' => now()->toDateString(),
+                        'tanggal_selesai' => null,
+                        'catatan' => "Penugasan wali kelas {$kelas->nama_kelas} T.A. {$taNama}",
+                    ]
+                );
+            }
+        });
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'aktif');

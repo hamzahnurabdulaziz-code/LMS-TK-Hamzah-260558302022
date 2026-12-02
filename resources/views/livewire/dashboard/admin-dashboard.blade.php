@@ -1,4 +1,15 @@
 <div class="space-y-6">
+    @if(auth()->user()?->isAdmin() && \App\Models\SchoolSetting::getValue('initial_setup_completed', '0') !== '1')
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <div class="text-emerald-900">
+                <strong>Panduan Setup Awal Sekolah:</strong> Lengkapi identitas sekolah, tahun ajaran aktif, dan daftar pendidik melalui asisten setup terpadu.
+            </div>
+            <a href="{{ route('setup.index') }}" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold self-start sm:self-auto whitespace-nowrap">
+                Buka Setup Awal →
+            </a>
+        </div>
+    @endif
+
     <!-- FITUR NOTIFIKASI LANGSUNG DI HALAMAN PERTAMA (Informasi Terkini Sekolah) -->
     @if(isset($recentPengumuman) && $recentPengumuman->isNotEmpty())
         @php $topPengumuman = $recentPengumuman->first(); @endphp
@@ -204,12 +215,12 @@
                     <div class="mt-4 pt-3 border-t border-emerald-200/50 flex items-center justify-around text-xs">
                         <div>
                             <p class="text-slate-400 text-[10px]">Tahun Ajaran</p>
-                            <p class="font-bold text-slate-700">2026/2027</p>
+                            <p class="font-bold text-slate-700">{{ \App\Models\TahunAjaran::active()?->nama ?? '-' }}</p>
                         </div>
                         <div class="w-px h-6 bg-emerald-200"></div>
                         <div>
                             <p class="text-slate-400 text-[10px]">Rombel</p>
-                            <p class="font-bold text-emerald-700">4 Kelas</p>
+                            <p class="font-bold text-emerald-700">{{ $sidebarCounts['kelas'] ?? \App\Models\Kelas::count() }} Kelas</p>
                         </div>
                         <div class="w-px h-6 bg-emerald-200"></div>
                         <div>

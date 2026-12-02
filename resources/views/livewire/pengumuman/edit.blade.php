@@ -275,7 +275,7 @@
                         <div class="flex items-center gap-2">
                             <span>📎</span>
                             <span class="font-semibold text-slate-700">Berkas saat ini terlampir</span>
-                            <a href="{{ $existingLampiranUrl }}" target="_blank" class="text-emerald-600 underline font-bold">
+                            <a href="{{ $existingLampiranUrl }}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 underline font-bold">
                                 Buka Berkas
                             </a>
                         </div>

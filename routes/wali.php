@@ -29,6 +29,7 @@ Route::middleware(['auth', 'role:wali_murid,admin'])->prefix('wali')->name('wali
     Route::get('/perkembangan', Wali\Perkembangan::class)->name('perkembangan');
     Route::get('/rapor', Wali\Rapor::class)->name('rapor');
     Route::get('/rapor/{rapor}', [WaliMuridAction::class, 'raporDetail'])->name('rapor.detail');
+    Route::get('/rapor/{rapor}/print', [WaliMuridAction::class, 'raporPrint'])->name('rapor.print');
     Route::get('/jadwal', Wali\Jadwal::class)->name('jadwal');
     Route::get('/pengumuman', Wali\Pengumuman::class)->name('pengumuman');
     Route::get('/notifikasi', Wali\Notifikasi::class)->name('notifikasi');

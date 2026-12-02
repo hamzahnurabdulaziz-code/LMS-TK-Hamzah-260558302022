@@ -6,6 +6,7 @@ use App\Models\Kelas;
 use App\Models\Guru;
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 class Create extends Component
@@ -17,12 +18,15 @@ class Create extends Component
 
     public function mount(): void
     {
+        Gate::authorize('create', Kelas::class);
+
         $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
         $this->tahun_ajaran_id = (string) ($ta?->id ?? '');
     }
 
     public function save()
     {
+        Gate::authorize('create', Kelas::class);
         $validated = $this->validate([
             'nama_kelas' => 'required|string|max:100',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',

@@ -27,15 +27,15 @@ class ReportService
             'siswa_id' => $siswaId,
             'kelas_id' => $kelasId,
             'tahun_ajaran_id' => $tahunAjaranId,
-            'semester' => $semester,
+            'semester' => RaporSiswa::normalizeSemester($semester),
         ]);
 
         if (!$rapor->exists) {
-            $rapor->hadir = $presensi['hadir'];
-            $rapor->sakit = $presensi['sakit'];
-            $rapor->izin = $presensi['izin'];
-            $rapor->alpa = $presensi['alpa'];
-            $rapor->status = 'draft';
+            $rapor->total_hadir = $presensi['hadir'];
+            $rapor->total_sakit = $presensi['sakit'];
+            $rapor->total_izin = $presensi['izin'];
+            $rapor->total_alpa = $presensi['alpa'];
+            $rapor->status = RaporSiswa::STATUS_DRAFT;
             $rapor->save();
         }
 

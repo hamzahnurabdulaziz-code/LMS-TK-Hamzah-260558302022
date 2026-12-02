@@ -31,7 +31,7 @@
             @if(isset($iconSlot))
                 {{ $iconSlot }}
             @else
-                <span class="text-xl">{!! $icon !!}</span>
+                <span class="text-xl">{{ $icon }}</span>
             @endif
         </div>
     @endif

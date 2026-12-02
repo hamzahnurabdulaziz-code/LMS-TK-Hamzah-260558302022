@@ -9,11 +9,11 @@ sed -i "s/listen 80;/listen ${PORT};/g" /etc/nginx/http.d/default.conf 2>/dev/nu
 chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Jalankan cache optimization jika APP_KEY terisi
+# Jalankan cache optimization secara ketat (tanpa || true agar kegagalan tidak tersembunyi)
 if [ -n "$APP_KEY" ]; then
-    php artisan config:cache || true
-    php artisan route:cache || true
-    php artisan view:cache || true
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
 fi
 
 # Jalankan supervisord (Nginx + PHP-FPM)

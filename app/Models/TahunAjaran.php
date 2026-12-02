@@ -51,8 +51,18 @@ class TahunAjaran extends Model
         return $this->hasMany(RaporSiswa::class, 'tahun_ajaran_id');
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active'));
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active'));
+    }
+
     public static function active()
     {
-        return static::where('status', 'aktif')->first();
+        return \Illuminate\Support\Facades\Cache::remember(
+            'tahun_ajaran_active',
+            3600,
+            fn () => static::where('status', 'aktif')->first()
+        );
     }
 }

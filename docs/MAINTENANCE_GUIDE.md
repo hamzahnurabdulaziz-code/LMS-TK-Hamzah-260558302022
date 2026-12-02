@@ -1,76 +1,17 @@
-# PANDUAN PEMELIHARAAN SISTEM JANGKA PANJANG
-## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
+# PANDUAN PEMELIHARAAN JANGKA PANJANG — TKIT AL-KAUTSAR
 
-**Tujuan:** Menjaga Keandalan, Stabilitas & Kecepatan Respons Sistem  
-**Tanggal:** 11 November 2026
+## 1. Jadwal Operasional Rutin
+- **Harian (Otomatis via Cron/Scheduler):** Backup database MySQL (`php artisan app:backup-db`), retensi 30 hari, dan monitoring endpoint `/up` + `/internal/health`.
+- **Mingguan:** Verifikasi log aplikasi (`storage/logs/laravel.log`), cek `failed_jobs`, dan uji pemulihan backup terbaru dengan `php artisan app:restore-db <file.sql> --verify-mysql`.
+- **Bulanan:** Jalankan `composer audit` dan `npm audit`; terapkan patch keamanan dependency di staging terlebih dahulu lalu jalankan `php artisan test` sebelum rilis produksi.
+- **Per Semester / Tahun Ajaran:** Buat Tahun Ajaran baru melalui menu `/tahun-ajaran`, aktifkan secara atomik, lakukan kenaikan kelas/penempatan santri, dan terbitkan rapor resmi.
 
----
+## 2. Prosedur Penanganan Insiden & Rollback
+1. Aktifkan mode pemeliharaan: `php artisan down`.
+2. Buat backup kondisi saat ini sebelum rollback: `php artisan app:backup-db`.
+3. Kembalikan rilis kode ke commit stabil sebelumnya dan jalankan `php artisan optimize:clear && php artisan optimize`.
+4. Jika diperlukan pemulihan data, uji file backup pada schema terisolasi lalu pulihkan dengan `app:restore-db`.
+5. Nonaktifkan mode pemeliharaan: `php artisan up` dan verifikasi `/up` serta login 3 role (Admin, Guru, Wali).
 
-## 1. Mode Pemeliharaan Aman (Maintenance Mode)
-
-Ketika melakukan pembaruan besar pada jam operasional sekolah, aktifkan maintenance mode dengan bypass secret:
-```bash
-# Aktifkan mode maintenance dengan secret key
-php artisan down --secret="rahasia-admin-tkit-2026" --render="errors.503"
-
-# Akses khusus administrator untuk verifikasi:
-# Buka di browser: https://tkit-alkautsar.sch.id/rahasia-admin-tkit-2026
-
-# Setelah pembaruan selesai, nonaktifkan kembali:
-php artisan up
-```
-
----
-
-## 2. Pemeliharaan Rutin Mingguan & Bulanan
-
-### A. Pembersihan Cache dan Log Kedaluwarsa
-```bash
-# Bersihkan cache framework
-php artisan cache:clear
-php artisan route:clear
-php artisan view:clear
-php artisan config:clear
-
-# Hapus log usang (simpan log 14 hari terakhir)
-find storage/logs/ -type f -name "*.log" -mtime +14 -exec rm {} \;
-```
-
-### B. Optimasi Ulang Performa Produksi
-```bash
-php artisan optimize
-php artisan view:cache
-```
-
-### C. Pemangkasan Log Audit & Sesi Usang
-```bash
-# Hapus session database yang telah kedaluwarsa
-php artisan auth:clear-resets
-```
-
----
-
-## 3. Pemantauan Kuota dan Kesehatan Integrasi AI Gemini
-
-- **Model Aktif:** `gemini-3.5-flash-lite` (hemat kuota, latensi rendah, ideal untuk generasi evaluasi santri).
-- **Monitoring Konsumsi Token:**
-  - Buka Google Cloud Console > APIs & Services > Gemini API.
-  - Pantau metric Request Count, Errors, dan Latency.
-- **Strategi Graceful Fallback:** Jika kuota API habis atau ada gangguan konektivitas, sistem secara otomatis memberikan notifikasi tanpa memutus aliran input rapor guru. Guru dapat tetap menyimpan draf nilai manual.
-
----
-
-## 4. Pembaruan Paket Dependensi Berkala (Security Patches)
-
-Setiap 3 atau 6 bulan, periksa celah keamanan dependensi baru:
-```bash
-# Periksa audit composer
-composer audit
-
-# Periksa audit npm
-npm audit
-
-# Uji pembaruan minor secara aman
-composer update --dry-run
-```
-Selalu jalankan `php artisan test` di lingkungan staging sebelum menerapkan pembaruan ke server produksi.
+## 3. Rotasi Kredensial
+- Rotasi berkala `GEMINI_API_KEY`, `MONITORING_SECRET_TOKEN`, kredensial SMTP, dan sandi Administrator melalui `.env` / panel manajemen tanpa mengubah source code, lalu jalankan `php artisan config:cache`.

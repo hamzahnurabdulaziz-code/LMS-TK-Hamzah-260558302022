@@ -6,15 +6,18 @@ use App\Models\Kelas;
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class KelasAction
 {
     public function store(Request $request)
     {
+        Gate::authorize('create', Kelas::class);
+
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
-            'tahun_ajaran' => 'nullable|string|max:20',
+            'tahun_ajaran' => 'nullable|string|max:60',
             'wali_kelas_id' => 'nullable|exists:gurus,id',
             'deskripsi' => 'nullable|string',
         ]);
@@ -36,10 +39,12 @@ class KelasAction
 
     public function update(Request $request, Kelas $kela)
     {
+        Gate::authorize('update', $kela);
+
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
-            'tahun_ajaran' => 'nullable|string|max:20',
+            'tahun_ajaran' => 'nullable|string|max:60',
             'wali_kelas_id' => 'nullable|exists:gurus,id',
             'deskripsi' => 'nullable|string',
         ]);
@@ -57,8 +62,15 @@ class KelasAction
 
     public function destroy(Kelas $kela)
     {
-        if ($kela->siswas()->exists() || $kela->siswaKelas()->exists() || $kela->kegiatans()->exists()) {
-            return redirect()->route('kelas.index')->with('error', "Kelas {$kela->nama_kelas} memiliki riwayat santri, presensi, atau penilaian aktif sehingga tidak boleh dihapus secara permanen.");
+        Gate::authorize('delete', $kela);
+
+        if (
+            $kela->siswas()->exists()
+            || $kela->siswaKelas()->exists()
+            || $kela->kegiatans()->exists()
+            || \App\Models\RaporSiswa::where('kelas_id', $kela->id)->exists()
+        ) {
+            return redirect()->route('kelas.index')->with('error', "Kelas {$kela->nama_kelas} memiliki riwayat santri, presensi, rapor, atau penilaian aktif sehingga tidak boleh dihapus secara permanen.");
         }
 
         $nama = $kela->nama_kelas;

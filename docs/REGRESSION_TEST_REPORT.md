@@ -1,50 +1,34 @@
-# LAPORAN PENGUJIAN REGRESI PASCA-REFACTORING (REGRESSION TEST REPORT)
-## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
+# LAPORAN FULL REGRESSION TESTING — LMS TKIT AL-KAUTSAR
 
-**Status:** 100% LULUS (ALL 201 TESTS PASS)  
-**Total Assertions:** 607 assertions  
-**Durasi Eksekusi:** ~64.84 detik  
-**Tanggal Pengujian:** 13 November 2026
+- **Tanggal Pengujian:** 2 Desember 2026
+- **Branch / Commit Dasar:** `fix/audit-100-remediation` (dari `main` `064acfa`)
+- **Database Testing:** MySQL `8.4.9` terisolasi (`sistem_informasi_tkit_testing`)
 
----
+## 1. Ringkasan Eksekusi Automated Test Suite (`php -d memory_limit=512M artisan test`)
+- **Total Passed:** **357 tests** (`1.552 assertions`)
+- **Total Failed:** **0**
+- **Total Skipped:** **0**
+- **Durasi:** `134.38s`
+- **Exit Code:** `0`
 
-## 1. Tabel Hasil Verifikasi Regresi 36 Modul (Section 20)
+### Sorotan Suite Pengujian Utama
+| Suite Test | Cakupan Utama | Status |
+|---|---|---|
+| `Audit34FindingsRemediationTest` *(BARU)* | Verifikasi seluruh temuan P0-01 s.d. P3-34 (restore checksum, PII `/register`, `SiswaInvite`, IDOR `WaliPortalRealtime`, RBAC `KelasPolicy`/`GuruPolicy`, `PATCH /profile`, pindah kelas `SiswaKelas`, atomik `TahunAjaran`, `wali.rapor.print`, absensi `0%`, anti-enumerasi `ForgotPassword`, Gemini header `x-goog-api-key` + stop 429 + `strip_tags`) | **5/5 PASS** |
+| `PostImplementationDeepAuditTest` | Instalasi bersih `ProductionSeeder`, onboarding, pipeline akademik lengkap, isolasi pengumuman, Excel edge cases, Gemini key leak, IDOR/SQLi | **8/8 PASS** |
+| `TeacherManagementCompleteSystemTest` | CRUD Guru, validasi, safe delete, nonaktif/arsip/restore, Excel import/export, PDF, undangan email, setup awal sekolah | **23/23 PASS** |
+| `AuthAndEmailSecurityFinalTest` | Login, rate limiting, reset password, verifikasi email signed URL, `pending_email`, alur akademik dasar | **40/40 PASS** |
+| `TkitAkademikDanPenilaianFinalTest` | Absensi, Tahun Ajaran, Kelas, Kegiatan, Penilaian BB–BSB, Rekap Nilai, Rapor & Revisi | **40/40 PASS** |
+| `TkitSystemWorkflowTest` | Alur login, registrasi aman `SiswaInvite`, penolakan daftar guru publik, portal wali, AI, observasi | **9/9 PASS** |
+| 23 Suite Lainnya (`ProfileTest`, `RegistrationTest`, `RaporEditAndKoreksiPresensiFinalTest`, `SuratIzinAiRestorationAndFunctionalTest`, `PengumumanGuruKeWaliMuridTest`, `GeminiAiIntegrationAuditTest`, `SystemHealthAndMonitoringTest`, dll.) | Seluruh modul & regresi fitur lama | **232/232 PASS** |
 
-| No | Modul / Komponen Sistem | Status | Keterangan Verifikasi |
-|:---:|---|:---:|---|
-| **1** | Views Structure | **PASS** | Struktur `resources/views` rapi, modular, dan terorganisir per domain. |
-| **2** | Layout System | **PASS** | `layouts/app.blade.php` berhasil dipecah ke 7 partials di `layouts/partials/`. |
-| **3** | Reusable Components | **PASS** | Komponen Badges, Cards, dan Empty States berfungsi normal. |
-| **4** | Livewire Structure | **PASS** | Seluruh 6 komponen Livewire terintegrasi mulus. |
-| **5** | Controller Migration | **PASS** | Controller dan Service Layer terpisah dengan batasan tanggung jawab yang jelas. |
-| **6** | Routing System | **PASS** | Rute terlindungi middleware, demo-login dibatasi untuk non-production. |
-| **7** | Authentication | **PASS** | Login, Logout, dan Session Invalidation bekerja normal. |
-| **8** | Authorization | **PASS** | Hak akses Admin, Guru, dan Wali Murid terisolasi ketat. |
-| **9** | Email Verification | **PASS** | Signed URL pencegah pemalsuan hash bekerja normal. |
-| **10** | Password Reset | **PASS** | Token reset bertanda tangan kedaluwarsa 60 menit dan aman dari enumerasi. |
-| **11** | Dashboard Admin | **PASS** | Statistik total guru, siswa, kelas, dan tahun ajaran tampil akurat. |
-| **12** | Dashboard Guru | **PASS** | Menampilkan kelas pengampu, jadwal, dan status pengisian nilai. |
-| **13** | Dashboard Wali Murid | **PASS** | Menampilkan profil anak, kehadiran, dan rapor published. |
-| **14** | CRUD Guru | **PASS** | Pengelolaan data pendidik (NIP, identitas, status) berfungsi normal. |
-| **15** | CRUD Siswa | **PASS** | Pengelolaan santri (NISN, biodata, relasi orang tua) berjalan lancar. |
-| **16** | Data Wali Murid | **PASS** | Penautan santri ke akun wali murid tersimpan konsisten. |
-| **17** | Tahun Ajaran | **PASS** | Penetapan tahun ajaran dan semester aktif tunggal berfungsi normal. |
-| **18** | Kelas | **PASS** | Alokasi rombel TK-A dan TK-B serta wali kelas pengampu tersimpan. |
-| **19** | Absensi | **PASS** | Pencatatan Hadir, Sakit, Izin, Alpa tanpa duplikasi data. |
-| **20** | Rekap Kehadiran | **PASS** | Perhitungan agregasi presensi semesteran akurat. |
-| **21** | Kegiatan | **PASS** | Tambah dan edit kegiatan pembelajaran kurikulum TKIT berfungsi. |
-| **22** | Penilaian | **PASS** | Input capaian indikator (BB, MB, BSH, BSB) tersimpan permanen. |
-| **23** | Rekap Nilai | **PASS** | Agregasi capaian per kegiatan dan per siswa tersimpan konsisten. |
-| **24** | Rapor | **PASS** | Alur pembuatan draf rapor digital santri berjalan mulus. |
-| **25** | Edit Rapor | **PASS** | Guru pengampu dapat memperbarui capaian dan catatan draf rapor. |
-| **26** | Koreksi Presensi | **PASS** | Koreksi presensi resmi mencatat jejak audit dan riwayat revisi JSON. |
-| **27** | PDF Rapor | **PASS** | Format cetak dokumen standar fisik TKIT siap cetak dan ekspor. |
-| **28** | Pengumuman | **PASS** | Publikasi informasi sekolah ke dashboard dan portal orang tua berjalan. |
-| **29** | Notifikasi | **PASS** | Sistem notifikasi in-app untuk pengajuan izin santri aktif. |
-| **30** | Foto Profil | **PASS** | Upload foto dengan validasi format dan ukuran gambar. |
-| **31** | Gemini AI | **PASS** | Generasi narasi evaluasi santri via `gemini-3.5-flash-lite` stabil. |
-| **32** | Health Check | **PASS** | Liveness `/up` dan Readiness `/internal/health` berfungsi 100%. |
-| **33** | Responsive | **PASS** | Responsif di semua viewport (320px - 1920px) dengan mobile drawer. |
-| **34** | Security | **PASS** | Parameterized query, CSRF protection, dan XSS sanitasi terverifikasi. |
-| **35** | Production Build | **PASS** | Kompilasi Vite berhasil dalam 4.30 detik (`manifest.json` tersedia). |
-| **36** | Regression Testing | **PASS** | **Seluruh 201 automated tests lulus 100% tanpa kegagalan.** |
+## 2. Verifikasi Build, Lint, Cache & Restore
+| Perintah | Hasil | Exit Code |
+|---|---|---:|
+| `.\vendor\bin\phpcs.bat -s` | `0` pelanggaran PSR-12 | `0` |
+| `php artisan route:cache` | `Routes cached successfully.` (0 Closure error) | `0` |
+| `php artisan config:cache` | `Configuration cached successfully.` | `0` |
+| `php artisan view:cache` | `Blade templates cached successfully.` | `0` |
+| `npm run build` (Vite `7.3.7`) | `60 modules transformed` (`4.08s`) | `0` |
+| `php artisan app:backup-db` + `app:restore-db ... --verify-mysql` | `34 tabel dipulihkan (users=16, gurus=10)` lalu schema sementara dibersihkan | `0` |
+| `repo-doctor/audit.py scan` | `0` temuan statis, `0` aset besar, `0` CVE | `0` |

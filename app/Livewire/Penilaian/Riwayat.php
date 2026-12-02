@@ -45,6 +45,8 @@ class Riwayat extends Component
     public function delete(int $id)
     {
         $penilaian = PenilaianSiswa::findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('delete', $penilaian);
+
         $nama = $penilaian->siswa?->nama_lengkap;
         $penilaian->delete();
 

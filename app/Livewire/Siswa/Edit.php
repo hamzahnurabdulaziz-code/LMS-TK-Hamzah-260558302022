@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -17,6 +18,7 @@ class Edit extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     public int $siswaId;
     public string $nis = '';
     public string $nik = '';

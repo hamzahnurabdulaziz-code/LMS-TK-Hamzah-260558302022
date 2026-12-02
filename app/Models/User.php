@@ -43,9 +43,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'pending_email',
         'password',
-        'role',
+        'account_status',
         'foto_profil',
-        'email_verified_at',
     ];
 
     protected $hidden = [
@@ -96,6 +95,32 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isWaliMurid(): bool
     {
         return $this->role === 'wali_murid';
+    }
+
+    public function isAccountActive(): bool
+    {
+        if (($this->account_status ?? 'active') !== 'active') {
+            return false;
+        }
+
+        if ($this->isGuru() && $this->guru && !$this->guru->isActive()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function canManageTeachers(): bool
+    {
+        if ($this->isAdmin()) {
+            return ($this->account_status ?? 'active') === 'active';
+        }
+
+        return $this->isGuru()
+            && ($this->account_status ?? 'active') === 'active'
+            && $this->guru !== null
+            && $this->guru->isActive()
+            && (bool) $this->guru->can_manage_teachers;
     }
 
     public function guru()

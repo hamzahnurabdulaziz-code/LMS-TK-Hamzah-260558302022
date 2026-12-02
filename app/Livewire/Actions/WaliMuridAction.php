@@ -53,7 +53,7 @@ class WaliMuridAction
         $balasanWali = $aiResult['balasan_ke_wali'] ?? "Jazakumullahu khairan. Pemberitahuan {$label} ananda {$siswa->nama_lengkap} telah diterima dan tercatat di buku presensi sekolah.";
 
         $waliKelas = $siswa->kelasModel?->waliKelas;
-        $guruId = $waliKelas ? $waliKelas->id : 1;
+        $guruId = $waliKelas?->id ?? Guru::first()?->id;
         $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
 
         Absensi::updateOrCreate(
@@ -124,7 +124,8 @@ class WaliMuridAction
     public function raporDetail(RaporSiswa $rapor)
     {
         $user = Auth::user();
-        if (!in_array($rapor->status, ['sudah_dibagikan', 'published']) || !$rapor->siswa->walis->contains('user_id', $user->id)) {
+        $isParent = $rapor->siswa && $rapor->siswa->walis->contains('user_id', $user->id);
+        if (!$rapor->isPublished() || (!$user->isAdmin() && !$isParent)) {
             abort(403, 'Akses ditolak: Anda tidak berwenang melihat dokumen rapor ini.');
         }
 
@@ -134,7 +135,7 @@ class WaliMuridAction
         $kegiatans = Kegiatan::with('kategori')
             ->where('kelas_id', $rapor->kelas_id)
             ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
-            ->where('semester', $rapor->semester)
+            ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
             ->where('status', 'aktif')
             ->get();
 
@@ -157,6 +158,44 @@ class WaliMuridAction
         }
 
         return view('rapor.show', compact('rapor', 'siswa', 'kategoriHasil'));
+    }
+
+    public function raporPrint(RaporSiswa $rapor)
+    {
+        $user = Auth::user();
+        $isParent = $rapor->siswa && $rapor->siswa->walis->contains('user_id', $user->id);
+        if (!$rapor->isPublished() || (!$user->isAdmin() && !$isParent)) {
+            abort(403, 'Akses ditolak: Anda tidak berwenang mencetak dokumen rapor ini.');
+        }
+
+        $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
+        $siswa = $rapor->siswa;
+
+        $kegiatans = Kegiatan::with('kategori')
+            ->where('kelas_id', $rapor->kelas_id)
+            ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
+            ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
+            ->where('status', 'aktif')
+            ->get();
+
+        $penilaians = PenilaianSiswa::where('siswa_id', $siswa->id)
+            ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+            ->orderByDesc('tanggal_penilaian')
+            ->get();
+
+        $kategoriHasil = [];
+        foreach ($kegiatans as $kegiatan) {
+            $katNama = $kegiatan->kategori?->nama_kategori ?? 'Kegiatan Umum';
+            $latestNilai = $penilaians->where('kegiatan_id', $kegiatan->id)->first();
+
+            $kategoriHasil[$katNama][] = [
+                'kegiatan' => $kegiatan,
+                'capaian' => $latestNilai?->skala_capaian ?? 'Belum Dinilai',
+                'catatan' => $latestNilai?->catatan_guru ?? '-',
+            ];
+        }
+
+        return view('rapor.print', compact('rapor', 'siswa', 'kategoriHasil'));
     }
 
     public function markAsRead($id)

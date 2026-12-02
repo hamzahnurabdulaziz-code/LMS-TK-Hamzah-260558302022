@@ -66,7 +66,7 @@ class RaporPolicy
      */
     public function publish(User $user, RaporSiswa $rapor): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $this->update($user, $rapor);
     }
 
     /**
@@ -74,7 +74,7 @@ class RaporPolicy
      */
     public function koreksiPresensi(User $user, RaporSiswa $rapor): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $this->update($user, $rapor);
     }
 
     /**
@@ -82,6 +82,6 @@ class RaporPolicy
      */
     public function revisi(User $user, RaporSiswa $rapor): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $this->update($user, $rapor);
     }
 }

@@ -32,7 +32,7 @@ class SiswaAction
             'no_hp_orang_tua' => 'nullable|string|max:30',
             'kelas_id' => 'nullable|exists:kelas,id',
             'kelas' => 'nullable|string|max:50',
-            'tahun_ajaran' => 'nullable|string|max:20',
+            'tahun_ajaran' => 'nullable|string|max:60',
             'tanggal_masuk' => 'nullable|date',
             'status' => 'required|in:aktif,lulus,keluar,pindah',
             'foto' => 'nullable|file|mimes:jpeg,jpg|max:2048',
@@ -51,6 +51,8 @@ class SiswaAction
             $data['foto_profil'] = $path;
             $data['foto'] = $path;
         }
+
+        $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
 
         if (!empty($data['kelas_id'])) {
             $kls = Kelas::find($data['kelas_id']);
@@ -101,7 +103,7 @@ class SiswaAction
             'no_hp_orang_tua' => 'nullable|string|max:30',
             'kelas_id' => 'nullable|exists:kelas,id',
             'kelas' => 'nullable|string|max:50',
-            'tahun_ajaran' => 'nullable|string|max:20',
+            'tahun_ajaran' => 'nullable|string|max:60',
             'tanggal_masuk' => 'nullable|date',
             'status' => 'required|in:aktif,lulus,keluar,pindah',
             'foto' => 'nullable|file|mimes:jpeg,jpg|max:2048',
@@ -127,23 +129,37 @@ class SiswaAction
             $data['foto'] = $newPath;
         }
 
-        if (!empty($data['kelas_id'])) {
-            $kls = Kelas::find($data['kelas_id']);
-            if ($kls) {
-                $data['kelas'] = $kls->nama_kelas;
+        $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, &$data) {
+            if (!empty($data['kelas_id'])) {
+                $kls = Kelas::find($data['kelas_id']);
+                if ($kls) {
+                    $data['kelas'] = $kls->nama_kelas;
+                }
+
+                $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
+
+                // Nonaktifkan penempatan aktif lama di tahun ajaran yang sama jika pindah kelas
+                if ((int) $siswa->kelas_id !== (int) $data['kelas_id']) {
+                    SiswaKelas::where('siswa_id', $siswa->id)
+                        ->where('status', 'aktif')
+                        ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
+                        ->where('kelas_id', '!=', $data['kelas_id'])
+                        ->update(['status' => 'pindah']);
+                }
+
+                SiswaKelas::updateOrCreate([
+                    'siswa_id' => $siswa->id,
+                    'kelas_id' => $data['kelas_id'],
+                    'tahun_ajaran_id' => $ta?->id,
+                ], [
+                    'status' => 'aktif',
+                ]);
             }
 
-            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
-            SiswaKelas::firstOrCreate([
-                'siswa_id' => $siswa->id,
-                'kelas_id' => $data['kelas_id'],
-                'tahun_ajaran_id' => $ta?->id,
-            ], [
-                'status' => 'aktif',
-            ]);
-        }
-
-        $siswa->update($data);
+            $siswa->update($data);
+        });
 
         AuditLog::log('update', 'siswas', $siswa->id, "Perbarui data santri: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
 
@@ -154,6 +170,19 @@ class SiswaAction
 
     public function destroy(Siswa $siswa)
     {
+        abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya Administrator yang dapat menghapus data santri.');
+
+        if (
+            $siswa->rapors()->exists()
+            || $siswa->absensis()->exists()
+            || $siswa->penilaians()->exists()
+            || $siswa->perkembangans()->exists()
+        ) {
+            return redirect()
+                ->route('siswa.index')
+                ->with('error', "Santri {$siswa->nama_lengkap} memiliki riwayat rapor, presensi, penilaian, atau perkembangan sehingga tidak boleh dihapus permanen. Ubah status menjadi Lulus/Pindah/Keluar.");
+        }
+
         $id = $siswa->id;
         $nama = $siswa->nama_lengkap;
         $fotoPath = $siswa->foto_profil ?: $siswa->foto;

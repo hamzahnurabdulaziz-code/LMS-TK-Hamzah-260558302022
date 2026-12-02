@@ -40,6 +40,30 @@ class RaporSiswa extends Model
 
     protected $table = 'rapor_siswas';
 
+    public const STATUS_DRAFT = 'draft';
+    public const STATUS_PUBLISHED = 'sudah_dibagikan';
+    public const PUBLISHED_STATUSES = ['sudah_dibagikan', 'published'];
+
+    public static function normalizeSemester(mixed $raw): string
+    {
+        return match (strtolower(trim((string) $raw))) {
+            '2', 'genap', 'semester 2', 'ii' => '2',
+            default => '1',
+        };
+    }
+
+    public static function semesterVariants(mixed $raw): array
+    {
+        return self::normalizeSemester($raw) === '2'
+            ? ['2', 'genap', 'Genap']
+            : ['1', 'ganjil', 'Ganjil'];
+    }
+
+    public function scopePublished($query)
+    {
+        return $query->whereIn('status', self::PUBLISHED_STATUSES);
+    }
+
     protected $fillable = [
         'siswa_id',
         'kelas_id',
@@ -98,27 +122,42 @@ class RaporSiswa extends Model
 
     public function isPublished(): bool
     {
-        return in_array($this->status, ['sudah_dibagikan', 'published']);
+        return in_array($this->status, self::PUBLISHED_STATUSES, true);
     }
 
     /**
-     * Hitung ulang presensi santri dari sumber data tabel absensis secara akurat.
+     * Hitung ulang presensi santri dari sumber data tabel absensis secara akurat per semester.
      */
     public function recalculatePresensi(): void
     {
         $absensiQuery = Absensi::where('siswa_id', $this->siswa_id);
 
         if ($this->tahunAjaran && $this->tahunAjaran->tanggal_mulai && $this->tahunAjaran->tanggal_selesai) {
-            $absensiQuery->whereBetween('tanggal', [
-                $this->tahunAjaran->tanggal_mulai,
-                $this->tahunAjaran->tanggal_selesai,
-            ]);
+            $start = $this->tahunAjaran->tanggal_mulai->copy()->startOfDay();
+            $end = $this->tahunAjaran->tanggal_selesai->copy()->endOfDay();
+
+            // Tentukan batas tengah semester berdasarkan kalender tahun ajaran aktual
+            $midPoint = $start->copy()->addDays((int) floor($start->diffInDays($end) / 2));
+            $sem = self::normalizeSemester($this->semester);
+
+            if ($sem === '1') {
+                $absensiQuery->whereBetween('tanggal', [$start->toDateString(), $midPoint->toDateString()]);
+            } else {
+                $absensiQuery->whereBetween('tanggal', [$midPoint->copy()->addDay()->toDateString(), $end->toDateString()]);
+            }
         }
 
-        $this->total_hadir = (clone $absensiQuery)->where('status_hadir', 'hadir')->count();
-        $this->total_sakit = (clone $absensiQuery)->where('status_hadir', 'sakit')->count();
-        $this->total_izin = (clone $absensiQuery)->where('status_hadir', 'izin')->count();
-        $this->total_alpa = (clone $absensiQuery)->whereIn('status_hadir', ['alpa', 'alpha'])->count();
+        $stats = $absensiQuery->selectRaw(
+            "SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as total_hadir, "
+            . "SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as total_sakit, "
+            . "SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as total_izin, "
+            . "SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as total_alpa"
+        )->first();
+
+        $this->total_hadir = (int) ($stats->total_hadir ?? 0);
+        $this->total_sakit = (int) ($stats->total_sakit ?? 0);
+        $this->total_izin = (int) ($stats->total_izin ?? 0);
+        $this->total_alpa = (int) ($stats->total_alpa ?? 0);
         $this->save();
     }
 

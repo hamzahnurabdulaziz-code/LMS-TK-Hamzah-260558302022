@@ -23,6 +23,15 @@ class PerkembanganAction
             'status_bagikan' => 'nullable|in:sudah_dibagikan,draft,belum_dibagikan',
         ]);
 
+        $siswa = Siswa::with('kelasModel')->findOrFail($validated['siswa_id']);
+        $user = Auth::user();
+        if ($user && !$user->isAdmin()) {
+            $waliKelasId = $siswa->kelasModel?->wali_kelas_id;
+            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
+                abort(403, 'Anda hanya dapat mencatat perkembangan santri pada kelas yang Anda ampu.');
+            }
+        }
+
         if (empty($validated['guru_id'])) {
             $currentGuru = Auth::user()->guru;
             $validated['guru_id'] = $currentGuru ? $currentGuru->id : null;
@@ -60,6 +69,14 @@ class PerkembanganAction
 
     public function update(Request $request, PerkembanganSiswa $perkembangan)
     {
+        $user = Auth::user();
+        if ($user && !$user->isAdmin()) {
+            $waliKelasId = $perkembangan->siswa?->kelasModel?->wali_kelas_id;
+            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
+                abort(403, 'Anda hanya dapat memperbarui catatan perkembangan santri pada kelas yang Anda ampu.');
+            }
+        }
+
         $validated = $request->validate([
             'siswa_id' => 'required|exists:siswas,id',
             'guru_id' => 'nullable|exists:gurus,id',
@@ -84,6 +101,14 @@ class PerkembanganAction
 
     public function destroy(PerkembanganSiswa $perkembangan)
     {
+        $user = Auth::user();
+        if ($user && !$user->isAdmin()) {
+            $waliKelasId = $perkembangan->siswa?->kelasModel?->wali_kelas_id;
+            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
+                abort(403, 'Anda hanya dapat menghapus catatan perkembangan santri pada kelas yang Anda ampu.');
+            }
+        }
+
         $id = $perkembangan->id;
         $siswaId = $perkembangan->siswa_id;
         $perkembangan->delete();

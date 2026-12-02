@@ -25,6 +25,39 @@ use Illuminate\View\View;
 
 class AuthAction
 {
+    public function home(): RedirectResponse
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return redirect()->route('login');
+    }
+
+    public function demoLogin(string $role): RedirectResponse
+    {
+        $activeDb = (string) config('database.connections.' . config('database.default') . '.database');
+        if (!app()->environment(['local', 'testing']) || $activeDb === 'sistem_informasi_tkit_production') {
+            abort(404);
+        }
+
+        $email = match ($role) {
+            'admin' => 'admin@tkit-alkautsar.sch.id',
+            'guru' => 'fatimah@tkit-alkautsar.sch.id',
+            'wali' => 'wali@tkit-alkautsar.sch.id',
+            default => null,
+        };
+
+        $user = $email ? User::where('email', $email)->first() : null;
+        if ($user) {
+            Auth::login($user);
+            request()->session()->regenerate();
+            return redirect()->route('dashboard')->with('success', 'Berhasil masuk sebagai demo: ' . $user->name);
+        }
+
+        return redirect()->route('login');
+    }
+
     public function showLogin(): View
     {
         return view('auth.login');
@@ -49,115 +82,90 @@ class AuthAction
 
     public function showRegister(): View
     {
-        $siswas = Siswa::with('kelasModel')->orderBy('nama_lengkap')->get();
-        return view('auth.register', compact('siswas'));
+        return view('auth.register');
     }
 
     public function register(Request $request): RedirectResponse
     {
-        $role = $request->input('role', 'wali_murid');
+        if ($request->filled('role') && strtolower((string) $request->input('role')) !== 'wali_murid') {
+            throw ValidationException::withMessages([
+                'role' => 'Pendaftaran publik hanya tersedia untuk akun Wali Murid. Akun Guru dibuat oleh Administrator melalui undangan resmi.',
+            ]);
+        }
 
-        $rules = [
+        $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'role' => ['nullable', 'in:wali_murid,guru'],
-        ];
-
-        if ($role === 'wali_murid') {
-            $rules['no_hp'] = ['nullable', 'string', 'max:25'];
-            $rules['alamat'] = ['nullable', 'string'];
-            $rules['hubungan'] = ['nullable', 'string', 'max:50'];
-            $rules['siswa_id'] = ['nullable'];
-        } elseif ($role === 'guru') {
-            $rules['nip'] = ['nullable', 'string', 'max:50', 'unique:gurus,nip'];
-            $rules['jenis_kelamin'] = ['nullable', 'in:L,P'];
-            $rules['jabatan'] = ['nullable', 'string', 'max:100'];
-            $rules['no_hp'] = ['nullable', 'string', 'max:25'];
-            $rules['alamat'] = ['nullable', 'string'];
-        }
-
-        $request->validate($rules);
-
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $role,
-            'email_verified_at' => now(),
+            'no_hp' => ['nullable', 'string', 'max:25'],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'hubungan' => ['nullable', 'in:Ayah,Ibu,Wali,Orang Tua'],
+            'kode_undangan' => ['required', 'string', 'max:64'],
+        ], [
+            'kode_undangan.required' => 'Kode undangan resmi dari sekolah wajib diisi untuk menautkan akun Wali Murid dengan ananda.',
         ]);
 
-        if ($role === 'wali_murid') {
-            $wali = Wali::create([
-                'user_id' => $user->id,
-                'nama' => $request->name,
-                'no_hp' => $request->no_hp ?? '-',
-                'alamat' => $request->alamat,
-            ]);
+        $plainCode = strtoupper(trim((string) $validated['kode_undangan']));
+        $tokenHash = hash('sha256', $plainCode);
 
-            $siswaId = $request->input('siswa_id');
-            if ($siswaId && $siswaId !== 'new') {
-                $siswa = Siswa::find($siswaId);
-                if ($siswa) {
-                    $wali->siswas()->attach($siswa->id, [
-                        'hubungan' => $request->hubungan ?? 'Orang Tua'
-                    ]);
+        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $tokenHash) {
+            $invite = \App\Models\SiswaInvite::where('token_hash', $tokenHash)
+                ->lockForUpdate()
+                ->first();
 
-                    if (empty($siswa->no_hp_orang_tua)) {
-                        $siswa->update([
-                            'nama_orang_tua' => $request->name,
-                            'no_hp_orang_tua' => $request->no_hp,
-                        ]);
-                    }
-                }
-            } elseif ($request->filled('nama_santri_baru')) {
-                $nisGenerated = 'TKIT-' . date('y') . str_pad(Siswa::count() + 1, 2, '0', STR_PAD_LEFT);
-                $siswa = Siswa::create([
-                    'nis' => $nisGenerated,
-                    'nama_lengkap' => $request->nama_santri_baru,
-                    'jenis_kelamin' => $request->input('jk_santri_baru', 'L'),
-                    'tanggal_lahir' => $request->input('tgl_lahir_santri_baru', now()->subYears(4)->toDateString()),
-                    'alamat' => $request->alamat,
-                    'nama_orang_tua' => $request->name,
-                    'no_hp_orang_tua' => $request->no_hp,
-                    'status' => 'aktif',
-                    'tahun_ajaran' => '2026/2027',
-                ]);
-
-                $wali->siswas()->attach($siswa->id, [
-                    'hubungan' => $request->hubungan ?? 'Orang Tua'
+            if (!$invite || !$invite->isUsable($validated['email'])) {
+                throw ValidationException::withMessages([
+                    'kode_undangan' => 'Kode undangan tidak valid, sudah digunakan, kedaluwarsa, atau tidak sesuai dengan alamat email yang didaftarkan.',
                 ]);
             }
+
+            $user = new User([
+                'name' => $validated['name'],
+                'email' => strtolower(trim($validated['email'])),
+                'password' => Hash::make($validated['password']),
+                'account_status' => 'active',
+            ]);
+            $user->forceFill([
+                'role' => 'wali_murid',
+                'email_verified_at' => null,
+            ])->save();
+
+            $wali = Wali::create([
+                'user_id' => $user->id,
+                'nama' => $validated['name'],
+                'no_hp' => $validated['no_hp'] ?? '-',
+                'alamat' => $validated['alamat'] ?? null,
+            ]);
+
+            $hubungan = $validated['hubungan'] ?? $invite->hubungan ?? 'Orang Tua';
+            $wali->siswas()->syncWithoutDetaching([
+                $invite->siswa_id => ['hubungan' => $hubungan],
+            ]);
+
+            $invite->update([
+                'used_at' => now(),
+                'used_by_user_id' => $user->id,
+            ]);
 
             Notifikasi::create([
                 'user_id' => $user->id,
                 'wali_murid_id' => $wali->id,
                 'judul' => 'Ahlan Wa Sahlan di Portal TKIT Al-Kautsar',
-                'isi' => 'Selamat datang Bapak/Ibu ' . $user->name . '. Akun Anda telah berhasil terhubung dengan sistem informasi sekolah. Anda dapat memantau observasi perkembangan dan presensi ananda secara langsung.',
+                'isi' => 'Selamat datang Bapak/Ibu ' . $user->name . '. Akun Anda telah terhubung secara aman melalui kode undangan sekolah. Silakan verifikasi alamat email Anda.',
                 'dibaca_pada' => null,
             ]);
-        } elseif ($role === 'guru') {
-            Guru::create([
-                'user_id' => $user->id,
-                'nip' => !empty($request->nip) ? trim($request->nip) : null,
-                'nama_lengkap' => $request->name,
-                'jenis_kelamin' => $request->jenis_kelamin ?: 'P',
-                'jabatan' => $request->jabatan ?: 'Guru Kelas',
-                'email' => $request->email,
-                'no_telepon' => $request->no_hp,
-                'no_hp' => $request->no_hp,
-                'alamat' => $request->alamat,
-                'status' => 'aktif',
-                'is_active' => true,
-            ]);
-        }
+
+            AuditLog::log('register_wali', 'users', $user->id, "Registrasi Wali Murid {$user->email} melalui kode undangan untuk siswa ID {$invite->siswa_id}", $user->id);
+
+            return $user;
+        });
 
         event(new Registered($user));
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', [], false))->with('success', 'Akun berhasil didaftarkan dan Anda telah berhasil masuk ke sistem!');
+        return redirect()->intended(route('dashboard', [], false))->with('success', 'Akun Wali Murid berhasil didaftarkan! Silakan cek email untuk verifikasi.');
     }
 
     public function showForgotPassword(): View
@@ -258,6 +266,13 @@ class AuthAction
         ]);
 
         try {
+            Auth::logoutOtherDevices($validated['password']);
+        } catch (\Throwable) {
+            // Session driver / guard fallback
+        }
+        $request->session()->regenerate();
+
+        try {
             $user->notify(new \App\Notifications\PasswordChangedNotification(
                 now()->translatedFormat('d F Y, H:i') . ' WIB'
             ));
@@ -287,6 +302,13 @@ class AuthAction
         $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        try {
+            Auth::logoutOtherDevices($validated['password']);
+        } catch (\Throwable) {
+            // Session driver / guard fallback
+        }
+        $request->session()->regenerate();
 
         try {
             $user->notify(new \App\Notifications\PasswordChangedNotification(

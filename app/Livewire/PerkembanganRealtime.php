@@ -134,7 +134,7 @@ class PerkembanganRealtime extends Component
             $guruId = $guru?->id;
         }
         if (!$guruId) {
-            $guruId = Guru::first()?->id ?? 1;
+            $guruId = Guru::first()?->id;
         }
 
         PerkembanganSiswa::create([

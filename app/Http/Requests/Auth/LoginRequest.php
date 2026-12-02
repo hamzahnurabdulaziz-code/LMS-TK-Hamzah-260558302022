@@ -50,6 +50,20 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if ($user && !$user->isAccountActive()) {
+            Auth::guard('web')->logout();
+            RateLimiter::clear($this->throttleKey());
+
+            $message = ($user->account_status ?? 'active') === 'pending_invitation'
+                ? 'Akun Anda menunggu aktivasi. Silakan cek email undangan untuk mengatur kata sandi terlebih dahulu.'
+                : 'Akun tenaga pendidik Anda saat ini berstatus nonaktif atau diarsipkan. Silakan hubungi Administrator sekolah.';
+
+            throw ValidationException::withMessages([
+                'email' => $message,
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

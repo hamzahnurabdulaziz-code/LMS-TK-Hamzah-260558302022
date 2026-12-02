@@ -130,34 +130,34 @@ class LaporanAction
         }
         $siswas = $siswasQuery->orderBy('nama_lengkap')->get();
 
+        $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
+        $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
+
+        $rekapBySiswa = $siswas->isEmpty()
+            ? collect()
+            : Absensi::whereIn('siswa_id', $siswas->pluck('id'))
+                ->whereBetween('tanggal', [$startDate, $endDate])
+                ->selectRaw(
+                    "siswa_id, "
+                    . "SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir, "
+                    . "SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit, "
+                    . "SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin, "
+                    . "SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa"
+                )
+                ->groupBy('siswa_id')
+                ->get()
+                ->keyBy('siswa_id');
+
         $absensiData = [];
         foreach ($siswas as $siswa) {
-            $hadir = Absensi::where('siswa_id', $siswa->id)
-                ->whereMonth('tanggal', $bulan)
-                ->whereYear('tanggal', $tahun)
-                ->where('status_hadir', 'hadir')
-                ->count();
-
-            $sakit = Absensi::where('siswa_id', $siswa->id)
-                ->whereMonth('tanggal', $bulan)
-                ->whereYear('tanggal', $tahun)
-                ->where('status_hadir', 'sakit')
-                ->count();
-
-            $izin = Absensi::where('siswa_id', $siswa->id)
-                ->whereMonth('tanggal', $bulan)
-                ->whereYear('tanggal', $tahun)
-                ->where('status_hadir', 'izin')
-                ->count();
-
-            $alpa = Absensi::where('siswa_id', $siswa->id)
-                ->whereMonth('tanggal', $bulan)
-                ->whereYear('tanggal', $tahun)
-                ->where('status_hadir', 'alpa')
-                ->count();
+            $row = $rekapBySiswa->get($siswa->id);
+            $hadir = (int) ($row->hadir ?? 0);
+            $sakit = (int) ($row->sakit ?? 0);
+            $izin = (int) ($row->izin ?? 0);
+            $alpa = (int) ($row->alpa ?? 0);
 
             $total = $hadir + $sakit + $izin + $alpa;
-            $persentase = $total > 0 ? round(($hadir / $total) * 100) : 100;
+            $persentase = $total > 0 ? round(($hadir / $total) * 100) : 0;
 
             $absensiData[] = [
                 'siswa' => $siswa,
@@ -165,7 +165,9 @@ class LaporanAction
                 'sakit' => $sakit,
                 'izin' => $izin,
                 'alpa' => $alpa,
+                'total' => $total,
                 'persentase' => $persentase,
+                'belum_ada_data' => $total === 0,
             ];
         }
 

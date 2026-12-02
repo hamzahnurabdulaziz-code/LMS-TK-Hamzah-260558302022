@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Data Tenaga Pendidik - TKIT Al-Kautsar</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -65,9 +65,9 @@
                         <td class="border border-slate-300 p-2 font-bold">{{ $g->nama_lengkap }}</td>
                         <td class="border border-slate-300 p-2 text-center">{{ $g->jenis_kelamin }}</td>
                         <td class="border border-slate-300 p-2">{{ $g->jabatan }}</td>
-                        <td class="border border-slate-300 p-2">{{ $g->no_telepon ?? '-' }}</td>
-                        <td class="border border-slate-300 p-2 text-center font-semibold text-emerald-700">
-                            {{ $g->is_active ? 'Aktif' : 'Non-Aktif' }}
+                        <td class="border border-slate-300 p-2">{{ $g->no_telepon ?? ($g->no_hp ?? '-') }}</td>
+                        <td class="border border-slate-300 p-2 text-center font-semibold {{ $g->isActive() ? 'text-emerald-700' : 'text-amber-700' }}">
+                            {{ $g->isActive() ? 'Aktif' : ($g->isArchived() ? 'Diarsipkan' : 'Tidak Aktif') }}
                         </td>
                     </tr>
                 @endforeach
@@ -86,7 +86,7 @@
                 <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
                 <p class="font-bold">Kepala Sekolah TKIT Al-Kautsar</p>
                 <div class="h-16"></div>
-                <p class="font-bold underline">Ustadzah Hj. Khadijah, M.Pd</p>
+                <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', config('school.kepala_sekolah')) }}</p>
                 <p class="text-[11px] text-slate-500">NIP. 198204122008012001</p>
             </div>
         </div>

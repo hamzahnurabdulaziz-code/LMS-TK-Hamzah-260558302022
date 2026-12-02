@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Observasi Perkembangan Santri - TKIT Al-Kautsar</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -96,7 +96,7 @@
                 <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
                 <p class="font-bold">Kepala Sekolah TKIT Al-Kautsar</p>
                 <div class="h-16"></div>
-                <p class="font-bold underline">Ustadzah Hj. Khadijah, M.Pd</p>
+                <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', config('school.kepala_sekolah')) }}</p>
                 <p class="text-[11px] text-slate-500">NIP. 198204122008012001</p>
             </div>
         </div>

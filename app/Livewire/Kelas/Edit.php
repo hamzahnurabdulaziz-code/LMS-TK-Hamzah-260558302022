@@ -6,10 +6,13 @@ use App\Models\Kelas;
 use App\Models\Guru;
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class Edit extends Component
 {
+    #[Locked]
     public Kelas $kelas;
     public string $nama_kelas = '';
     public ?string $tahun_ajaran_id = '';
@@ -23,6 +26,8 @@ class Edit extends Component
             $target = Kelas::findOrFail($target);
         }
 
+        Gate::authorize('update', $target);
+
         $this->kelas = $target;
         $this->nama_kelas = $target->nama_kelas;
         $this->tahun_ajaran_id = $target->tahun_ajaran_id ? (string) $target->tahun_ajaran_id : '';
@@ -32,6 +37,7 @@ class Edit extends Component
 
     public function update()
     {
+        Gate::authorize('update', $this->kelas);
         $this->validate([
             'nama_kelas' => 'required|string|max:100',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',

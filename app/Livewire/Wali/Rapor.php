@@ -36,7 +36,13 @@ class Rapor extends Component
             $this->selectedAnak = $selectedAnak ?? ($this->anakList->first());
         }
 
-        $this->rapors = $rapors ?? ($this->selectedAnak ? RaporSiswa::where('siswa_id', $this->selectedAnak->id)->where('status', 'published')->with(['kelas', 'tahunAjaran'])->latest()->get() : collect());
+        $this->rapors = $rapors ?? ($this->selectedAnak
+            ? RaporSiswa::where('siswa_id', $this->selectedAnak->id)
+                ->published()
+                ->with(['kelas', 'tahunAjaran'])
+                ->latest()
+                ->get()
+            : collect());
     }
 
     public function render()

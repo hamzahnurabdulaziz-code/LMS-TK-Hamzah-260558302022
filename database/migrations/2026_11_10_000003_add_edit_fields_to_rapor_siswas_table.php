@@ -39,8 +39,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('rapor_siswas', function (Blueprint $table) {
+            if (Schema::hasColumn('rapor_siswas', 'published_by')) {
+                $table->dropConstrainedForeignId('published_by');
+            }
+            if (Schema::hasColumn('rapor_siswas', 'updated_by')) {
+                $table->dropConstrainedForeignId('updated_by');
+            }
+
             $columnsToDrop = [];
-            foreach (['narasi_capaian', 'rekomendasi', 'published_by', 'updated_by', 'catatan_revisi', 'riwayat_revisi'] as $col) {
+            foreach (['narasi_capaian', 'rekomendasi', 'catatan_revisi', 'riwayat_revisi'] as $col) {
                 if (Schema::hasColumn('rapor_siswas', $col)) {
                     $columnsToDrop[] = $col;
                 }

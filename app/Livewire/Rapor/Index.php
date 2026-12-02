@@ -29,23 +29,32 @@ class Index extends Component
         $kelasList = Kelas::orderBy('nama_kelas')->get();
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
 
-        $query = Siswa::query();
+        $siswas = collect();
+        $rapors = collect();
 
         if (!empty($this->kelasId)) {
-            $query->where('kelas_id', $this->kelasId);
+            $query = Siswa::query()->where('kelas_id', (int) $this->kelasId);
+
+            if (!empty($this->search)) {
+                $query->where('nama_lengkap', 'like', '%' . $this->search . '%');
+            }
+
+            $siswas = $query->orderBy('nama_lengkap')->get();
+
+            if (!empty($this->tahunAjaranId)) {
+                $semesterVariants = match ((string) $this->semester) {
+                    '1', 'ganjil', 'Ganjil' => ['1', 'ganjil', 'Ganjil'],
+                    '2', 'genap', 'Genap' => ['2', 'genap', 'Genap'],
+                    default => [(string) $this->semester],
+                };
+
+                $rapors = RaporSiswa::where('kelas_id', (int) $this->kelasId)
+                    ->where('tahun_ajaran_id', (int) $this->tahunAjaranId)
+                    ->whereIn('semester', $semesterVariants)
+                    ->get()
+                    ->keyBy('siswa_id');
+            }
         }
-
-        if (!empty($this->search)) {
-            $query->where('nama_lengkap', 'like', '%' . $this->search . '%');
-        }
-
-        $siswas = $query->orderBy('nama_lengkap')->get();
-
-        $rapors = RaporSiswa::where('kelas_id', $this->kelasId)
-            ->where('tahun_ajaran_id', $this->tahunAjaranId)
-            ->where('semester', (int) $this->semester)
-            ->get()
-            ->keyBy('siswa_id');
 
         return view('livewire.rapor.index', [
             'kelasList' => $kelasList,

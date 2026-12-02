@@ -327,7 +327,7 @@ class Create extends Component
             $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
         }
 
-        AuditLog::log('create', 'pengumumen', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
+        AuditLog::log('create', 'pengumumans', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
 
         session()->flash('success', 'Draf pengumuman berhasil disimpan tanpa mengirimkan notifikasi.');
         return redirect()->route('pengumuman.index');

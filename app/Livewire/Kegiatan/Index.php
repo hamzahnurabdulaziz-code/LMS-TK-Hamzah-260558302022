@@ -42,6 +42,8 @@ class Index extends Component
     public function toggleStatus(int $id)
     {
         $kegiatan = Kegiatan::findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('update', $kegiatan);
+
         $kegiatan->status = $kegiatan->status === 'aktif' ? 'nonaktif' : 'aktif';
         $kegiatan->save();
 

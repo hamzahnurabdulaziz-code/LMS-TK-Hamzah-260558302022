@@ -9,6 +9,7 @@ use App\Services\GeminiAiService;
 use App\Services\PengumumanService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -16,6 +17,7 @@ class Edit extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     public Pengumuman $pengumuman;
     public string $judul = '';
     public string $kategori = 'Umum';
@@ -29,7 +31,9 @@ class Edit extends Component
     public ?string $tempat_kegiatan = null;
     public string $isi = '';
     public $lampiran = null;
+    #[Locked]
     public ?string $existingLampiran = null;
+    #[Locked]
     public ?string $existingLampiranUrl = null;
     public bool $isActive = true;
     public string $status = 'published';
@@ -194,7 +198,7 @@ class Edit extends Component
             $this->pengumuman->kelasTargets()->detach();
         }
 
-        AuditLog::log('update', 'pengumumen', $this->pengumuman->id, "Menyimpan draf pengumuman: {$this->pengumuman->judul}");
+        AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Menyimpan draf pengumuman: {$this->pengumuman->judul}");
 
         session()->flash('success', 'Draf pengumuman berhasil diperbarui.');
         return redirect()->route('pengumuman.index');
@@ -246,7 +250,7 @@ class Edit extends Component
             $this->pengumuman->kelasTargets()->detach();
         }
 
-        AuditLog::log('update', 'pengumumen', $this->pengumuman->id, "Memperbarui pengumuman: {$this->pengumuman->judul}");
+        AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Memperbarui pengumuman: {$this->pengumuman->judul}");
 
         // If previously draft, now broadcast notification
         if ($wasDraft) {

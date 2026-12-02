@@ -52,9 +52,15 @@ class Index extends Component
             }
             $siswas = $siswaQuery->orderBy('nama_lengkap')->get();
 
+            $semesterVariants = match ((string) $this->selectedSemester) {
+                '1', 'ganjil', 'Ganjil' => ['1', 'ganjil', 'Ganjil'],
+                '2', 'genap', 'Genap' => ['2', 'genap', 'Genap'],
+                default => [(string) $this->selectedSemester],
+            };
+
             $kegiatanQuery = Kegiatan::where('kelas_id', $this->selectedKelasId)
                 ->where('tahun_ajaran_id', $this->selectedTahunAjaranId)
-                ->where('semester', (int) $this->selectedSemester)
+                ->whereIn('semester', $semesterVariants)
                 ->where('status', 'aktif');
 
             if (!empty($this->selectedKategoriId)) {
@@ -72,14 +78,19 @@ class Index extends Component
                     ->orderByDesc('tanggal_penilaian')
                     ->get();
 
+                // Pre-index O(1) per (siswa_id, kegiatan_id) — hindari loop O(S*K*P)
+                $indexedPenilaians = [];
+                foreach ($penilaians as $p) {
+                    $key = $p->siswa_id . '_' . $p->kegiatan_id;
+                    if (!isset($indexedPenilaians[$key])) {
+                        $indexedPenilaians[$key] = $p;
+                    }
+                }
+
                 foreach ($siswas as $siswa) {
                     $matrix[$siswa->id] = [];
                     foreach ($kegiatans as $kegiatan) {
-                        $latest = $penilaians->where('siswa_id', $siswa->id)
-                            ->where('kegiatan_id', $kegiatan->id)
-                            ->first();
-
-                        $matrix[$siswa->id][$kegiatan->id] = $latest ?: 'Belum Dinilai';
+                        $matrix[$siswa->id][$kegiatan->id] = $indexedPenilaians[$siswa->id . '_' . $kegiatan->id] ?? 'Belum Dinilai';
                     }
                 }
             }

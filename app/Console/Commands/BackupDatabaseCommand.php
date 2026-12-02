@@ -2,17 +2,18 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\BackupLog;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 
 class BackupDatabaseCommand extends Command
 {
     protected $signature = 'app:backup-db {--type=database : Tipe backup: database atau full}';
-    protected $description = 'Melakukan pencadangan database MySQL / SQLite sistem informasi dan mencatat ke backup_logs';
+    protected $description = 'Melakukan pencadangan database MySQL sistem informasi secara aman dan mencatat ke backup_logs';
 
-    public function handle()
+    public function handle(): int
     {
         $startedAt = now();
         $this->info("Memulai proses backup database TKIT Al-Kautsar pada {$startedAt->toDateTimeString()}...");
@@ -26,57 +27,62 @@ class BackupDatabaseCommand extends Command
         try {
             $backupDir = storage_path('app/backups/database');
             if (!File::exists($backupDir)) {
-                File::makeDirectory($backupDir, 0755, true);
+                File::makeDirectory($backupDir, 0750, true);
             }
 
-            $connection = config('database.default');
+            $connection = (string) config('database.default', 'mysql');
             $timestamp = now()->format('Y_m_d_His');
             $filename = "backup_tkit_{$connection}_{$timestamp}";
+            $targetFile = "{$backupDir}/{$filename}.sql";
 
             if ($connection === 'sqlite') {
-                $dbPath = config('database.connections.sqlite.database');
-                if ($dbPath === ':memory:' || empty($dbPath) || !File::exists($dbPath)) {
-                    $targetFile = "{$backupDir}/{$filename}.sql";
+                $dbPath = (string) config('database.connections.sqlite.database');
+                if ($dbPath === ':memory:' || $dbPath === '' || !File::exists($dbPath)) {
                     $this->generatePhpSqlDump($targetFile);
                 } else {
                     $targetFile = "{$backupDir}/{$filename}.sqlite";
                     File::copy($dbPath, $targetFile);
                 }
             } else {
-                // Untuk MySQL / MariaDB produksi
-                $host = config('database.connections.mysql.host', '127.0.0.1');
-                $port = config('database.connections.mysql.port', '3306');
-                $db = config('database.connections.mysql.database', 'sistem_informasi_tkit');
-                $user = config('database.connections.mysql.username', 'root');
-                $pass = config('database.connections.mysql.password', '');
+                $connConfig = config("database.connections.{$connection}", config('database.connections.mysql'));
+                $host = (string) ($connConfig['host'] ?? '127.0.0.1');
+                $port = (string) ($connConfig['port'] ?? '3306');
+                $db = (string) ($connConfig['database'] ?? 'sistem_informasi_tkit');
+                $user = (string) ($connConfig['username'] ?? 'root');
+                $pass = (string) ($connConfig['password'] ?? '');
 
-                $targetFile = "{$backupDir}/{$filename}.sql";
-                $localMysqlDump = 'D:\\mysql8\\PFiles64\\MySQL\\MySQL Server 8.4\\bin\\mysqldump.exe';
-                $mysqldumpBin = File::exists($localMysqlDump) ? '"' . $localMysqlDump . '"' : 'mysqldump';
+                $mysqldumpBin = $this->resolveMysqlBinary('mysqldump');
 
-                $dumpCmd = sprintf(
-                    '%s -h%s -P%s -u%s %s --single-transaction --quick --no-tablespaces --result-file=%s %s',
+                $command = [
                     $mysqldumpBin,
-                    escapeshellarg((string) $host),
-                    escapeshellarg((string) $port),
-                    escapeshellarg((string) $user),
-                    !empty($pass) ? '-p' . escapeshellarg((string) $pass) : '',
-                    escapeshellarg($targetFile),
-                    escapeshellarg((string) $db)
-                );
-                $shellCmd = PHP_OS_FAMILY === 'Windows'
-                    ? 'cmd /c "' . $dumpCmd . '" 2>NUL'
-                    : $dumpCmd . ' 2>/dev/null';
-                @exec($shellCmd, $output, $returnVar);
+                    '-h', $host,
+                    '-P', $port,
+                    '-u', $user,
+                    '--single-transaction',
+                    '--quick',
+                    '--no-tablespaces',
+                    '--result-file=' . $targetFile,
+                    $db,
+                ];
 
-                // Fallback jika mysqldump CLI belum terinstal: buat SQL dump tabel manual
-                if (!File::exists($targetFile) || File::size($targetFile) === 0) {
-                    $this->generatePhpSqlDump($targetFile);
+                $env = $pass !== '' ? ['MYSQL_PWD' => $pass] : [];
+                $result = Process::timeout(120)->env($env)->run($command);
+
+                if (!$result->successful() || !File::exists($targetFile) || File::size($targetFile) === 0) {
+                    // Fallback hanya jika mysqldump tidak tersedia di PATH/sistem
+                    if ($result->exitCode() === 127 || str_contains(strtolower($result->errorOutput()), 'not recognized')) {
+                        $this->generatePhpSqlDump($targetFile);
+                    } else {
+                        throw new \RuntimeException(
+                            'mysqldump gagal dengan exit code ' . $result->exitCode()
+                            . ': ' . trim($result->errorOutput() ?: $result->output())
+                        );
+                    }
                 }
             }
 
             if (!File::exists($targetFile) || File::size($targetFile) === 0) {
-                throw new \Exception("File backup gagal dibuat atau ukuran 0 byte.");
+                throw new \RuntimeException('File backup gagal dibuat atau berukuran 0 byte.');
             }
 
             $fileSize = File::size($targetFile);
@@ -91,9 +97,9 @@ class BackupDatabaseCommand extends Command
                 'checksum' => $checksum,
             ]);
 
-            $this->info("Backup database BERHASIL!");
+            $this->info('Backup database BERHASIL!');
             $this->line("Lokasi: {$targetFile}");
-            $this->line("Ukuran: " . round($fileSize / 1024, 2) . " KB");
+            $this->line('Ukuran: ' . round($fileSize / 1024, 2) . ' KB');
             $this->line("SHA-256: {$checksum}");
 
             return Command::SUCCESS;
@@ -104,9 +110,44 @@ class BackupDatabaseCommand extends Command
                 'error_message' => $e->getMessage(),
             ]);
 
-            $this->error("Gagal melakukan backup database: " . $e->getMessage());
+            $this->error('Gagal melakukan backup database: ' . $e->getMessage());
             return Command::FAILURE;
         }
+    }
+
+    private function resolveMysqlBinary(string $name): string
+    {
+        $configured = (string) config("database.binaries.{$name}", '');
+        if ($configured !== '' && File::exists($configured)) {
+            return $configured;
+        }
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $ext = $name . '.exe';
+            $where = Process::run(['where', $ext]);
+            if ($where->successful()) {
+                $firstLine = trim(explode("\n", str_replace("\r", '', $where->output()))[0] ?? '');
+                if ($firstLine !== '' && File::exists($firstLine)) {
+                    return $firstLine;
+                }
+            }
+
+            $searchRoots = array_filter([
+                env('MYSQL_BIN_DIR'),
+                'C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin',
+                'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin',
+                'C:\\xampp\\mysql\\bin',
+                'D:\\mysql8\\PFiles64\\MySQL\\MySQL Server 8.4\\bin',
+            ]);
+            foreach ($searchRoots as $dir) {
+                $candidate = rtrim((string) $dir, '\\/') . DIRECTORY_SEPARATOR . $ext;
+                if (File::exists($candidate)) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return $name;
     }
 
     private function generatePhpSqlDump(string $targetFile): void
@@ -118,19 +159,19 @@ class BackupDatabaseCommand extends Command
 
         foreach ($tables as $table) {
             $tableName = is_object($table) ? ($table->name ?? reset($table)) : (is_array($table) ? reset($table) : $table);
-            if (str_starts_with((string)$tableName, 'sqlite_')) {
+            if (str_starts_with((string) $tableName, 'sqlite_')) {
                 continue;
             }
             fwrite($handle, "-- Tabel: {$tableName}\n");
             $rows = DB::table($tableName)->get();
             foreach ($rows as $row) {
-                $rowArray = (array)$row;
+                $rowArray = (array) $row;
                 if (empty($rowArray)) {
                     continue;
                 }
                 $cols = implode('`, `', array_keys($rowArray));
                 $vals = implode(', ', array_map(function ($val) {
-                    return is_null($val) ? 'NULL' : "'" . addslashes((string)$val) . "'";
+                    return is_null($val) ? 'NULL' : "'" . addslashes((string) $val) . "'";
                 }, array_values($rowArray)));
                 fwrite($handle, "INSERT INTO `{$tableName}` (`{$cols}`) VALUES ({$vals});\n");
             }

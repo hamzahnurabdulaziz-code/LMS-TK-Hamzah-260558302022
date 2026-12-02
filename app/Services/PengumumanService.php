@@ -264,7 +264,7 @@ class PengumumanService
                 'is_active' => true,
             ]);
 
-            AuditLog::log('update', 'pengumumen', $pengumuman->id, "Mempublikasikan pengumuman: {$pengumuman->judul}");
+            AuditLog::log('update', 'pengumumans', $pengumuman->id, "Mempublikasikan pengumuman: {$pengumuman->judul}");
 
             // Identifikasi sasaran wali murid
             $target = $pengumuman->target ?? 'Semua';
@@ -291,10 +291,10 @@ class PengumumanService
                              ->pluck('wali_murid_id')
                              ->unique();
 
-                $walis = Wali::whereIn('id', $waliIds)->get();
+                $waliQuery = Wali::whereIn('id', $waliIds);
             } elseif (!$hasSpecificClass && in_array($target, ['Semua', 'Wali Murid'])) {
-                // Semua wali murid
-                $walis = Wali::all();
+                // Semua wali murid (diproses per batch via chunkById agar hemat memori)
+                $waliQuery = Wali::query();
             } else {
                 // Kumpulkan semua class IDs
                 $classIds = collect([$pengumuman->kelas_id])
@@ -311,24 +311,52 @@ class PengumumanService
                              ->pluck('wali_murid_id')
                              ->unique();
 
-                $walis = Wali::whereIn('id', $waliIds)->get();
+                $waliQuery = Wali::whereIn('id', $waliIds);
             }
 
-            // Kirim notifikasi aman terhadap retry (firstOrCreate)
-            $authorName = $pengumuman->user->name ?? 'Pihak Sekolah';
-            foreach ($walis as $wali) {
-                Notifikasi::firstOrCreate([
-                    'wali_murid_id' => $wali->id,
-                    'pengumuman_id' => $pengumuman->id,
-                ], [
-                    'user_id' => $pengumuman->user_id,
-                    'judul' => 'Pengumuman Baru: ' . $pengumuman->judul,
-                    'isi' => Str::limit(strip_tags($pengumuman->isi), 140),
-                    'link_url' => route('pengumuman.show', $pengumuman),
-                    'tipe' => 'pengumuman',
-                    'dibaca_pada' => null,
-                ]);
-            }
+            // Kirim notifikasi massal secara idempoten (chunkById + insertOrIgnore, bebas 2N query)
+            $now = now();
+            $judulNotif = 'Pengumuman Baru: ' . $pengumuman->judul;
+            $isiNotif = Str::limit(strip_tags($pengumuman->isi), 140);
+            $linkNotif = route('pengumuman.show', $pengumuman);
+
+            $waliQuery->select('id')->chunkById(200, function ($walisChunk) use (
+                $pengumuman,
+                $judulNotif,
+                $isiNotif,
+                $linkNotif,
+                $now
+            ) {
+                $existingWaliIds = Notifikasi::where('pengumuman_id', $pengumuman->id)
+                    ->whereIn('wali_murid_id', $walisChunk->pluck('id'))
+                    ->pluck('wali_murid_id')
+                    ->all();
+
+                $existingLookup = array_flip($existingWaliIds);
+                $rows = [];
+
+                foreach ($walisChunk as $wali) {
+                    if (isset($existingLookup[$wali->id])) {
+                        continue;
+                    }
+                    $rows[] = [
+                        'wali_murid_id' => $wali->id,
+                        'pengumuman_id' => $pengumuman->id,
+                        'user_id' => $pengumuman->user_id,
+                        'judul' => $judulNotif,
+                        'isi' => $isiNotif,
+                        'link_url' => $linkNotif,
+                        'tipe' => 'pengumuman',
+                        'dibaca_pada' => null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                if (!empty($rows)) {
+                    Notifikasi::insertOrIgnore($rows);
+                }
+            });
         });
     }
 

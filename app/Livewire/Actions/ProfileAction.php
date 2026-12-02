@@ -22,11 +22,8 @@ class ProfileAction
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $user->fill($request->safe()->only(['name', 'email']));
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
+        // Perubahan email wajib melalui alur updateEmail() (current_password + signed URL)
+        $user->fill($request->safe()->only(['name']));
 
         if ($request->hasFile('foto_profil')) {
             $filename = Str::random(32) . '.jpg';
@@ -93,6 +90,12 @@ class ProfileAction
             );
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Gagal kirim email verifikasi alamat baru: ' . $e->getMessage());
+            $user->pending_email = null;
+            $user->save();
+
+            return Redirect::route('profile.edit')->withErrors([
+                'email' => 'Gagal mengirim email verifikasi ke alamat baru. Mohon periksa konfigurasi email atau coba beberapa saat lagi.',
+            ]);
         }
 
         try {
@@ -153,12 +156,24 @@ class ProfileAction
         }
 
         $oldEmail = $user->email;
-        $newEmail = $user->pending_email;
+        $newEmail = strtolower(trim($user->pending_email));
 
-        $user->email = $newEmail;
-        $user->pending_email = null;
-        $user->email_verified_at = now();
-        $user->save();
+        if (User::where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
+            $user->pending_email = null;
+            $user->save();
+
+            return redirect()->route('login')->with('error', 'Alamat email tersebut sudah digunakan oleh akun lain.');
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newEmail) {
+            $user->email = $newEmail;
+            $user->pending_email = null;
+            $user->forceFill(['email_verified_at' => now()])->save();
+
+            if ($user->guru) {
+                $user->guru->update(['email' => $newEmail]);
+            }
+        });
 
         AuditLog::log('email_changed', 'users', $user->id, "Alamat email berhasil diverifikasi dan diubah dari {$oldEmail} ke {$newEmail}");
 
@@ -176,6 +191,12 @@ class ProfileAction
         ]);
 
         $user = $request->user();
+
+        if ($user->isAdmin() && User::where('role', 'admin')->count() <= 1) {
+            return Redirect::route('profile.edit')->withErrors([
+                'password' => 'Administrator utama terakhir tidak boleh dihapus demi menjaga kendali sistem sekolah.',
+            ], 'userDeletion');
+        }
 
         Auth::logout();
 

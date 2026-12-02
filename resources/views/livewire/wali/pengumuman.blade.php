@@ -75,7 +75,7 @@
 
                     <div class="flex items-center gap-3">
                         @if($p->lampiran)
-                            <a href="{{ $p->lampiran_url }}" target="_blank" class="font-bold text-teal-700 hover:underline flex items-center gap-1">
+                            <a href="{{ $p->lampiran_url }}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 hover:underline flex items-center gap-1">
                                 <span>📎</span>
                                 <span>Unduh Lampiran</span>
                             </a>

@@ -32,19 +32,7 @@ class RaporAction
         $siswa = Siswa::findOrFail($validated['siswa_id']);
         $kelasId = $validated['kelas_id'];
         $taId = $validated['tahun_ajaran_id'];
-        $semester = $validated['semester'];
-
-        $ta = TahunAjaran::find($taId);
-
-        $absensiQuery = Absensi::where('siswa_id', $siswa->id);
-        if ($ta && $ta->tanggal_mulai && $ta->tanggal_selesai) {
-            $absensiQuery->whereBetween('tanggal', [$ta->tanggal_mulai, $ta->tanggal_selesai]);
-        }
-
-        $totalHadir = (clone $absensiQuery)->where('status_hadir', 'hadir')->count();
-        $totalSakit = (clone $absensiQuery)->where('status_hadir', 'sakit')->count();
-        $totalIzin = (clone $absensiQuery)->where('status_hadir', 'izin')->count();
-        $totalAlpa = (clone $absensiQuery)->whereIn('status_hadir', ['alpa', 'alpha'])->count();
+        $semester = RaporSiswa::normalizeSemester($validated['semester']);
 
         $rapor = RaporSiswa::firstOrNew([
             'siswa_id' => $siswa->id,
@@ -53,17 +41,18 @@ class RaporAction
             'semester' => $semester,
         ]);
 
-        $rapor->total_hadir = $totalHadir;
-        $rapor->total_sakit = $totalSakit;
-        $rapor->total_izin = $totalIzin;
-        $rapor->total_alpa = $totalAlpa;
-
         if (!$rapor->exists) {
-            $rapor->status = 'draft';
+            $rapor->status = RaporSiswa::STATUS_DRAFT;
             $rapor->versi = 1;
+            $rapor->total_hadir = 0;
+            $rapor->total_sakit = 0;
+            $rapor->total_izin = 0;
+            $rapor->total_alpa = 0;
+            $rapor->save();
         }
 
-        $rapor->save();
+        $rapor->load('tahunAjaran');
+        $rapor->recalculatePresensi();
 
         AuditLog::log(
             'create',
@@ -104,7 +93,7 @@ class RaporAction
                                 'kegiatan_id' => $kegiatanId,
                             ],
                             [
-                                'guru_id' => $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? 1,
+                                'guru_id' => $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id,
                                 'tanggal_penilaian' => Carbon::today()->toDateString(),
                                 'skala_capaian' => $pData['skala_capaian'],
                                 'catatan_guru' => $pData['catatan_guru'] ?? null,
@@ -212,7 +201,7 @@ class RaporAction
             if ($absensi) {
                 $absensi->status_hadir = $status;
                 $absensi->keterangan = "[Koreksi Rapor]: {$alasan}";
-                $absensi->guru_id = $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? 1;
+                $absensi->guru_id = $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id;
                 if ($sk) {
                     $absensi->siswa_kelas_id = $sk->id;
                 }
@@ -222,7 +211,7 @@ class RaporAction
                     'siswa_id' => $rapor->siswa_id,
                     'tanggal' => $tanggal,
                     'siswa_kelas_id' => $sk?->id,
-                    'guru_id' => $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? 1,
+                    'guru_id' => $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id,
                     'status_hadir' => $status,
                     'keterangan' => "[Koreksi Rapor]: {$alasan}",
                 ]);
@@ -348,62 +337,68 @@ class RaporAction
     {
         Gate::authorize('publish', $rapor);
 
-        $kegiatans = Kegiatan::where('kelas_id', $rapor->kelas_id)
-            ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
-            ->where('semester', $rapor->semester)
-            ->get();
+        DB::transaction(function () use ($rapor, $request) {
+            $lockedRapor = RaporSiswa::lockForUpdate()->findOrFail($rapor->id);
+            $lockedRapor->load(['tahunAjaran', 'siswa']);
 
-        $penilaians = PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
-            ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
-            ->get()
-            ->map(fn($p) => [
-                'kegiatan' => $p->kegiatan?->nama_kegiatan,
-                'skala' => $p->skala_capaian,
-                'catatan' => $p->catatan_guru,
-            ])->toArray();
+            $kegiatans = Kegiatan::where('kelas_id', $lockedRapor->kelas_id)
+                ->where('tahun_ajaran_id', $lockedRapor->tahun_ajaran_id)
+                ->whereIn('semester', RaporSiswa::semesterVariants($lockedRapor->semester))
+                ->get();
 
-        $rapor->recalculatePresensi();
+            $penilaians = PenilaianSiswa::with('kegiatan')
+                ->where('siswa_id', $lockedRapor->siswa_id)
+                ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+                ->get()
+                ->map(fn ($p) => [
+                    'kegiatan' => $p->kegiatan?->nama_kegiatan,
+                    'skala' => $p->skala_capaian,
+                    'catatan' => $p->catatan_guru,
+                ])->toArray();
 
-        $catatanWali = $request->input('catatan_wali_kelas', $rapor->catatan_wali_kelas);
-        $narasiCapaian = $request->input('narasi_capaian', $rapor->narasi_capaian);
-        $rekomendasi = $request->input('rekomendasi', $rapor->rekomendasi);
-        $user = Auth::user();
+            $lockedRapor->recalculatePresensi();
 
-        $snapshot = [
-            'total_hadir' => $rapor->total_hadir,
-            'total_sakit' => $rapor->total_sakit,
-            'total_izin' => $rapor->total_izin,
-            'total_alpa' => $rapor->total_alpa,
-            'catatan' => $catatanWali,
-            'narasi_capaian' => $narasiCapaian,
-            'rekomendasi' => $rekomendasi,
-            'penilaian' => $penilaians,
-            'published_at' => now()->toIso8601String(),
-            'published_by' => $user->name,
-        ];
+            $catatanWali = $request->input('catatan_wali_kelas', $lockedRapor->catatan_wali_kelas);
+            $narasiCapaian = $request->input('narasi_capaian', $lockedRapor->narasi_capaian);
+            $rekomendasi = $request->input('rekomendasi', $lockedRapor->rekomendasi);
+            $user = Auth::user();
 
-        $rapor->update([
-            'status' => 'sudah_dibagikan',
-            'tanggal_terbit' => now(),
-            'versi' => $rapor->versi + 1,
-            'published_by' => $user->id,
-            'data_snapshot' => $snapshot,
-            'catatan_wali_kelas' => $catatanWali,
-            'narasi_capaian' => $narasiCapaian,
-            'rekomendasi' => $rekomendasi,
-        ]);
+            $snapshot = [
+                'total_hadir' => $lockedRapor->total_hadir,
+                'total_sakit' => $lockedRapor->total_sakit,
+                'total_izin' => $lockedRapor->total_izin,
+                'total_alpa' => $lockedRapor->total_alpa,
+                'catatan' => $catatanWali,
+                'narasi_capaian' => $narasiCapaian,
+                'rekomendasi' => $rekomendasi,
+                'penilaian' => $penilaians,
+                'published_at' => now()->toIso8601String(),
+                'published_by' => $user?->name ?? 'Dewan Guru',
+            ];
 
-        $rapor->tambahRiwayatRevisi(
-            $request->input('catatan_revisi', "Publikasi rapor resmi versi {$rapor->versi}"),
-            $user
-        );
+            $lockedRapor->update([
+                'status' => RaporSiswa::STATUS_PUBLISHED,
+                'tanggal_terbit' => now(),
+                'versi' => $lockedRapor->versi + 1,
+                'published_by' => $user?->id,
+                'data_snapshot' => $snapshot,
+                'catatan_wali_kelas' => $catatanWali,
+                'narasi_capaian' => $narasiCapaian,
+                'rekomendasi' => $rekomendasi,
+            ]);
 
-        AuditLog::log(
-            'update',
-            'rapor_siswas',
-            $rapor->id,
-            "Menerbitkan rapor santri {$rapor->siswa?->nama_lengkap} v{$rapor->versi}"
-        );
+            $lockedRapor->tambahRiwayatRevisi(
+                $request->input('catatan_revisi', "Publikasi rapor resmi versi {$lockedRapor->versi}"),
+                $user
+            );
+
+            AuditLog::log(
+                'update',
+                'rapor_siswas',
+                $lockedRapor->id,
+                "Menerbitkan rapor santri {$lockedRapor->siswa?->nama_lengkap} v{$lockedRapor->versi}"
+            );
+        });
 
         return redirect()
             ->route('rapor.show', $rapor->id)

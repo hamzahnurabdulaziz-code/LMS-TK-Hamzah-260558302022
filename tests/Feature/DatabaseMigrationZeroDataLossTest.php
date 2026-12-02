@@ -99,12 +99,12 @@ class DatabaseMigrationZeroDataLossTest extends TestCase
     }
 
     /**
-     * Test 04: Seluruh 21 file migration kompatibel dengan skema Blueprint
+     * Test 04: Seluruh file migration kompatibel dengan skema Blueprint
      */
     public function test_04_all_migration_files_are_syntactically_compatible(): void
     {
         $migrations = glob(database_path('migrations/*.php'));
-        $this->assertCount(21, $migrations);
+        $this->assertGreaterThanOrEqual(21, count($migrations));
 
         foreach ($migrations as $file) {
             $content = file_get_contents($file);

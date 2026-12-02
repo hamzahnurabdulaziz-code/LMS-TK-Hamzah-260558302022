@@ -72,20 +72,11 @@ class HealthCheckAction
             return true;
         }
 
-        $configuredToken = config('services.monitoring.token');
-        if (empty($configuredToken) && !app()->isProduction()) {
-            $configuredToken = 'tkit-monitoring-token-secret-2026';
-        }
+        $configuredToken = (string) config('services.monitoring.token', '');
         $providedHeader = $request->header('X-Monitoring-Secret');
-        $providedQuery = $request->query('token');
 
-        if (!empty($configuredToken)) {
-            if (
-                (is_string($providedHeader) && hash_equals((string) $configuredToken, $providedHeader))
-                || (is_string($providedQuery) && hash_equals((string) $configuredToken, $providedQuery))
-            ) {
-                return true;
-            }
+        if ($configuredToken !== '' && is_string($providedHeader) && hash_equals($configuredToken, $providedHeader)) {
+            return true;
         }
 
         if (app()->environment('testing')) {

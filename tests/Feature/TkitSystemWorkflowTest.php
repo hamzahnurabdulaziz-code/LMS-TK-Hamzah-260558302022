@@ -33,29 +33,34 @@ class TkitSystemWorkflowTest extends TestCase
 
     public function test_register_page_renders_with_student_linking(): void
     {
+        $siswa = Siswa::first();
         $response = $this->get('/register');
         $response->assertStatus(200);
-        $response->assertSee('Daftar Sebagai:');
-        $response->assertSee('Wali Santri');
-        $response->assertSee('Guru / Pendidik');
-        $response->assertSee('Tautkan Santri Terdaftar');
+        $response->assertSee('Pendaftaran Akun Wali Santri');
+        $response->assertSee('Kode Undangan Wali Santri');
+        // Pastikan PII santri dan opsi daftar publik Guru tidak pernah bocor
+        $response->assertDontSee('Tautkan Santri Terdaftar');
+        if ($siswa) {
+            $response->assertDontSee($siswa->nis);
+        }
     }
 
     public function test_parent_can_register_and_link_student(): void
     {
         $siswa = Siswa::first();
         $this->assertNotNull($siswa);
+        $admin = User::where('role', 'admin')->first();
+        $generated = \App\Models\SiswaInvite::generateForSiswa($siswa, $admin, 'siti.rahayu.test@email.com', 'Ibu');
 
         $response = $this->post('/register', [
             'name' => 'Bunda Siti Rahayu',
             'email' => 'siti.rahayu.test@email.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role' => 'wali_murid',
             'no_hp' => '081299998888',
             'alamat' => 'Bekasi Timur',
             'hubungan' => 'Ibu',
-            'siswa_id' => $siswa->id,
+            'kode_undangan' => $generated['code'],
         ]);
 
         $response->assertRedirect(route('dashboard'));
@@ -64,13 +69,14 @@ class TkitSystemWorkflowTest extends TestCase
         $user = User::where('email', 'siti.rahayu.test@email.com')->first();
         $this->assertNotNull($user);
         $this->assertEquals('wali_murid', $user->role);
+        $this->assertNull($user->email_verified_at);
 
         $wali = $user->wali;
         $this->assertNotNull($wali);
         $this->assertTrue($wali->siswas->contains($siswa->id));
     }
 
-    public function test_teacher_can_register(): void
+    public function test_teacher_cannot_self_register_publicly(): void
     {
         $response = $this->post('/register', [
             'name' => 'Ustadzah Halimah, S.Pd',
@@ -85,16 +91,9 @@ class TkitSystemWorkflowTest extends TestCase
             'alamat' => 'Tambun Selatan',
         ]);
 
-        $response->assertRedirect(route('dashboard'));
-        $this->assertAuthenticated();
-
-        $user = User::where('email', 'halimah.guru.test@tkit.sch.id')->first();
-        $this->assertNotNull($user);
-        $this->assertEquals('guru', $user->role);
-
-        $guru = $user->guru;
-        $this->assertNotNull($guru);
-        $this->assertEquals('199505052021012099', $guru->nip);
+        $response->assertSessionHasErrors('role');
+        $this->assertGuest();
+        $this->assertNull(User::where('email', 'halimah.guru.test@tkit.sch.id')->first());
     }
 
     public function test_teacher_can_access_dashboard_and_modules(): void
@@ -184,9 +183,9 @@ class TkitSystemWorkflowTest extends TestCase
 
     public function test_recording_observation_notifies_parent(): void
     {
-        $teacher = User::where('role', 'guru')->first();
-        $siswa = Siswa::whereHas('walis')->first();
+        $siswa = Siswa::with('kelasModel.waliKelas.user')->whereHas('walis')->first();
         $this->assertNotNull($siswa);
+        $teacher = $siswa->kelasModel?->waliKelas?->user ?? User::where('role', 'admin')->first();
 
         $waliCountBefore = Notifikasi::where('wali_murid_id', $siswa->walis->first()->id)->count();
 

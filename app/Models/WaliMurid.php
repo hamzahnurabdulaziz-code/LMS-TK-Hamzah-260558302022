@@ -9,7 +9,8 @@ class WaliMurid extends Model
 {
     use HasFactory;
 
-    protected $table = 'wali_murids';
+    // Konsolidasi satu sumber kebenaran ke tabel 'walis'
+    protected $table = 'walis';
 
     protected $fillable = [
         'user_id',

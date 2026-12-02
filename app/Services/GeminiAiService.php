@@ -26,12 +26,7 @@ class GeminiAiService
         }
 
         $configKey = config('services.gemini.key');
-        if (!empty($configKey)) {
-            return trim($configKey);
-        }
-
-        $envKey = env('GEMINI_API_KEY') ?: env('GOOGLE_GENAI_API_KEY');
-        return !empty($envKey) ? trim($envKey) : null;
+        return !empty($configKey) ? trim((string) $configKey) : null;
     }
 
     /**
@@ -39,11 +34,11 @@ class GeminiAiService
      */
     public static function getActiveModel(): string
     {
-        return config('services.gemini.model', 'gemini-3.5-flash-lite');
+        return (string) config('services.gemini.model', 'gemini-2.5-flash');
     }
 
     /**
-     * Dapatkan daftar prioritas model Gemini dengan model terkonfigurasi sebagai prioritas utama.
+     * Dapatkan daftar prioritas model Gemini resmi (dibatasi maks 2 percobaan agar tidak timeout).
      *
      * @return array<int, string>
      */
@@ -51,16 +46,30 @@ class GeminiAiService
     {
         $configured = self::getActiveModel();
         $defaults = [
-            'gemini-3.5-flash-lite',
-            'gemini-3.5-flash',
             'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
             'gemini-2.0-flash',
-            'gemini-1.5-flash',
-            'gemini-flash-latest',
         ];
 
-        return array_values(array_unique(array_merge([$configured], $defaults)));
+        $merged = array_values(array_unique(array_merge([$configured], $defaults)));
+
+        return array_slice($merged, 0, 2);
+    }
+
+    /**
+     * Kirim permintaan POST aman ke Google Gemini API:
+     * - Verifikasi SSL/TLS aktif (tidak pernah withoutVerifying di produksi).
+     * - API Key dikirim lewat header 'x-goog-api-key', bukan query string URL.
+     */
+    protected function sendGeminiPost(string $model, string $apiKey, array $payload, int $timeout): \Illuminate\Http\Client\Response
+    {
+        $effectiveTimeout = min(max($timeout, 3), 8);
+
+        return Http::withHeaders([
+            'x-goog-api-key' => $apiKey,
+            'Content-Type' => 'application/json',
+        ])
+            ->timeout($effectiveTimeout)
+            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", $payload);
     }
 
     /**
@@ -88,11 +97,10 @@ class GeminiAiService
      */
     public static function sanitizeOutput(string $output): string
     {
-        $stripped = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $output);
-        $stripped = preg_replace('/on\w+="[^"]*"/i', '', $stripped ?? $output);
-        $stripped = preg_replace('/javascript:/i', '', $stripped ?? $output);
+        $clean = strip_tags($output);
+        $clean = preg_replace('/javascript:/i', '', $clean) ?? $clean;
 
-        return trim($stripped ?? $output);
+        return trim($clean);
     }
 
     /**
@@ -137,17 +145,15 @@ class GeminiAiService
 
         foreach ($modelsToTry as $model) {
             try {
-                $response = Http::withoutVerifying()
-                    ->timeout($timeout)
-                    ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                        'contents' => [
-                            [
-                                'parts' => [
-                                    ['text' => 'Halo, balas dengan satu kata: "AKTIF"']
-                                ]
+                $response = $this->sendGeminiPost($model, $apiKey, [
+                    'contents' => [
+                        [
+                            'parts' => [
+                                ['text' => 'Halo, balas dengan satu kata: "AKTIF"']
                             ]
                         ]
-                    ]);
+                    ]
+                ], $timeout);
 
                 if ($response->successful()) {
                     return [
@@ -155,6 +161,15 @@ class GeminiAiService
                         'model' => $model,
                         'source' => 'google-gemini-api',
                         'message' => "Alhamdulillah! Google Gemini API ({$model}) aktif dan terhubung secara resmi.",
+                    ];
+                }
+
+                if (in_array($response->status(), [401, 403, 429], true)) {
+                    Log::warning('Gemini testConnection auth/quota error', ['status' => $response->status()]);
+                    return [
+                        'success' => false,
+                        'source' => 'local',
+                        'message' => 'Koneksi Google Gemini ditolak atau kuota terbatas (HTTP ' . $response->status() . ').',
                     ];
                 }
 
@@ -231,21 +246,24 @@ class GeminiAiService
                         . '  "rekomendasi_ai": "rekomendasi konkret bagi orang tua di rumah..."' . "\n"
                         . "}";
 
-                    $response = Http::withoutVerifying()
-                        ->timeout($timeout)
-                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                            'contents' => [
-                                [
-                                    'parts' => [
-                                        ['text' => $prompt]
-                                    ]
+                    $response = $this->sendGeminiPost($model, $apiKey, [
+                        'contents' => [
+                            [
+                                'parts' => [
+                                    ['text' => $prompt]
                                 ]
-                            ],
-                            'generationConfig' => [
-                                'responseMimeType' => 'application/json',
-                                'temperature' => 0.7,
                             ]
-                        ]);
+                        ],
+                        'generationConfig' => [
+                            'responseMimeType' => 'application/json',
+                            'temperature' => 0.7,
+                        ]
+                    ], $timeout);
+
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Log::warning('Gemini rapikanCatatan auth/quota error', ['status' => $response->status()]);
+                        break;
+                    }
 
                     if ($response->successful()) {
                         $jsonResult = $response->json();
@@ -310,21 +328,24 @@ class GeminiAiService
                         . '  "isi": "Isi lengkap pengumuman mencakup salam pembuka islami, pengantar, poin-poin kegiatan/detail waktu/tempat/perlengkapan, penutup, dan doa."' . "\n"
                         . "}";
 
-                    $response = Http::withoutVerifying()
-                        ->timeout($timeout)
-                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                            'contents' => [
-                                [
-                                    'parts' => [
-                                        ['text' => $prompt]
-                                    ]
+                    $response = $this->sendGeminiPost($model, $apiKey, [
+                        'contents' => [
+                            [
+                                'parts' => [
+                                    ['text' => $prompt]
                                 ]
-                            ],
-                            'generationConfig' => [
-                                'responseMimeType' => 'application/json',
-                                'temperature' => 0.7,
                             ]
-                        ]);
+                        ],
+                        'generationConfig' => [
+                            'responseMimeType' => 'application/json',
+                            'temperature' => 0.7,
+                        ]
+                    ], $timeout);
+
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Log::warning('Gemini rapikanCatatan auth/quota error', ['status' => $response->status()]);
+                        break;
+                    }
 
                     if ($response->successful()) {
                         $jsonResult = $response->json();
@@ -390,20 +411,23 @@ class GeminiAiService
                         . "PERTANYAAN PENGGUNA:\n{$q}\n\n"
                         . "JAWABAN ANDA:";
 
-                    $response = Http::withoutVerifying()
-                        ->timeout($timeout)
-                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                            'contents' => [
-                                [
-                                    'parts' => [
-                                        ['text' => $prompt]
-                                    ]
+                    $response = $this->sendGeminiPost($model, $apiKey, [
+                        'contents' => [
+                            [
+                                'parts' => [
+                                    ['text' => $prompt]
                                 ]
-                            ],
-                            'generationConfig' => [
-                                'temperature' => 0.4,
                             ]
-                        ]);
+                        ],
+                        'generationConfig' => [
+                            'temperature' => 0.4,
+                        ]
+                    ], $timeout);
+
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Log::warning('Gemini tanyaFaqSekolah auth/quota error', ['status' => $response->status()]);
+                        break;
+                    }
 
                     if ($response->successful()) {
                         $jsonResult = $response->json();
@@ -579,21 +603,24 @@ class GeminiAiService
                         . '  "balasan_ke_wali": "..."' . "\n"
                         . "}";
 
-                    $response = Http::withoutVerifying()
-                        ->timeout($timeout)
-                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                            'contents' => [
-                                [
-                                    'parts' => [
-                                        ['text' => $prompt]
-                                    ]
+                    $response = $this->sendGeminiPost($model, $apiKey, [
+                        'contents' => [
+                            [
+                                'parts' => [
+                                    ['text' => $prompt]
                                 ]
-                            ],
-                            'generationConfig' => [
-                                'responseMimeType' => 'application/json',
-                                'temperature' => 0.4,
                             ]
-                        ]);
+                        ],
+                        'generationConfig' => [
+                            'responseMimeType' => 'application/json',
+                            'temperature' => 0.4,
+                        ]
+                    ], $timeout);
+
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Log::warning('Gemini prosesSuratIzin auth/quota error', ['status' => $response->status()]);
+                        break;
+                    }
 
                     if ($response->successful()) {
                         $jsonResult = $response->json();

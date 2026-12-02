@@ -100,6 +100,34 @@
                 display: none !important;
             }
         }
+
+        /* Native Dialog & Viewport-Aware Popover Menus */
+        dialog:modal {
+            overscroll-behavior: contain;
+        }
+        dialog::backdrop {
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        @supports (position-area: block-end) {
+            [popover].tkit-anchored-menu {
+                inset: auto;
+                margin: 0;
+                position-area: block-end span-inline-start;
+                position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+            }
+        }
+
+        @supports not (position-area: block-end) {
+            [popover].tkit-anchored-menu {
+                position: fixed;
+                inset: auto 0 0 0;
+                width: auto;
+                margin: 0 auto 0.75rem auto;
+                max-width: 22rem;
+            }
+        }
     </style>
     @livewireStyles
 </head>

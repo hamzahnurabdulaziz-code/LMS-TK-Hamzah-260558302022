@@ -152,7 +152,7 @@
                              class="max-h-96 rounded-xl border border-slate-200 object-contain bg-white shadow-xs">
                         <div>
                             <a href="{{ $pengumuman->lampiran_url }}"
-                               target="_blank"
+                               target="_blank" rel="noopener noreferrer"
                                class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline">
                                 <span>🔍</span>
                                 <span>Buka Gambar Ukuran Penuh</span>
@@ -169,7 +169,7 @@
                             </div>
                         </div>
                         <a href="{{ $pengumuman->lampiran_url }}"
-                           target="_blank"
+                           target="_blank" rel="noopener noreferrer"
                            download
                            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
                             📥 Unduh PDF

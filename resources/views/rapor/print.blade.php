@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rapor Santri - {{ $siswa->nama_lengkap }} ({{ $rapor->kelas?->nama_kelas }})</title>
     <style>
+        @page {
+            size: A4 portrait;
+            margin: 15mm;
+        }
+        .signature-table, .note-box {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
         body {
             font-family: 'Times New Roman', Times, serif;
             color: #1e293b;
@@ -212,18 +220,14 @@
     @if($rapor->narasi_capaian)
     <div style="margin-top: 10px;">
         <strong style="font-size: 11pt;">Catatan Perkembangan & Narasi Capaian Pembelajaran:</strong>
-        <div class="note-box" style="margin-top: 4px;">
-            {!! nl2br(e($rapor->narasi_capaian)) !!}
-        </div>
+        <div class="note-box" style="margin-top: 4px; white-space: pre-line;">{{ $rapor->narasi_capaian }}</div>
     </div>
     @endif
 
     @if($rapor->rekomendasi)
     <div style="margin-top: 10px;">
         <strong style="font-size: 11pt;">Rekomendasi Pembelajaran Lanjutan:</strong>
-        <div class="note-box" style="margin-top: 4px;">
-            {!! nl2br(e($rapor->rekomendasi)) !!}
-        </div>
+        <div class="note-box" style="margin-top: 4px; white-space: pre-line;">{{ $rapor->rekomendasi }}</div>
     </div>
     @endif
 
@@ -250,9 +254,9 @@
             </td>
             <td>
                 Menyetujui,<br>
-                Kepala Sekolah TKIT Al-Kautsar<br><br><br><br>
-                <strong>Hj. Siti Aminah, S.Pd.I</strong><br>
-                <small>NIP. 19780512 200312 2 001</small>
+                Kepala Sekolah {{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama')) }}<br><br><br><br>
+                <strong>{{ \App\Models\SchoolSetting::getValue('principal_name', config('school.kepala_sekolah')) }}</strong><br>
+                <small>NIP. {{ \App\Models\SchoolSetting::getValue('principal_nip', config('school.nip_kepala_sekolah')) }}</small>
             </td>
         </tr>
     </table>

@@ -105,7 +105,8 @@ class AiAsistenRealtime extends Component
             abort(403, 'Akses AI Asisten terbatas untuk Tenaga Pendidik dan Administrator.');
         }
 
-        $this->custom_api_key = session('gemini_api_key', config('services.gemini.key') ?? '');
+        // Jangan pernah memuat secret API key server ke properti publik Livewire (mencegah kebocoran ke snapshot HTML)
+        $this->custom_api_key = '';
         $this->aspek = 'Nilai Agama & Moral';
     }
 
@@ -225,8 +226,10 @@ class AiAsistenRealtime extends Component
             $guruId = $guru?->id;
         }
         if (!$guruId) {
-            $guruId = Guru::first()?->id ?? 1;
+            $guruId = Guru::first()?->id;
         }
+
+        $actorUserId = Auth::id() ?? User::where('role', 'admin')->value('id');
 
         $perkembangan = PerkembanganSiswa::create([
             'siswa_id' => $siswa->id,
@@ -241,7 +244,7 @@ class AiAsistenRealtime extends Component
         if ($siswa->walis->isNotEmpty()) {
             foreach ($siswa->walis as $wali) {
                 Notifikasi::create([
-                    'user_id' => Auth::id() ?? 1,
+                    'user_id' => $actorUserId,
                     'wali_murid_id' => $wali->id,
                     'judul' => "Observasi Baru: Ananda {$siswa->nama_lengkap}",
                     'isi' => "Ustadz/ah telah menambahkan catatan perkembangan aspek {$this->aspek} untuk {$siswa->nama_lengkap}. Silakan lihat di portal Perkembangan Anak.",
@@ -329,8 +332,14 @@ class AiAsistenRealtime extends Component
             return;
         }
 
+        $actorUserId = Auth::id() ?? User::where('role', 'admin')->value('id');
+        if (!$actorUserId) {
+            $this->errorMessage = 'Akun pengguna tidak teridentifikasi.';
+            return;
+        }
+
         $pengumuman = Pengumuman::create([
-            'user_id' => Auth::id() ?? 1,
+            'user_id' => $actorUserId,
             'judul' => $this->outPengumumanJudul,
             'isi' => $this->outPengumumanIsi,
             'kategori' => $this->pengumumanKategori,

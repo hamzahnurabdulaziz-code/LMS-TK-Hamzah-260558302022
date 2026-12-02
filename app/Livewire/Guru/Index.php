@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Guru;
 
-use App\Models\AuditLog;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\TahunAjaran;
+use App\Services\GuruInvitationService;
+use App\Services\GuruManagementService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -16,11 +18,21 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
-    public string $statusFilter = 'aktif'; // 'aktif' (default) | 'tidak_aktif' | 'arsip' | '' (semua)
+    public string $statusFilter = 'aktif';
+    public string $jabatanFilter = '';
+    public string $kelasFilter = '';
+    public string $tahunAjaranFilter = '';
+    public string $sortBy = 'nama_lengkap';
+    public string $sortDir = 'asc';
     public int $perPage = 10;
+
+    // Bulk Selection
+    public array $selectedIds = [];
+    public ?array $bulkResult = null;
 
     // Modal Nonaktifkan Guru
     public bool $showDeactivateModal = false;
+    #[Locked]
     public ?int $selectedGuruId = null;
     public ?Guru $selectedGuru = null;
     public string $alasanNonaktif = '';
@@ -28,14 +40,36 @@ class Index extends Component
     public bool $unassignWaliKelas = false;
     public $activeKelasAmpuan = [];
 
-    // Modal Arsip & Hapus
-    public bool $showArchiveModal = false;
+    // Modal Arsip & Hapus Permanen
     public bool $showDeleteModal = false;
+    #[Locked]
+    public ?int $deleteGuruId = null;
+    public ?Guru $deleteGuru = null;
+    public ?array $deleteSafetyCheck = null;
+
+    // Modal Atur Wali Kelas
+    public bool $showWaliModal = false;
+    #[Locked]
+    public ?int $waliGuruId = null;
+    public ?Guru $waliGuru = null;
+    public ?int $assignKelasId = null;
+    public ?int $assignTahunAjaranId = null;
+    public string $assignCatatan = '';
 
     protected $queryString = [
         'search' => ['except' => ''],
         'statusFilter' => ['except' => 'aktif'],
+        'jabatanFilter' => ['except' => ''],
+        'kelasFilter' => ['except' => ''],
+        'tahunAjaranFilter' => ['except' => ''],
+        'sortBy' => ['except' => 'nama_lengkap'],
+        'sortDir' => ['except' => 'asc'],
     ];
+
+    public function mount(): void
+    {
+        Gate::authorize('viewAny', Guru::class);
+    }
 
     public function updatingSearch(): void
     {
@@ -44,28 +78,70 @@ class Index extends Component
 
     public function updatingStatusFilter(): void
     {
+        $this->selectedIds = [];
+        $this->resetPage();
+    }
+
+    public function updatingJabatanFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingKelasFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingTahunAjaranFilter(): void
+    {
         $this->resetPage();
     }
 
     public function filterByStatus(string $status): void
     {
         $this->statusFilter = $status;
+        $this->selectedIds = [];
         $this->resetPage();
     }
 
-    /**
-     * Buka modal konfirmasi penonaktifan guru.
-     */
+    public function sort(string $column): void
+    {
+        $allowed = ['nama_lengkap', 'nip', 'jabatan', 'status', 'tanggal_mulai_mengajar'];
+        if (!in_array($column, $allowed, true)) {
+            return;
+        }
+
+        if ($this->sortBy === $column) {
+            $this->sortDir = $this->sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortBy = $column;
+            $this->sortDir = 'asc';
+        }
+        $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->jabatanFilter = '';
+        $this->kelasFilter = '';
+        $this->tahunAjaranFilter = '';
+        $this->selectedIds = [];
+        $this->resetPage();
+    }
+
     public function confirmDeactivate(int $guruId): void
     {
-        $this->authorizeAdmin();
+        $guru = Guru::with('kelasAmpuan')->findOrFail($guruId);
+        Gate::authorize('deactivate', $guru);
 
-        $this->selectedGuruId = $guruId;
-        $this->selectedGuru = Guru::with('kelasAmpuan')->findOrFail($guruId);
-        $this->activeKelasAmpuan = $this->selectedGuru->getActiveKelasAmpuan();
+        $this->selectedGuruId = $guru->id;
+        $this->selectedGuru = $guru;
+        $this->activeKelasAmpuan = $guru->getActiveKelasAmpuan();
         $this->alasanNonaktif = '';
         $this->replacementWaliId = null;
         $this->unassignWaliKelas = false;
+        $this->resetErrorBag();
         $this->showDeactivateModal = true;
     }
 
@@ -74,144 +150,215 @@ class Index extends Component
         $this->showDeactivateModal = false;
         $this->selectedGuruId = null;
         $this->selectedGuru = null;
+        $this->activeKelasAmpuan = [];
     }
 
-    /**
-     * Eksekusi penonaktifan guru dengan mitigasi pelepasan/penggantian wali kelas aktif.
-     */
     public function deactivateGuru(): void
     {
-        $this->authorizeAdmin();
-
         $guru = Guru::findOrFail($this->selectedGuruId);
-        $activeClasses = $guru->getActiveKelasAmpuan();
+        Gate::authorize('deactivate', $guru);
 
-        if ($activeClasses->isNotEmpty()) {
-            if (!$this->unassignWaliKelas && empty($this->replacementWaliId)) {
-                $this->addError('replacementWaliId', 'Guru ini masih bertugas sebagai Wali Kelas. Pilih guru pengganti atau centang opsi lepaskan penugasan.');
-                return;
-            }
-
-            // Tangani penugasan kelas aktif
-            foreach ($activeClasses as $cls) {
-                if (!empty($this->replacementWaliId)) {
-                    $replacementGuru = Guru::find($this->replacementWaliId);
-                    $cls->update(['wali_kelas_id' => $this->replacementWaliId]);
-                    AuditLog::log('update', 'kelas', $cls->id, "Pengalihan wali kelas {$cls->nama_kelas} dari {$guru->nama_lengkap} ke {$replacementGuru?->nama_lengkap}");
-                } else {
-                    $cls->update(['wali_kelas_id' => null]);
-                    AuditLog::log('update', 'kelas', $cls->id, "Pelepasan penugasan wali kelas {$cls->nama_kelas} akibat guru dinonaktifkan");
-                }
-            }
-        }
-
-        $guru->update([
-            'is_active' => false,
-            'status' => 'tidak_aktif',
-            'alasan_nonaktif' => $this->alasanNonaktif ?: 'Dinonaktifkan oleh administrator',
-            'tanggal_nonaktif' => now()->toDateString(),
-        ]);
-
-        AuditLog::log('update', 'gurus', $guru->id, "Menonaktifkan guru {$guru->nama_lengkap}. Alasan: {$this->alasanNonaktif}");
-
-        $this->showDeactivateModal = false;
-        $this->selectedGuruId = null;
-        session()->flash('success', "Tenaga Pendidik {$guru->nama_lengkap} berhasil dinonaktifkan. Data historis tetap aman.");
-    }
-
-    /**
-     * Arsipkan data guru lama.
-     */
-    public function archiveGuru(int $guruId): void
-    {
-        $this->authorizeAdmin();
-
-        $guru = Guru::findOrFail($guruId);
-        $activeClasses = $guru->getActiveKelasAmpuan();
-
-        if ($activeClasses->isNotEmpty()) {
-            session()->flash('error', "Guru {$guru->nama_lengkap} masih menjadi Wali Kelas aktif. Harap alihkan penugasan sebelum mengarsipkan.");
+        try {
+            app(GuruManagementService::class)->deactivateGuru(
+                $guru,
+                $this->alasanNonaktif,
+                $this->replacementWaliId,
+                $this->unassignWaliKelas,
+                Auth::user()
+            );
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('replacementWaliId', $e->getMessage());
             return;
         }
 
-        $guru->update([
-            'is_active' => false,
-            'status' => 'arsip',
-        ]);
-
-        AuditLog::log('update', 'gurus', $guru->id, "Mengarsipkan data guru: {$guru->nama_lengkap}");
-        session()->flash('success', "Data guru {$guru->nama_lengkap} berhasil dipindahkan ke Arsip Guru.");
+        $this->closeDeactivateModal();
+        session()->flash('success', "Tenaga Pendidik {$guru->nama_lengkap} berhasil dinonaktifkan. Data historis dan akses sesi lama ditangani dengan aman.");
     }
 
-    /**
-     * Aktifkan kembali guru yang nonaktif atau diarsipkan.
-     */
+    public function archiveGuru(int $guruId): void
+    {
+        $guru = Guru::findOrFail($guruId);
+        Gate::authorize('archive', $guru);
+
+        try {
+            app(GuruManagementService::class)->archiveGuru($guru, Auth::user());
+            session()->flash('success', "Data guru {$guru->nama_lengkap} berhasil dipindahkan ke Arsip Guru.");
+        } catch (\InvalidArgumentException $e) {
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
     public function restoreGuru(int $guruId): void
     {
-        $this->authorizeAdmin();
-
         $guru = Guru::findOrFail($guruId);
-        $guru->update([
-            'is_active' => true,
-            'status' => 'aktif',
-            'alasan_nonaktif' => null,
-            'tanggal_nonaktif' => null,
-        ]);
+        Gate::authorize('restore', $guru);
 
-        AuditLog::log('update', 'gurus', $guru->id, "Mengaktifkan kembali guru {$guru->nama_lengkap}");
+        app(GuruManagementService::class)->restoreGuru($guru, Auth::user());
         session()->flash('success', "Alhamdulillah, guru {$guru->nama_lengkap} berhasil diaktifkan kembali.");
     }
 
-    /**
-     * Hapus permanen hanya jika benar-benar aman (tanpa relasi historis penting).
-     */
-    public function deletePermanently(int $guruId): void
+    public function confirmDelete(int $guruId): void
     {
-        $this->authorizeAdmin();
-
         $guru = Guru::findOrFail($guruId);
-        $safetyCheck = $guru->checkSafeDeletion();
+        Gate::authorize('delete', $guru);
 
-        if (!$safetyCheck['can_delete']) {
-            session()->flash('error', "Penghapusan ditolak: {$safetyCheck['reason']} Silakan gunakan opsi Nonaktifkan atau Arsipkan.");
+        $this->deleteGuruId = $guru->id;
+        $this->deleteGuru = $guru;
+        $this->deleteSafetyCheck = $guru->checkSafeDeletion();
+        $this->showDeleteModal = true;
+    }
+
+    public function closeDeleteModal(): void
+    {
+        $this->showDeleteModal = false;
+        $this->deleteGuruId = null;
+        $this->deleteGuru = null;
+        $this->deleteSafetyCheck = null;
+    }
+
+    public function deletePermanently(?int $guruId = null): void
+    {
+        $targetId = $guruId ?? $this->deleteGuruId;
+        $guru = Guru::findOrFail($targetId);
+        Gate::authorize('delete', $guru);
+
+        $result = app(GuruManagementService::class)->deletePermanently($guru, Auth::user());
+        $this->closeDeleteModal();
+
+        if (!$result['deleted']) {
+            session()->flash('error', "Penghapusan ditolak: {$result['reason']} Silakan gunakan opsi Nonaktifkan atau Arsipkan.");
             return;
         }
 
-        $nama = $guru->nama_lengkap;
-        $fotoPath = $guru->foto;
-
-        $guru->delete();
-
-        if ($fotoPath && !str_starts_with($fotoPath, 'http') && Storage::disk('public')->exists($fotoPath)) {
-            Storage::disk('public')->delete($fotoPath);
-        }
-
-        AuditLog::log('delete', 'gurus', $guruId, "Menghapus permanen data guru: {$nama}");
-        session()->flash('success', "Data guru {$nama} berhasil dihapus permanen karena tidak memiliki keterkaitan relasi akademik.");
+        session()->flash('success', $result['reason']);
     }
 
-    protected function authorizeAdmin(): void
+    public function openWaliModal(int $guruId): void
+    {
+        $guru = Guru::findOrFail($guruId);
+        Gate::authorize('assignWaliKelas', Guru::class);
+
+        $activeTa = TahunAjaran::active() ?? TahunAjaran::latest('id')->first();
+        $this->waliGuruId = $guru->id;
+        $this->waliGuru = $guru;
+        $this->assignTahunAjaranId = $activeTa?->id;
+        $this->assignKelasId = $guru->getActiveKelasAmpuan()->first()?->id;
+        $this->assignCatatan = '';
+        $this->resetErrorBag();
+        $this->showWaliModal = true;
+    }
+
+    public function closeWaliModal(): void
+    {
+        $this->showWaliModal = false;
+        $this->waliGuruId = null;
+        $this->waliGuru = null;
+    }
+
+    public function saveWaliAssignment(): void
+    {
+        Gate::authorize('assignWaliKelas', Guru::class);
+        $this->validate([
+            'assignKelasId' => ['required', 'integer', 'exists:kelas,id'],
+            'assignTahunAjaranId' => ['required', 'integer', 'exists:tahun_ajarans,id'],
+            'assignCatatan' => ['nullable', 'string', 'max:255'],
+        ], [
+            'assignKelasId.required' => 'Pilih kelas yang akan ditugaskan.',
+            'assignTahunAjaranId.required' => 'Pilih tahun ajaran penugasan.',
+        ]);
+
+        $guru = Guru::findOrFail($this->waliGuruId);
+
+        try {
+            app(GuruManagementService::class)->assignWaliKelas(
+                $guru,
+                (int) $this->assignKelasId,
+                (int) $this->assignTahunAjaranId,
+                $this->assignCatatan,
+                Auth::user()
+            );
+            $this->closeWaliModal();
+            session()->flash('success', "Penugasan wali kelas untuk {$guru->nama_lengkap} berhasil disimpan tanpa menimpa histori tahun ajaran lain.");
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('assignKelasId', $e->getMessage());
+        }
+    }
+
+    public function sendInvitation(int $guruId): void
+    {
+        $guru = Guru::with('user')->findOrFail($guruId);
+        Gate::authorize('invite', $guru);
+
+        try {
+            $res = app(GuruInvitationService::class)->resendInvitation($guru, Auth::user());
+            session()->flash($res['sent'] ? 'success' : 'error', $res['message']);
+        } catch (\InvalidArgumentException $e) {
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function bulkDeactivate(): void
     {
         $user = Auth::user();
-        if (!$user || !$user->isAdmin()) {
-            abort(403, 'Akses Terbatas: Hanya Administrator sekolah yang berwenang mengelola keaktifan dan arsip guru.');
+        if (!$user || !$user->canManageTeachers()) {
+            abort(403);
         }
+
+        if (empty($this->selectedIds)) {
+            session()->flash('error', 'Pilih minimal satu Guru terlebih dahulu.');
+            return;
+        }
+
+        $res = app(GuruManagementService::class)->bulkProcess($this->selectedIds, 'deactivate', $user);
+        $this->bulkResult = array_merge($res, ['action' => 'Nonaktifkan']);
+        $this->selectedIds = [];
+    }
+
+    public function bulkArchive(): void
+    {
+        $user = Auth::user();
+        if (!$user || !$user->canManageTeachers()) {
+            abort(403);
+        }
+
+        if (empty($this->selectedIds)) {
+            session()->flash('error', 'Pilih minimal satu Guru terlebih dahulu.');
+            return;
+        }
+
+        $res = app(GuruManagementService::class)->bulkProcess($this->selectedIds, 'archive', $user);
+        $this->bulkResult = array_merge($res, ['action' => 'Arsipkan']);
+        $this->selectedIds = [];
     }
 
     public function render()
     {
-        $query = Guru::query();
+        $query = Guru::with(['user', 'kelasAmpuan', 'latestInvitation']);
 
-        if (!empty($this->search)) {
-            $query->where(function ($q) {
-                $q->where('nama_lengkap', 'like', '%' . $this->search . '%')
-                  ->orWhere('nip', 'like', '%' . $this->search . '%')
-                  ->orWhere('jabatan', 'like', '%' . $this->search . '%')
-                  ->orWhere('email', 'like', '%' . $this->search . '%');
+        if ($this->search !== '') {
+            $term = trim($this->search);
+            $query->where(function ($q) use ($term) {
+                $q->where('nama_lengkap', 'like', '%' . $term . '%')
+                    ->orWhere('nip', 'like', '%' . $term . '%')
+                    ->orWhere('jabatan', 'like', '%' . $term . '%')
+                    ->orWhere('email', 'like', '%' . $term . '%');
             });
         }
 
-        // Filter status
+        if ($this->jabatanFilter !== '') {
+            $query->where('jabatan', $this->jabatanFilter);
+        }
+
+        if ($this->kelasFilter !== '') {
+            $kelasId = (int) $this->kelasFilter;
+            $query->whereHas('kelasAmpuan', fn ($q) => $q->where('kelas.id', $kelasId));
+        }
+
+        if ($this->tahunAjaranFilter !== '') {
+            $taId = (int) $this->tahunAjaranFilter;
+            $query->whereHas('riwayatMengajars', fn ($q) => $q->where('tahun_ajaran_id', $taId));
+        }
+
         if ($this->statusFilter === 'aktif') {
             $query->where('is_active', true)->where('status', 'aktif');
         } elseif ($this->statusFilter === 'tidak_aktif') {
@@ -222,14 +369,19 @@ class Index extends Component
             $query->where('status', 'arsip');
         }
 
-        $gurus = $query->orderBy('nama_lengkap')->paginate($this->perPage);
+        $sortColumn = in_array($this->sortBy, ['nama_lengkap', 'nip', 'jabatan', 'status', 'tanggal_mulai_mengajar'], true)
+            ? $this->sortBy
+            : 'nama_lengkap';
+        $sortDirection = $this->sortDir === 'desc' ? 'desc' : 'asc';
 
-        // Statistik dinamis dari database
+        $gurus = $query->orderBy($sortColumn, $sortDirection)->paginate($this->perPage);
+
         $totalGurus = Guru::count();
         $totalAktif = Guru::where('is_active', true)->where('status', 'aktif')->count();
-        $totalTidakAktif = Guru::where('status', 'tidak_aktif')->orWhere(function ($q) {
-            $q->where('is_active', false)->where('status', '!=', 'arsip');
-        })->count();
+        $totalTidakAktif = Guru::where('status', '!=', 'arsip')
+            ->where(function ($q) {
+                $q->where('status', 'tidak_aktif')->orWhere('is_active', false);
+            })->count();
         $totalArsip = Guru::where('status', 'arsip')->count();
 
         $activeTa = TahunAjaran::active();
@@ -245,6 +397,18 @@ class Index extends Component
             ->orderBy('nama_lengkap')
             ->get();
 
+        $jabatanOptions = Guru::whereNotNull('jabatan')
+            ->where('jabatan', '!=', '')
+            ->distinct()
+            ->orderBy('jabatan')
+            ->pluck('jabatan');
+
+        $kelasOptions = Kelas::with('tahunAjaran')->orderBy('nama_kelas')->get();
+        $tahunAjaranOptions = TahunAjaran::orderByDesc('status')->orderByDesc('nama')->get();
+
+        $user = Auth::user();
+        $canManage = $user ? $user->canManageTeachers() : false;
+
         return view('livewire.guru.index', [
             'gurus' => $gurus,
             'totalGurus' => $totalGurus,
@@ -253,7 +417,11 @@ class Index extends Component
             'totalArsip' => $totalArsip,
             'totalWaliKelas' => $totalWaliKelas,
             'availableReplacementGurus' => $availableReplacementGurus,
-            'isAdmin' => Auth::check() && Auth::user()->isAdmin(),
+            'jabatanOptions' => $jabatanOptions,
+            'kelasOptions' => $kelasOptions,
+            'tahunAjaranOptions' => $tahunAjaranOptions,
+            'isAdmin' => $user ? $user->isAdmin() : false,
+            'canManage' => $canManage,
         ]);
     }
 }

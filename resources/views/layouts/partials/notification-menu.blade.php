@@ -44,9 +44,16 @@
         <div class="max-h-64 overflow-y-auto divide-y divide-slate-100">
             @forelse($headerNotifikasis ?? [] as $ntf)
                 @php
-                    $isLink = !empty($ntf->link_url);
+                    $rawUrl = trim((string) ($ntf->link_url ?? ''));
+                    $isLink = $rawUrl !== '' && (str_starts_with($rawUrl, '/') || str_starts_with($rawUrl, 'http://') || str_starts_with($rawUrl, 'https://'));
+                    $safeUrl = $isLink ? $rawUrl : '#';
+                    $itemClasses = 'block p-3 hover:bg-slate-50 transition flex items-start gap-2.5 ' . (is_null($ntf->dibaca_pada) ? 'bg-emerald-50/50' : '');
                 @endphp
-                <{{ $isLink ? 'a href='.$ntf->link_url : 'div' }} class="block p-3 hover:bg-slate-50 transition flex items-start gap-2.5 {{ is_null($ntf->dibaca_pada) ? 'bg-emerald-50/50' : '' }}">
+                @if($isLink)
+                    <a href="{{ $safeUrl }}" class="{{ $itemClasses }}">
+                @else
+                    <div class="{{ $itemClasses }}">
+                @endif
                     <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 {{ is_null($ntf->dibaca_pada) ? 'bg-rose-500 animate-pulse' : 'bg-slate-300' }}"></span>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between gap-1">
@@ -68,7 +75,11 @@
                             @endif
                         </div>
                     </div>
-                </{{ $isLink ? 'a' : 'div' }}>
+                @if($isLink)
+                    </a>
+                @else
+                    </div>
+                @endif
             @empty
                 <div class="p-4 text-center text-slate-400 text-[11px]">
                     Belum ada pesan pemberitahuan baru.

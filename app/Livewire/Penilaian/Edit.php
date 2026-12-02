@@ -4,10 +4,13 @@ namespace App\Livewire\Penilaian;
 
 use App\Models\PenilaianSiswa;
 use App\Models\AuditLog;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class Edit extends Component
 {
+    #[Locked]
     public int $penilaianId;
     public string $tanggalPenilaian = '';
     public string $skalaCapaian = '';
@@ -16,6 +19,8 @@ class Edit extends Component
 
     public function mount(PenilaianSiswa $penilaian)
     {
+        Gate::authorize('update', $penilaian);
+
         $this->penilaianId = $penilaian->id;
         $this->tanggalPenilaian = $penilaian->tanggal_penilaian->toDateString();
         $this->skalaCapaian = (string) $penilaian->skala_capaian;
@@ -25,6 +30,9 @@ class Edit extends Component
 
     public function save()
     {
+        $penilaian = PenilaianSiswa::findOrFail($this->penilaianId);
+        Gate::authorize('update', $penilaian);
+
         $this->validate([
             'tanggalPenilaian' => 'required|date',
             'skalaCapaian' => 'required|in:BB,MB,BSH,BSB',
@@ -32,7 +40,6 @@ class Edit extends Component
             'status' => 'required|in:draft,final',
         ]);
 
-        $penilaian = PenilaianSiswa::findOrFail($this->penilaianId);
         $penilaian->update([
             'tanggal_penilaian' => $this->tanggalPenilaian,
             'skala_capaian' => $this->skalaCapaian,

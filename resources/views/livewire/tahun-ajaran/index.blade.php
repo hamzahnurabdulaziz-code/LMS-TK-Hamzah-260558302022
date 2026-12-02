@@ -71,8 +71,9 @@
                         @if($ta->status !== 'aktif')
                             <button type="button"
                                     wire:click="activate({{ $ta->id }})"
+                                    wire:confirm="Aktifkan tahun ajaran {{ $ta->nama }} sebagai periode aktif sekolah?"
                                     wire:loading.attr="disabled"
-                                    class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition cursor-pointer">
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-700 border border-emerald-200 text-xs font-bold transition cursor-pointer">
                                 Aktifkan
                             </button>
                         @endif

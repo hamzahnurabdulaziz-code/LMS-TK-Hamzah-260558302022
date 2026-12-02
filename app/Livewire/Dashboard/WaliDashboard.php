@@ -26,7 +26,10 @@ class WaliDashboard extends Component
 
     public function selectAnak(int $id)
     {
-        $this->selectedAnakId = $id;
+        $wali = Auth::user()?->wali;
+        if ($wali && $wali->siswas()->where('siswas.id', $id)->exists()) {
+            $this->selectedAnakId = $id;
+        }
     }
 
     public function render()
@@ -69,7 +72,9 @@ class WaliDashboard extends Component
                 ->first();
         }
 
-        $pengumumans = Pengumuman::latest('tanggal_publish')->take(5)->get();
+        $pengumumanQuery = Pengumuman::with(['kelas', 'kelasTargets']);
+        app(\App\Services\PengumumanService::class)->filterForUser($pengumumanQuery, $user);
+        $pengumumans = $pengumumanQuery->where('is_active', true)->latest('tanggal_publish')->take(5)->get();
         $jadwals = Jadwal::orderBy('tanggal')->take(5)->get();
         $notifikasis = $wali ? $wali->notifikasis()->latest()->take(5)->get() : collect();
         $unreadNotifCount = $wali ? $wali->notifikasis()->whereNull('dibaca_pada')->count() : 0;

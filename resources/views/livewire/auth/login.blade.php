@@ -4,36 +4,45 @@
         <p class="text-xs text-slate-500 mt-1">Silakan masuk menggunakan akun terdaftar</p>
     </div>
 
-    <!-- Pilihan Portal: Guru vs Wali Murid -->
-    <div class="mb-5 p-1 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1">
-        <button type="button"
-                wire:click="$set('email', 'fatimah@tkit-alkautsar.sch.id')"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-sm">
-            <span>👩‍🏫</span>
-            <span>Portal Guru</span>
-        </button>
-        <button type="button"
-                wire:click="$set('email', 'wali@tkit-alkautsar.sch.id')"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
-            <span>👨‍👩‍👦</span>
-            <span>Portal Wali Santri</span>
-        </button>
-    </div>
+    @php
+        $showDemoTools = app()->environment(['local', 'testing'])
+            && config('database.connections.' . config('database.default') . '.database') !== 'sistem_informasi_tkit_production';
+    @endphp
+
+    @if($showDemoTools)
+        <!-- Pilihan Portal: Guru vs Wali Murid (Hanya Lokal/Testing) -->
+        <div class="mb-5 p-1 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1">
+            <button type="button"
+                    wire:click="$set('email', 'fatimah@tkit-alkautsar.sch.id')"
+                    class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-sm">
+                <span>👩‍🏫</span>
+                <span>Portal Guru</span>
+            </button>
+            <button type="button"
+                    wire:click="$set('email', 'wali@tkit-alkautsar.sch.id')"
+                    class="py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+                <span>👨‍👩‍👦</span>
+                <span>Portal Wali Santri</span>
+            </button>
+        </div>
+    @endif
 
     <form wire:submit="login" class="space-y-4">
         @csrf
-        <!-- Quick 1-Tap Login Pills for Testing on Mobile / PC -->
-        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center mb-1.5">⚡ Masuk 1-Klik Akun Demo (HP & Laptop):</p>
-            <div class="grid grid-cols-2 gap-1.5">
-                <a href="{{ route('demo.login', 'guru') }}" class="py-1.5 px-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold text-center transition flex items-center justify-center gap-1">
-                    <span>👩‍🏫</span> <span>Demo Guru</span>
-                </a>
-                <a href="{{ route('demo.login', 'wali') }}" class="py-1.5 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-bold text-center transition flex items-center justify-center gap-1">
-                    <span>👨‍👩‍👧</span> <span>Demo Wali Murid</span>
-                </a>
+        @if($showDemoTools)
+            <!-- Quick 1-Tap Login Pills for Testing on Mobile / PC (Tersembunyi di Produksi) -->
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center mb-1.5">⚡ Masuk 1-Klik Akun Demo (HP & Laptop):</p>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <a href="{{ route('demo.login', 'guru') }}" class="py-1.5 px-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold text-center transition flex items-center justify-center gap-1">
+                        <span>👩‍🏫</span> <span>Demo Guru</span>
+                    </a>
+                    <a href="{{ route('demo.login', 'wali') }}" class="py-1.5 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-bold text-center transition flex items-center justify-center gap-1">
+                        <span>👨‍👩‍👧</span> <span>Demo Wali Murid</span>
+                    </a>
+                </div>
             </div>
-        </div>
+        @endif
 
         <!-- Email Address -->
         <div>

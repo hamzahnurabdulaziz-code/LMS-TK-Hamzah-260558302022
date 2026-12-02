@@ -184,8 +184,10 @@ class SuratIzinAi extends Component
                 ? $this->draf_surat
                 : "Wali santri memberitahukan surat {$label} ananda {$siswa->nama_lengkap} pada {$tglFormat}.";
 
-            // 1. Simpan rekapan presensi ke tabel absensis
-            $tanggalParsed = Carbon::parse($this->tanggal)->startOfDay();
+            // 1. Simpan rekapan presensi ke tabel absensis (format tanggal Y-m-d konsisten)
+            $tanggalParsed = Carbon::parse($this->tanggal)
+                ->timezone(config('app.timezone', 'Asia/Jakarta'))
+                ->toDateString();
             Absensi::updateOrCreate(
                 [
                     'siswa_id' => $siswa->id,

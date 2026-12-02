@@ -60,7 +60,7 @@ class PengumumanRealtime extends Component
         $judul = $pengumuman->judul;
         $pengumuman->delete();
 
-        AuditLog::log('delete', 'pengumumen', $id, "Menghapus pengumuman: {$judul}");
+        AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
         session()->flash('success', "Pengumuman \"{$judul}\" berhasil dihapus.");
     }
 

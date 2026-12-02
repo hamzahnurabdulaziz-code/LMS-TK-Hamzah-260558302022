@@ -52,20 +52,35 @@ class Guru extends Model
         'no_hp',
         'alamat',
         'jabatan',
+        'tanggal_mulai_mengajar',
         'foto',
         'status',
         'alasan_nonaktif',
         'tanggal_nonaktif',
         'is_active',
+        'can_manage_teachers',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal_lahir' => 'date',
+            'tanggal_mulai_mengajar' => 'date',
             'tanggal_nonaktif' => 'date',
             'is_active' => 'boolean',
+            'can_manage_teachers' => 'boolean',
         ];
+    }
+
+    public function setStatusAttribute(?string $value): void
+    {
+        $normalized = strtolower(trim((string) ($value ?? 'aktif')));
+        if ($normalized === 'nonaktif') {
+            $normalized = 'tidak_aktif';
+        }
+        $this->attributes['status'] = in_array($normalized, ['aktif', 'tidak_aktif', 'arsip'], true)
+            ? $normalized
+            : 'aktif';
     }
 
     public function isActive(): bool
@@ -97,10 +112,44 @@ class Guru extends Model
      */
     public function checkSafeDeletion(): array
     {
+        if ($this->user && $this->user->isAdmin()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Akun guru terhubung dengan hak akses Administrator utama sistem.',
+            ];
+        }
+
         if ($this->getActiveKelasAmpuan()->isNotEmpty()) {
             return [
                 'can_delete' => false,
                 'reason' => 'Guru masih aktif menjadi wali kelas. Harap tugaskan wali kelas pengganti terlebih dahulu.',
+            ];
+        }
+
+        $kelasIds = $this->kelasAmpuan()->pluck('id')
+            ->merge($this->riwayatMengajars()->whereNotNull('kelas_id')->pluck('kelas_id'))
+            ->unique()
+            ->filter()
+            ->values();
+
+        if ($kelasIds->isNotEmpty() && RaporSiswa::whereIn('kelas_id', $kelasIds)->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru memiliki keterkaitan riwayat rapor siswa pada kelas yang pernah diampu.',
+            ];
+        }
+
+        if ($this->riwayatMengajars()->exists() || $this->kelasAmpuan()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru memiliki riwayat penugasan mengajar atau wali kelas. Gunakan fitur Nonaktifkan atau Arsipkan.',
+            ];
+        }
+
+        if ($this->absensis()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Guru tercatat pada riwayat presensi/absensi santri.',
             ];
         }
 
@@ -118,7 +167,7 @@ class Guru extends Model
             ];
         }
 
-        if ($this->kegiatans()->exists()) {
+        if ($this->kegiatans()->withTrashed()->exists()) {
             return [
                 'can_delete' => false,
                 'reason' => 'Guru tercatat sebagai penanggung jawab kegiatan belajar mengajar.',
@@ -129,6 +178,20 @@ class Guru extends Model
             return [
                 'can_delete' => false,
                 'reason' => 'Akun guru memiliki riwayat penerbitan surat pengumuman resmi sekolah.',
+            ];
+        }
+
+        if ($this->user && $this->user->laporanAktivitas()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Akun guru memiliki riwayat pencetakan laporan administrasi sekolah.',
+            ];
+        }
+
+        if ($this->user && $this->user->auditLogs()->exists()) {
+            return [
+                'can_delete' => false,
+                'reason' => 'Akun guru tercatat dalam jejak audit aktivitas sistem sekolah.',
             ];
         }
 
@@ -146,7 +209,7 @@ class Guru extends Model
 
     public function getNoHpAttribute()
     {
-        return $this->no_telepon;
+        return $this->attributes['no_hp'] ?? $this->no_telepon;
     }
 
     public function getFotoUrlAttribute(): string
@@ -170,6 +233,26 @@ class Guru extends Model
     public function kelasAmpuan()
     {
         return $this->hasMany(Kelas::class, 'wali_kelas_id');
+    }
+
+    public function absensis()
+    {
+        return $this->hasMany(Absensi::class, 'guru_id');
+    }
+
+    public function riwayatMengajars()
+    {
+        return $this->hasMany(RiwayatMengajarGuru::class, 'guru_id');
+    }
+
+    public function invitations()
+    {
+        return $this->hasMany(GuruInvitation::class, 'guru_id');
+    }
+
+    public function latestInvitation()
+    {
+        return $this->hasOne(GuruInvitation::class, 'guru_id')->latestOfMany();
     }
 
     public function perkembangans()

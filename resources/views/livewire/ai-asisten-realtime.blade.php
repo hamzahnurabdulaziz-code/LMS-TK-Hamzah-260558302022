@@ -565,7 +565,7 @@
                 <div class="flex items-center gap-2">
                     <input type="password"
                            wire:model="custom_api_key"
-                           placeholder="AQ.Ab8RN6L..."
+                           placeholder="Masukkan Gemini API Key dari Google AI Studio..."
                            class="flex-1 text-xs rounded-xl border-slate-300 shadow-xs font-mono" />
                     <button type="button"
                             wire:click="saveApiKeyToSession"

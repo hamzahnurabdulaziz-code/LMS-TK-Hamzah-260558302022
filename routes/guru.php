@@ -47,11 +47,8 @@ Route::middleware(['auth', 'role:guru,admin'])->group(function () {
     Route::get('/siswa/{siswa}/edit', Siswa\Edit::class)->name('siswa.edit');
     Route::post('/siswa', [SiswaAction::class, 'store'])->name('siswa.store');
     Route::put('/siswa/{siswa}', [SiswaAction::class, 'update'])->name('siswa.update');
-    Route::delete('/siswa/{siswa}', [SiswaAction::class, 'destroy'])->name('siswa.destroy');
 
-    Route::get('/siswas', function () {
-        return redirect()->route('siswa.index');
-    })->name('siswas.index');
+    Route::redirect('/siswas', '/siswa')->name('siswas.index');
 
     // Modul Manajemen Pelajaran & Kegiatan TK (Full-Page Livewire Components)
     Route::get('/kegiatan', Kegiatan\Index::class)->name('kegiatan.index');
@@ -99,8 +96,8 @@ Route::middleware(['auth', 'role:guru,admin'])->group(function () {
     Route::put('/perkembangan/{perkembangan}', [PerkembanganAction::class, 'update'])->name('perkembangan.update');
     Route::delete('/perkembangan/{perkembangan}', [PerkembanganAction::class, 'destroy'])->name('perkembangan.destroy');
 
-    // Absensi Siswa (Catat Kehadiran Harian)
-    Route::get('/absensi', [AbsensiAction::class, 'index'])->name('absensi.index');
+    // Absensi Siswa (Catat Kehadiran Harian - langsung Livewire tanpa double-fetch)
+    Route::get('/absensi', Absensi\Index::class)->name('absensi.index');
     Route::post('/absensi/batch', [AbsensiAction::class, 'storeBatch'])->name('absensi.batch');
 
     // Pengelolaan Pengumuman (Buat, Edit, Hapus)

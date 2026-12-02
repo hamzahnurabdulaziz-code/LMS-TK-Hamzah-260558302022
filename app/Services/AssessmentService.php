@@ -26,10 +26,10 @@ class AssessmentService
 
         return [
             'total_penilaian' => $penilaians->count(),
-            'skor_bsb' => $penilaians->where('skor', 'BSB')->count(),
-            'skor_bsh' => $penilaians->where('skor', 'BSH')->count(),
-            'skor_mb' => $penilaians->where('skor', 'MB')->count(),
-            'skor_bb' => $penilaians->where('skor', 'BB')->count(),
+            'skor_bsb' => $penilaians->where('skala_capaian', 'BSB')->count(),
+            'skor_bsh' => $penilaians->where('skala_capaian', 'BSH')->count(),
+            'skor_mb' => $penilaians->where('skala_capaian', 'MB')->count(),
+            'skor_bb' => $penilaians->where('skala_capaian', 'BB')->count(),
             'daftar_penilaian' => $penilaians,
         ];
     }

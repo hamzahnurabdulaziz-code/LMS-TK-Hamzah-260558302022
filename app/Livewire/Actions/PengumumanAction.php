@@ -41,9 +41,15 @@ class PengumumanAction
         $status = $request->input('status', 'published');
 
         if ($target === 'Kelas' && !$user->isAdmin()) {
-            $checkId = $request->input('kelas_id');
-            if ($checkId && !$service->canTargetClass((int) $checkId, $user)) {
-                abort(403, 'Anda tidak berwenang mengirimkan pengumuman ke kelas tersebut.');
+            $idsToCheck = array_filter(array_unique(array_merge(
+                $request->filled('kelas_id') ? [(int) $request->input('kelas_id')] : [],
+                array_map('intval', (array) $request->input('selected_kelas_ids', []))
+            )));
+
+            foreach ($idsToCheck as $checkId) {
+                if (!$service->canTargetClass((int) $checkId, $user)) {
+                    abort(403, 'Anda tidak berwenang mengirimkan pengumuman ke kelas tersebut.');
+                }
             }
         }
 
@@ -75,7 +81,7 @@ class PengumumanAction
             $pengumuman->kelasTargets()->sync([$validated['kelas_id']]);
         }
 
-        AuditLog::log('create', 'pengumumen', $pengumuman->id, "Membuat pengumuman: {$pengumuman->judul}");
+        AuditLog::log('create', 'pengumumans', $pengumuman->id, "Membuat pengumuman: {$pengumuman->judul}");
 
         if ($status === 'published') {
             $service->publishAndNotify($pengumuman);
@@ -134,7 +140,7 @@ class PengumumanAction
             $pengumuman->kelasTargets()->sync($request->input('selected_kelas_ids'));
         }
 
-        AuditLog::log('update', 'pengumumen', $pengumuman->id, "Memperbarui pengumuman: {$pengumuman->judul}");
+        AuditLog::log('update', 'pengumumans', $pengumuman->id, "Memperbarui pengumuman: {$pengumuman->judul}");
 
         return redirect()->route('pengumuman.index')->with('success', 'Pengumuman sekolah berhasil diperbarui!');
     }
@@ -150,7 +156,7 @@ class PengumumanAction
         $id = $pengumuman->id;
         $pengumuman->delete();
 
-        AuditLog::log('delete', 'pengumumen', $id, "Menghapus pengumuman: {$judul}");
+        AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
 
         return redirect()->route('pengumuman.index')->with('success', "Pengumuman {$judul} berhasil dihapus.");
     }

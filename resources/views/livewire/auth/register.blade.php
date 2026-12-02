@@ -1,51 +1,57 @@
 <div>
     <div class="mb-5 text-center">
-        <h2 class="text-xl font-extrabold text-slate-800 tracking-tight">Pendaftaran Pengguna Baru</h2>
+        <h2 class="text-xl font-extrabold text-slate-800 tracking-tight">Pendaftaran Akun Wali Santri</h2>
         <p class="text-xs text-slate-500 mt-1">Sistem Informasi Manajemen TKIT Al-Kautsar</p>
     </div>
 
-    <!-- Pilihan Peran: Wali Santri vs Guru -->
-    <div class="mb-2">
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-            Daftar Sebagai:
-        </label>
-    </div>
-    <div class="mb-5 p-1 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1">
-        <button type="button"
-                wire:click="$set('role', 'wali_murid')"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 {{ $role === 'wali_murid' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-            <span>👨‍👩‍👦</span>
-            <span>Wali Santri</span>
-        </button>
-        <button type="button"
-                wire:click="$set('role', 'guru')"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 {{ $role === 'guru' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-            <span>👩‍🏫</span>
-            <span>Guru / Pendidik</span>
-        </button>
+    <div class="mb-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+        <p class="font-bold">Informasi Keamanan Pendaftaran</p>
+        <p class="mt-1 text-emerald-800 leading-relaxed">
+            Pendaftaran publik khusus untuk <strong>Wali Santri</strong> menggunakan <strong>Kode Undangan</strong> sekali pakai dari Administrator sekolah. Akun Tenaga Pendidik (Guru) dibuat langsung oleh Administrator melalui undangan email resmi.
+        </p>
     </div>
 
     <form wire:submit="register" class="space-y-4">
         @csrf
+
+        <!-- Kode Undangan Sekolah -->
+        <div>
+            <label for="kode_undangan" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Kode Undangan Wali Santri <span class="text-rose-500">*</span>
+            </label>
+            <input id="kode_undangan"
+                   type="text"
+                   wire:model="kode_undangan"
+                   required
+                   autocomplete="off"
+                   placeholder="Contoh: TKIT-XXXXXXXXXXXX"
+                   class="w-full text-xs font-mono uppercase rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('kode_undangan') border-rose-500 @enderror">
+            @error('kode_undangan') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+        </div>
+
         <!-- Nama Lengkap -->
         <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Nama Lengkap & Gelar <span class="text-rose-500">*</span>
+            <label for="name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Nama Lengkap Wali <span class="text-rose-500">*</span>
             </label>
-            <input type="text"
+            <input id="name"
+                   type="text"
                    wire:model="name"
-                   placeholder="Contoh: Ayah Fatih / Ustadzah Fatimah, S.Pd"
+                   required
+                   placeholder="Contoh: Ayah Fatih / Bunda Aisyah"
                    class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('name') border-rose-500 @enderror">
             @error('name') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
         </div>
 
         <!-- Email -->
         <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                 Alamat Email Aktif <span class="text-rose-500">*</span>
             </label>
-            <input type="email"
+            <input id="email"
+                   type="email"
                    wire:model="email"
+                   required
                    placeholder="nama@email.com"
                    class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('email') border-rose-500 @enderror">
             @error('email') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -54,7 +60,7 @@
         <!-- Password & Confirmation -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                     Kata Sandi <span class="text-rose-500">*</span>
                 </label>
                 <x-forms.password-input
@@ -69,7 +75,7 @@
                 @error('password') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <label for="password_confirmation" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                     Konfirmasi Sandi <span class="text-rose-500">*</span>
                 </label>
                 <x-forms.password-input
@@ -84,79 +90,55 @@
             </div>
         </div>
 
-        <!-- No HP & Alamat -->
+        <!-- No HP & Hubungan -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <label for="no_hp" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                     Nomor WhatsApp / HP <span class="text-rose-500">*</span>
                 </label>
-                <input type="text"
+                <input id="no_hp"
+                       type="text"
                        wire:model="no_hp"
+                       required
                        placeholder="0812xxxx"
                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('no_hp') border-rose-500 @enderror">
                 @error('no_hp') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
 
-            @if($role === 'wali_murid')
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                        Hubungan dengan Santri <span class="text-rose-500">*</span>
-                    </label>
-                    <select wire:model="hubungan"
-                            class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
-                        <option value="Ayah">Ayah Kandung</option>
-                        <option value="Ibu">Ibu Kandung</option>
-                        <option value="Wali">Wali / Keluarga</option>
-                    </select>
-                </div>
-            @else
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                        NIP / Nomor Induk Guru <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="text"
-                           wire:model="nip"
-                           placeholder="19890615..."
-                           class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('nip') border-rose-500 @enderror">
-                    @error('nip') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
-                </div>
-            @endif
+            <div>
+                <label for="hubungan" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Hubungan dengan Santri <span class="text-rose-500">*</span>
+                </label>
+                <select id="hubungan"
+                        wire:model="hubungan"
+                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
+                    <option value="Ayah">Ayah Kandung</option>
+                    <option value="Ibu">Ibu Kandung</option>
+                    <option value="Wali">Wali / Keluarga</option>
+                </select>
+                @error('hubungan') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+            </div>
         </div>
 
-        @if($role === 'wali_murid')
-            <!-- Tautkan Santri -->
-            <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Tautkan Santri Terdaftar <span class="text-rose-500">*</span>
-                </label>
-                <select wire:model="siswa_id"
-                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('siswa_id') border-rose-500 @enderror">
-                    <option value="">-- Pilih Santri Ananda --</option>
-                    @foreach($siswas as $s)
-                        <option value="{{ $s->id }}">
-                            {{ $s->nama_lengkap }} (NIS: {{ $s->nis }}) - {{ $s->kelasModel->nama_kelas ?? ($s->kelas ?? 'TKIT') }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('siswa_id') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
-            </div>
-        @endif
-
         <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <label for="alamat" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                 Alamat Domisili <span class="text-rose-500">*</span>
             </label>
-            <textarea wire:model="alamat"
+            <textarea id="alamat"
+                      wire:model="alamat"
                       rows="2"
+                      required
                       placeholder="Alamat tempat tinggal lengkap..."
                       class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 @error('alamat') border-rose-500 @enderror"></textarea>
             @error('alamat') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
         </div>
 
         <button type="submit"
-                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
-            <span wire:loading.remove>Daftar Sekarang →</span>
-            <span wire:loading>Memproses Pendaftaran...</span>
+                wire:loading.attr="disabled"
+                wire:target="register"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+            <span wire:loading.remove wire:target="register">Daftar Akun Wali Santri →</span>
+            <span wire:loading wire:target="register">Memproses Pendaftaran...</span>
         </button>
 
         <div class="pt-3 text-center border-t border-slate-100">

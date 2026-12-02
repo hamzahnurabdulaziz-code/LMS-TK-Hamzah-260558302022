@@ -92,7 +92,7 @@
                             <span class="truncate">Data Guru</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-blue-300 border border-slate-700">
-                            {{ \App\Models\Guru::count() }}
+                            {{ $sidebarCounts['guru'] ?? 0 }}
                         </span>
                     </a>
 
@@ -106,7 +106,7 @@
                             <span class="truncate">Data Siswa</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-slate-700">
-                            {{ \App\Models\Siswa::count() }}
+                            {{ $sidebarCounts['siswa'] ?? 0 }}
                         </span>
                     </a>
 
@@ -120,7 +120,7 @@
                             <span class="truncate">Perkembangan Siswa</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-teal-300 border border-slate-700">
-                            {{ \App\Models\PerkembanganSiswa::count() }}
+                            {{ $sidebarCounts['perkembangan'] ?? 0 }}
                         </span>
                     </a>
 
@@ -134,7 +134,7 @@
                             <span class="truncate">Pengumuman</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
-                            {{ \App\Models\Pengumuman::count() }}
+                            {{ $sidebarCounts['pengumuman'] ?? 0 }}
                         </span>
                     </a>
 
@@ -166,7 +166,7 @@
                             <span class="truncate">Data Kelas</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700">
-                            {{ \App\Models\Kelas::count() }}
+                            {{ $sidebarCounts['kelas'] ?? 0 }}
                         </span>
                     </a>
 
@@ -180,7 +180,7 @@
                             <span class="truncate">Tahun Ajaran</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
-                            {{ \App\Models\TahunAjaran::count() }}
+                            {{ $sidebarCounts['tahun_ajaran'] ?? 0 }}
                         </span>
                     </a>
 
@@ -203,7 +203,7 @@
                             <span class="truncate">Pelajaran & Kegiatan</span>
                         </div>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-violet-300 border border-slate-700">
-                            {{ \App\Models\Kegiatan::count() }}
+                            {{ $sidebarCounts['kegiatan'] ?? 0 }}
                         </span>
                     </a>
 
@@ -343,6 +343,17 @@
             </div>
 
             <div class="space-y-1">
+                @if(Auth::user()->isAdmin())
+                    <a href="{{ route('setup.index') }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition {{ request()->routeIs('setup.*') ? 'bg-emerald-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <svg class="w-4 h-4 flex-shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span>Setup Awal Sekolah</span>
+                    </a>
+                @endif
+
                 <!-- Profile -->
                 <a href="{{ route('profile.edit') }}"
                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition {{ request()->routeIs('profile.*') ? 'bg-emerald-600 text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

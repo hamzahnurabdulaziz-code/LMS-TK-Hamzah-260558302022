@@ -17,9 +17,9 @@ abstract class TestCase extends BaseTestCase
         $defaultConn = (string) config('database.default');
         $dbName = (string) config("database.connections.{$defaultConn}.database");
 
-        if ($dbName === 'sistem_informasi_tkit') {
+        if (in_array($dbName, ['sistem_informasi_tkit', 'sistem_informasi_tkit_production'], true)) {
             throw new RuntimeException(
-                'PROTEKSI DATA SEKOLAH: Automated test dilarang berjalan pada database operasional (sistem_informasi_tkit)!'
+                'PROTEKSI DATA SEKOLAH: Automated test dilarang berjalan pada database operasional atau produksi (' . $dbName . ')!'
             );
         }
 

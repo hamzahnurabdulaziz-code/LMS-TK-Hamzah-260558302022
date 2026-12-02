@@ -79,85 +79,135 @@ class AbsensiAction
             'kehadiran.*.keterangan' => 'nullable|string|max:255',
         ]);
 
-        $tanggal = $validated['tanggal'];
+        $tanggal = Carbon::parse($validated['tanggal'])
+            ->timezone(config('app.timezone', 'Asia/Jakarta'))
+            ->toDateString();
         $tglFormatted = Carbon::parse($tanggal)->translatedFormat('l, d F Y');
         $currentUser = Auth::user();
+        $guruId = $currentUser?->guru?->id;
+
+        $siswaIds = array_map('intval', array_keys($validated['kehadiran']));
 
         $countHadir = 0;
         $countIzin = 0;
         $countAlpa = 0;
         $countSakit = 0;
 
-        foreach ($validated['kehadiran'] as $siswaId => $data) {
-            $rawStatus = strtolower($data['status']);
-            $status = in_array($rawStatus, ['alpha', 'alpa']) ? 'alpa' : $rawStatus;
-            $keterangan = !empty($data['keterangan']) ? trim($data['keterangan']) : null;
+        \Illuminate\Support\Facades\DB::transaction(function () use (
+            $validated,
+            $siswaIds,
+            $tanggal,
+            $tglFormatted,
+            $currentUser,
+            $guruId,
+            &$countHadir,
+            &$countIzin,
+            &$countAlpa,
+            &$countSakit
+        ) {
+            $siswas = Siswa::with('walis')->whereIn('id', $siswaIds)->get()->keyBy('id');
+            $activeSiswaKelas = \App\Models\SiswaKelas::whereIn('siswa_id', $siswaIds)
+                ->where('status', 'aktif')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('siswa_id')
+                ->keyBy('siswa_id');
 
-            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-            $guruId = $currentUser->guru?->id;
+            $existingMap = Absensi::whereIn('siswa_id', $siswaIds)
+                ->where('tanggal', $tanggal)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('siswa_id');
 
-            $existing = Absensi::where('siswa_id', $siswaId)
-                ->whereDate('tanggal', $tanggal)
-                ->first();
+            $now = now();
+            $toInsert = [];
+            $notifsToInsert = [];
 
-            if ($existing) {
-                $existing->update([
-                    'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
-                    'guru_id' => $guruId ?? $existing->guru_id,
-                    'status_hadir' => $status,
-                    'keterangan' => $keterangan,
-                ]);
-            } else {
-                Absensi::create([
-                    'siswa_id' => $siswaId,
-                    'siswa_kelas_id' => $sk?->id,
-                    'guru_id' => $guruId,
-                    'tanggal' => $tanggal,
-                    'status_hadir' => $status,
-                    'keterangan' => $keterangan,
-                ]);
-            }
+            foreach ($validated['kehadiran'] as $rawSiswaId => $data) {
+                $siswaId = (int) $rawSiswaId;
+                $siswa = $siswas->get($siswaId);
+                if (!$siswa) {
+                    continue;
+                }
 
-            if ($status === 'hadir') {
-                $countHadir++;
-            } elseif ($status === 'izin') {
-                $countIzin++;
-            } elseif ($status === 'alpa') {
-                $countAlpa++;
-            } elseif ($status === 'sakit') {
-                $countSakit++;
-            }
+                $rawStatus = strtolower($data['status']);
+                $status = in_array($rawStatus, ['alpha', 'alpa'], true) ? 'alpa' : $rawStatus;
+                $keterangan = !empty($data['keterangan']) ? trim($data['keterangan']) : null;
+                $sk = $activeSiswaKelas->get($siswaId);
 
-            $siswa = Siswa::with('walis')->find($siswaId);
-            if ($siswa && $siswa->walis->isNotEmpty()) {
-                foreach ($siswa->walis as $wali) {
-                    $judul = '';
-                    $isi = '';
-
-                    if ($status === 'hadir') {
-                        $judul = "Presensi: {$siswa->nama_lengkap} Hadir di Sekolah";
-                        $isi = "Alhamdulillah, ananda {$siswa->nama_lengkap} tercatat HADIR pada hari {$tglFormatted}." . ($keterangan ? " Catatan: {$keterangan}" : "");
-                    } elseif ($status === 'izin') {
-                        $judul = "Presensi: {$siswa->nama_lengkap} Tercatat Izin";
-                        $isi = "Catatan kehadiran ananda {$siswa->nama_lengkap} pada hari {$tglFormatted} tercatat IZIN." . ($keterangan ? " Keterangan: {$keterangan}" : "");
-                    } elseif ($status === 'alpa') {
-                        $judul = "⚠️ Peringatan: {$siswa->nama_lengkap} Tercatat Alpha (Tidak Hadir)";
-                        $isi = "Pemberitahuan: Ananda {$siswa->nama_lengkap} tercatat ALPHA (tidak hadir tanpa keterangan) pada hari {$tglFormatted}. Mohon konfirmasi ke pihak sekolah/wali kelas jika berhalangan.";
-                    } elseif ($status === 'sakit') {
-                        $judul = "Presensi: {$siswa->nama_lengkap} Tercatat Sakit";
-                        $isi = "Catatan kehadiran ananda {$siswa->nama_lengkap} pada hari {$tglFormatted} tercatat SAKIT." . ($keterangan ? " Keterangan: {$keterangan}" : "") . " Syafakallah, semoga lekas sehat kembali.";
-                    }
-
-                    Notifikasi::create([
-                        'user_id' => $currentUser->id ?? 1,
-                        'wali_murid_id' => $wali->id,
-                        'judul' => $judul,
-                        'isi' => $isi,
-                        'dibaca_pada' => null,
+                $existing = $existingMap->get($siswaId);
+                if ($existing) {
+                    $existing->update([
+                        'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
+                        'guru_id' => $guruId ?? $existing->guru_id,
+                        'status_hadir' => $status,
+                        'keterangan' => $keterangan,
                     ]);
+                } else {
+                    $toInsert[] = [
+                        'siswa_id' => $siswaId,
+                        'siswa_kelas_id' => $sk?->id,
+                        'guru_id' => $guruId,
+                        'tanggal' => $tanggal,
+                        'status_hadir' => $status,
+                        'keterangan' => $keterangan,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                if ($status === 'hadir') {
+                    $countHadir++;
+                } elseif ($status === 'izin') {
+                    $countIzin++;
+                } elseif ($status === 'alpa') {
+                    $countAlpa++;
+                } elseif ($status === 'sakit') {
+                    $countSakit++;
+                }
+
+                if ($siswa->walis->isNotEmpty()) {
+                    foreach ($siswa->walis as $wali) {
+                        $judul = '';
+                        $isi = '';
+
+                        if ($status === 'hadir') {
+                            $judul = "Presensi: {$siswa->nama_lengkap} Hadir di Sekolah";
+                            $isi = "Alhamdulillah, ananda {$siswa->nama_lengkap} tercatat HADIR pada hari {$tglFormatted}." . ($keterangan ? " Catatan: {$keterangan}" : '');
+                        } elseif ($status === 'izin') {
+                            $judul = "Presensi: {$siswa->nama_lengkap} Tercatat Izin";
+                            $isi = "Catatan kehadiran ananda {$siswa->nama_lengkap} pada hari {$tglFormatted} tercatat IZIN." . ($keterangan ? " Keterangan: {$keterangan}" : '');
+                        } elseif ($status === 'alpa') {
+                            $judul = "Peringatan: {$siswa->nama_lengkap} Tercatat Alpha (Tidak Hadir)";
+                            $isi = "Pemberitahuan: Ananda {$siswa->nama_lengkap} tercatat ALPHA (tidak hadir tanpa keterangan) pada hari {$tglFormatted}. Mohon konfirmasi ke pihak sekolah/wali kelas jika berhalangan.";
+                        } elseif ($status === 'sakit') {
+                            $judul = "Presensi: {$siswa->nama_lengkap} Tercatat Sakit";
+                            $isi = "Catatan kehadiran ananda {$siswa->nama_lengkap} pada hari {$tglFormatted} tercatat SAKIT." . ($keterangan ? " Keterangan: {$keterangan}" : '') . ' Syafakallah, semoga lekas sehat kembali.';
+                        }
+
+                        $notifsToInsert[] = [
+                            'user_id' => $currentUser?->id,
+                            'wali_murid_id' => $wali->id,
+                            'judul' => $judul,
+                            'isi' => $isi,
+                            'dibaca_pada' => null,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
+                    }
                 }
             }
-        }
+
+            if (!empty($toInsert)) {
+                Absensi::insert($toInsert);
+            }
+
+            if (!empty($notifsToInsert)) {
+                foreach (array_chunk($notifsToInsert, 200) as $chunk) {
+                    Notifikasi::insert($chunk);
+                }
+            }
+        });
 
         $summaryMsg = "Presensi {$tglFormatted} berhasil disimpan! (Hadir: {$countHadir}, Izin: {$countIzin}, Alpha: {$countAlpa}, Sakit: {$countSakit}). Notifikasi otomatis telah dikirim ke orang tua santri.";
 

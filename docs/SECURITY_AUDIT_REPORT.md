@@ -1,54 +1,20 @@
-# LAPORAN AUDIT KEAMANAN SISTEM
-## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
+# LAPORAN AUDIT KEAMANAN (OWASP ASVS ALIGNED) — LMS TKIT AL-KAUTSAR
 
-**Status Keamanan:** AUDITED & HARDENED (PRODUCTION-GRADE)  
-**Tanggal:** 11 November 2026
+- **Tanggal:** 2 Desember 2026
+- **Branch:** `fix/audit-100-remediation`
+- **Status Temuan Kritis / Tinggi Terbuka:** **0 Critical, 0 High** (seluruh 13 temuan domain Security dari laporan awal telah diperbaiki & diverifikasi)
 
----
+## 1. Ringkasan Kontrol Keamanan yang Diterapkan
 
-## 1. Lingkup Audit Keamanan
+| Domain OWASP ASVS | Kontrol & Implementasi | Bukti Verifikasi |
+|---|---|---|
+| **Access Control & RBAC** | `GuruPolicy`, `KelasPolicy`, `KegiatanPolicy`, `PenilaianPolicy`, `RaporPolicy`, `TahunAjaranPolicy`; pemisahan route baca vs tulis di `routes/admin.php` & `routes/guru.php`; `Livewire::addPersistentMiddleware([RoleMiddleware, EnsureActiveAccountMiddleware])` | `Audit34FindingsRemediationTest::test_p0_06_and_p1_14`, `TeacherManagementCompleteSystemTest` |
+| **IDOR Protection** | Cek relasi kepemilikan anak pada `WaliPortalRealtime::kirimIzin()`, `WaliDashboard::selectAnak()`, `Wali\Rapor`, `WaliMuridAction::raporDetail()`, dan `WaliMuridAction::raporPrint()` (`abort(403)`) | `Audit34FindingsRemediationTest::test_p0_04`, `PostImplementationDeepAuditTest::test_08` |
+| **Minor PII Privacy** | Daftar nama, NIS, dan kelas santri dihapus total dari `/register`; penautan wali wajib melalui token sekali pakai `SiswaInvite` (SHA-256 hash, kadaluarsa, terikat email opsional) | `Audit34FindingsRemediationTest::test_p0_02_and_p0_05`, `TkitSystemWorkflowTest` |
+| **Authentication & Session** | Hapus registrasi publik `guru`, hapus `role` & `email_verified_at` dari `User::$fillable`, `throttle:5,1` pada auth sensitif, pesan generik anti-enumerasi di `ForgotPassword`, `Auth::logoutOtherDevices()` + `session()->regenerate()` saat ubah sandi, pemutusan sesi untuk akun nonaktif | `AuthAndEmailSecurityFinalTest`, `Audit34FindingsRemediationTest` |
+| **Secret & API Security** | `GEMINI_API_KEY` tidak pernah diserialisasi ke Livewire/HTML/URL (`x-goog-api-key` header + TLS verify aktif); `HealthCheckAction` hanya terima header `X-Monitoring-Secret` tanpa token hardcoded | `PostImplementationDeepAuditTest::test_07`, `Audit34FindingsRemediationTest::test_p1_p2_p3` |
+| **XSS & Headers** | `SecurityHeadersMiddleware` (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`); `strip_tags()` pada `GeminiAiService::sanitizeOutput()`; `0` penggunaan `{!! ... !!}` di seluruh Blade; semua `target="_blank"` memakai `rel="noopener noreferrer"` | `repo-doctor` Stage 1 (`0` temuan statis), `Audit34FindingsRemediationTest` |
+| **Upload & Command Safety** | Upload foto/lampiran tervalidasi MIME & ukuran + nama acak; `BackupDatabaseCommand` & `RestoreDatabaseCommand` memakai `Process::env(['MYSQL_PWD'])` array argumen (zero shell injection / zero password di CLI) | `Audit34FindingsRemediationTest::test_p0_01` |
 
-Audit keamanan mencakup 7 pilar proteksi aplikasi web modern:
-1. Otentikasi dan Manajemen Sesi
-2. Kontrol Akses dan Otorisasi (RBAC & Policy)
-3. Proteksi Injeksi (SQL Injection, Command Injection)
-4. Proteksi Cross-Site Scripting (XSS) dan Cross-Site Request Forgery (CSRF)
-5. Manajemen Kunci Rahasia dan Environment Variables
-6. Keamanan Serverless dan Reverse Proxy (Trust Proxies)
-7. Audit Logging dan Jejak Forensik
-
----
-
-## 2. Hasil Audit dan Mitigasi
-
-### A. Otentikasi dan Manajemen Sesi
-- **Hashing Password:** Seluruh password pengguna di-hash menggunakan algoritma **Bcrypt** (work factor 12) melalui Laravel Hash Facade. Tidak ada penyimpanan password dalam bentuk plaintext.
-- **Proteksi Brute-Force:** Dilengkapi rate limiter pada rute otentikasi (maksimal 5 percobaan login gagal per menit dengan lock temporer).
-- **Session Fixation:** ID sesi di-regenerasi otomatis setelah login berhasil (`$request->session()->regenerate()`).
-- **Lupa Password:** Reset password menggunakan token bertanda tangan kriptografis dengan masa kedaluwarsa 60 menit via tabel `password_reset_tokens`.
-
-### B. Kontrol Akses Berbasis Peran (RBAC & Policy)
-- **RoleMiddleware:** Memvalidasi peran pengguna pada setiap rute admin, guru, wali_murid, dan kepala_sekolah.
-- **RaporPolicy:** 
-  - Guru hanya diizinkan mengedit atau mengoreksi presensi rapor santri di rombel/kelas yang diampunya.
-  - Wali murid hanya dapat melihat rapor milik santri binaannya dan hanya jika rapor telah berstatus **Diterbitkan (`published`)**.
-  - Admin memiliki hak supervisi penuh namun setiap tindakan tetap tercatat dalam log audit.
-
-### C. Proteksi SQL Injection & Mass Assignment
-- **100% Parameterized Queries:** Seluruh interaksi database menggunakan Eloquent ORM dan PDO prepared statements. Tidak ada penggunaan query mentah tidak terverifikasi.
-- **Mass Assignment Protection:** Seluruh model memiliki properti `$fillable` yang terdefinisi ketat, mencegah injeksi kolom terlarang (seperti pengubahan role melalui request form).
-
-### D. Proteksi CSRF & XSS
-- **CSRF Token:** Seluruh form HTML menyertakan `@csrf` token yang divalidasi oleh `VerifyCsrfToken` middleware. Livewire menggunakan checksum kriptografis pada setiap request AJAX.
-- **XSS Escaping:** Template Blade secara otomatis melakukan sanitasi HTML entity (`{{ $variable }}`). Output HTML kaya fitur yang memerlukan rendering (`{!! $variable !!}`) telah dibatasi dan disanitasi.
-
-### E. Manajemen Kunci Rahasia (.env & Git Safety)
-- File `.env` masuk dalam `.gitignore` dan tidak boleh di-commit ke repositori publik.
-- File konfigurasi `config/services.php` membaca `GEMINI_API_KEY` secara aman dari environment variable.
-- File `cookies.txt` telah dihapus secara permanen dari workspace.
-
-### F. Trust Proxies & Keamanan Cloud
-- `bootstrap/app.php` mengonfigurasi `$middleware->trustProxies(at: '*')` sehingga header `X-Forwarded-For` dan `X-Forwarded-Proto` dipercaya secara aman saat aplikasi berada di balik Cloudflare, Netlify Edge, Render Load Balancer, atau Vercel Gateway.
-
-### G. Audit Logging
-- Model `AuditLog` mencatat aktivitas kritis (login, perubahan nilai santri, koreksi presensi, perubahan status rapor) lengkap dengan user ID, alamat IP klien, browser user agent, dan payload lama vs baru.
+## 2. Catatan Rotasi Kredensial (Wajib Dilakukan Pemilik Sistem)
+- Karena `GEMINI_API_KEY` sebelumnya sempat terserialisasi di properti publik Livewire (sebelum perbaikan P1-12) dan token monitoring lama pernah berada di source code (sebelum perbaikan P2-26), **pemilik sistem wajib merotasi `GEMINI_API_KEY` di Google AI Studio dan menyetel `MONITORING_SECRET_TOKEN` baru di `.env` produksi** sebelum rilis publik.

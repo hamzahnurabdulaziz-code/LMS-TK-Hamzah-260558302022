@@ -117,17 +117,17 @@
 
                             <td class="p-3.5 text-center font-mono text-[11px]">
                                 @if($rapor)
-                                    <span class="text-emerald-700 font-bold">{{ $rapor->hadir }}H</span> /
-                                    <span class="text-amber-600 font-bold">{{ $rapor->sakit }}S</span> /
-                                    <span class="text-blue-600 font-bold">{{ $rapor->izin }}I</span> /
-                                    <span class="text-rose-600 font-bold">{{ $rapor->alpa }}A</span>
+                                    <span class="text-emerald-700 font-bold">{{ $rapor->total_hadir }}H</span> /
+                                    <span class="text-amber-600 font-bold">{{ $rapor->total_sakit }}S</span> /
+                                    <span class="text-blue-600 font-bold">{{ $rapor->total_izin }}I</span> /
+                                    <span class="text-rose-600 font-bold">{{ $rapor->total_alpa }}A</span>
                                 @else
                                     <span class="text-slate-400">-</span>
                                 @endif
                             </td>
 
                             <td class="p-3.5 text-center">
-                                @if($rapor && !empty($rapor->catatan_guru))
+                                @if($rapor && (!empty($rapor->catatan_wali_kelas) || !empty($rapor->narasi_capaian)))
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         ✓ Ada
                                     </span>
@@ -149,7 +149,7 @@
                                             Edit
                                         </a>
 
-                                        <a href="{{ route('rapor.print', $rapor) }}" target="_blank"
+                                        <a href="{{ route('rapor.print', $rapor) }}" target="_blank" rel="noopener noreferrer"
                                            class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] border border-emerald-200 transition">
                                             Cetak
                                         </a>

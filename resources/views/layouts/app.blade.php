@@ -15,8 +15,10 @@
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <!-- Local CSS fallback (CSP-safe, tanpa script eksternal) -->
-        <link rel="stylesheet" href="{{ asset('build/assets/app.css') }}">
+        @php($fallbackCss = glob(public_path('build/assets/app-*.css'))[0] ?? null)
+        @if($fallbackCss)
+            <link rel="stylesheet" href="{{ asset('build/assets/' . basename($fallbackCss)) }}">
+        @endif
     @endif
 
     <style>
@@ -62,6 +64,12 @@
         @media (min-width: 1024px) {
             .main-wrapper {
                 margin-left: 18rem; /* 72 = 18rem */
+            }
+            body.sidebar-collapsed .main-wrapper {
+                margin-left: 0;
+            }
+            body.sidebar-collapsed #appSidebar {
+                transform: translateX(-100%);
             }
         }
 
@@ -132,8 +140,13 @@
     <!-- Mobile Drawer & UI Javascript -->
     <script>
         function toggleSidebar() {
+            if (window.innerWidth >= 1024) {
+                document.body.classList.toggle('sidebar-collapsed');
+                return;
+            }
             const sidebar = document.getElementById('appSidebar');
             const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar) return;
             if (sidebar.classList.contains('-translate-x-full')) {
                 sidebar.classList.remove('-translate-x-full');
                 if (backdrop) backdrop.classList.remove('hidden');

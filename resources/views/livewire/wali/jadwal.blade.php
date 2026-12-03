@@ -28,7 +28,7 @@
                 </div>
             </div>
         @empty
-            <div class="col-span-2 p-8 text-center text-slate-400 text-xs">
+            <div class="col-span-full p-8 text-center text-slate-400 text-xs">
                 Belum ada agenda sekolah terjadwal.
             </div>
         @endforelse

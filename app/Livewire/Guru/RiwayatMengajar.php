@@ -90,6 +90,7 @@ class RiwayatMengajar extends Component
             ->where('guru_id', $this->guruId)
             ->orderByDesc('tahun_ajaran')
             ->orderByDesc('id')
+            ->limit(100)
             ->get();
 
         $user = Auth::user();
@@ -97,8 +98,8 @@ class RiwayatMengajar extends Component
         return view('livewire.guru.riwayat-mengajar', [
             'guru' => $guru,
             'riwayats' => $riwayats,
-            'kelasOptions' => Kelas::with('tahunAjaran')->orderBy('nama_kelas')->get(),
-            'tahunAjaranOptions' => TahunAjaran::orderByDesc('status')->orderByDesc('nama')->get(),
+            'kelasOptions' => Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id'])->with('tahunAjaran:id,nama')->orderBy('nama_kelas')->get(),
+            'tahunAjaranOptions' => TahunAjaran::select(['id', 'nama', 'status'])->orderByDesc('status')->orderByDesc('nama')->get(),
             'canManage' => $user ? $user->canManageTeachers() : false,
         ]);
     }

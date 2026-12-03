@@ -53,13 +53,21 @@ class PerkembanganSiswa extends Model
             abort(403, 'Akses ditolak.');
         }
 
-        if ($user->isAdmin() || !$siswa) {
+        if ($user->isAdmin()) {
+            return;
+        }
+
+        if (!$user->guru) {
+            abort(403, 'Akun Anda belum terhubung dengan profil Guru yang aktif.');
+        }
+
+        if (!$siswa) {
             return;
         }
 
         $siswa->loadMissing('kelasModel');
         $waliKelasId = $siswa->kelasModel?->wali_kelas_id;
-        if ($waliKelasId !== null && (int) $waliKelasId !== (int) ($user->guru?->id ?? 0)) {
+        if ($waliKelasId === null || (int) $waliKelasId !== (int) $user->guru->id) {
             abort(403, 'Anda hanya berwenang mengelola catatan perkembangan santri pada kelas yang Anda ampu.');
         }
     }

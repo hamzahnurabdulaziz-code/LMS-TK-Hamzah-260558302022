@@ -24,8 +24,8 @@ return new class extends Migration
             $table->index('tanggal', 'jadwals_tanggal_idx');
         });
 
-        // 2. Ubah 4 FK riwayat akademik tersisa ke ON DELETE RESTRICT di MySQL
-        if ($driver === 'mysql') {
+        // 2. Ubah 4 FK riwayat akademik tersisa ke ON DELETE RESTRICT di MySQL/MariaDB
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
             $this->replaceForeignKey('riwayat_mengajar_gurus', 'guru_id', 'gurus', 'RESTRICT');
             $this->replaceForeignKey('siswa_kelas', 'siswa_id', 'siswas', 'RESTRICT');
             $this->replaceForeignKey('siswa_kelas', 'kelas_id', 'kelas', 'RESTRICT');
@@ -35,7 +35,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->replaceForeignKey('riwayat_mengajar_gurus', 'guru_id', 'gurus', 'CASCADE');
             $this->replaceForeignKey('siswa_kelas', 'siswa_id', 'siswas', 'CASCADE');
             $this->replaceForeignKey('siswa_kelas', 'kelas_id', 'kelas', 'CASCADE');
@@ -108,7 +108,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE `{$table}` DROP FOREIGN KEY `{$fk->CONSTRAINT_NAME}`");
         }
 
-        $suffix = strtolower($deleteRule) === 'restrict' ? 'restrict_fk' : 'cascade_fk';
+        $suffix = strtolower($deleteRule) === 'restrict' ? 'restrict_fk' : 'foreign';
         $newName = "{$table}_{$column}_{$suffix}";
         DB::statement("ALTER TABLE `{$table}` ADD CONSTRAINT `{$newName}` FOREIGN KEY (`{$column}`) REFERENCES `{$refTable}`(`id`) ON DELETE {$deleteRule}");
     }

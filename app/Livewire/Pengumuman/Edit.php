@@ -158,6 +158,9 @@ class Edit extends Component
             'kategori' => 'required|string|in:Parenting,Kegiatan,Akademik,Umum',
             'target' => 'required|string|in:Semua,Semua Kelas,Wali Murid,Kelas',
             'tahun_ajaran_id' => 'nullable|integer|exists:tahun_ajarans,id',
+            'kelas_id' => 'nullable|integer|exists:kelas,id',
+            'selected_kelas_ids' => 'nullable|array',
+            'selected_kelas_ids.*' => 'integer|exists:kelas,id',
             'lampiran' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ];
     }

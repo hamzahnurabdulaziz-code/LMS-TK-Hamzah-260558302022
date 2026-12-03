@@ -95,7 +95,7 @@
                 @endif
             </div>
         @empty
-            <div class="col-span-3">
+            <div class="col-span-full">
                 <x-empty-states.empty
                     icon="📅"
                     title="Tahun Ajaran Belum Ada"

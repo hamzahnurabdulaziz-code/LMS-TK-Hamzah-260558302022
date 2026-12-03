@@ -28,24 +28,40 @@ class KegiatanPolicy
      * Determine whether the user can create an activity.
      * ATURAN MUTLAK: Hanya Guru sah yang berwenang. Admin & Wali Murid dilarang keras (403).
      */
-    public function create(User $user): bool
+    public function create(User $user, ?Kelas $kelas = null): bool
     {
-        return $user->role === 'guru' && $user->guru !== null;
+        if ($user->role !== 'guru' || !$user->guru) {
+            return false;
+        }
+
+        if ($kelas !== null) {
+            return (int) $kelas->wali_kelas_id === (int) $user->guru->id;
+        }
+
+        return true;
     }
 
     /**
      * Determine whether the user can update the activity.
      * Hanya guru pembuat kegiatan atau wali kelas yang bersangkutan.
      */
-    public function update(User $user, Kegiatan $kegiatan): bool
+    public function update(User $user, Kegiatan $kegiatan, ?Kelas $targetKelas = null): bool
     {
         if ($user->role !== 'guru' || !$user->guru) {
             return false;
         }
 
-        // Guru pembuat kegiatan atau wali kelas dari kelas tersebut
-        return $user->guru->id === $kegiatan->guru_id
-            || ($kegiatan->kelas && $kegiatan->kelas->wali_kelas_id === $user->guru->id);
+        $ownsSource = (int) $user->guru->id === (int) $kegiatan->guru_id
+            || ($kegiatan->kelas && (int) $kegiatan->kelas->wali_kelas_id === (int) $user->guru->id);
+        if (!$ownsSource) {
+            return false;
+        }
+
+        if ($targetKelas !== null) {
+            return (int) $targetKelas->wali_kelas_id === (int) $user->guru->id;
+        }
+
+        return true;
     }
 
     /**

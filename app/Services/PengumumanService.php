@@ -194,8 +194,12 @@ class PengumumanService
             return false;
         }
 
-        if ($user->isAdmin() || $user->isGuru()) {
+        if ($user->isAdmin()) {
             return true;
+        }
+
+        if ($user->isGuru()) {
+            return $pengumuman->isPublished() || (int) $pengumuman->user_id === (int) $user->id;
         }
 
         if (!$user->isWaliMurid() || !$pengumuman->isPublished()) {

@@ -36,7 +36,8 @@ RUN apk add --no-cache \
         zip \
         gd \
         bcmath \
-        opcache
+        opcache \
+    && printf "upload_max_filesize=10M\npost_max_size=12M\nmemory_limit=256M\n" > /usr/local/etc/php/conf.d/uploads.ini
 
 # Salin Composer binary
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

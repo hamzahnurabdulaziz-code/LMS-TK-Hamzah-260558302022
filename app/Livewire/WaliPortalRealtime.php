@@ -114,6 +114,11 @@ class WaliPortalRealtime extends Component
             ->timezone(config('app.timezone', 'Asia/Jakarta'))
             ->toDateString();
 
+        if (\App\Models\RaporSiswa::isDateLockedByPublishedRapor($siswa->id, $tanggal)) {
+            $this->addError('izin_tanggal', 'Tanggal tersebut sudah masuk dalam Rapor resmi yang diterbitkan. Hubungi wali kelas untuk koreksi.');
+            return;
+        }
+
         $statusLabel = $this->izin_status === 'sakit' ? 'Sakit' : 'Izin';
         $tglFormatted = Carbon::parse($tanggal)->translatedFormat('l, d F Y');
 

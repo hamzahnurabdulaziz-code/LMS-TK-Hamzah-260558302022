@@ -194,7 +194,7 @@ class MasterTkitFullAuditTest extends TestCase
     public function test_11_absensi_tersimpan_dan_duplikasi_dicegah(): void
     {
         $guru = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->first();
-        $siswa = Siswa::first();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guru->guru->id))->first();
         $today = now()->toDateString();
 
         // Input absensi pertama (Hadir)

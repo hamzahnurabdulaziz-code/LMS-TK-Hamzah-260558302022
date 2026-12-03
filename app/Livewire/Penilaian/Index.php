@@ -68,7 +68,10 @@ class Index extends Component
             return;
         }
 
-        $siswas = Siswa::where('kelas_id', $this->selectedKelasId)->orderBy('nama_lengkap')->get();
+        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+            ->where('kelas_id', $this->selectedKelasId)
+            ->orderBy('nama_lengkap')
+            ->get();
         $this->cachedSiswas = $siswas;
         $tanggalStr = \Carbon\Carbon::parse($this->selectedTanggal ?: now())->toDateString();
 
@@ -142,13 +145,14 @@ class Index extends Component
                     ->orderByDesc('id')
                     ->get()
                     ->groupBy('siswa_id')
-                    ->map(fn ($rows) => $rows->first());
+                    ->map(fn ($rows) => $rows->firstWhere('kelas_id', $kegiatan->kelas_id) ?? $rows->first());
 
             $existingMap = empty($requestedIds)
                 ? collect()
                 : PenilaianSiswa::whereIn('siswa_id', $requestedIds)
                     ->where('kegiatan_id', $kegiatan->id)
                     ->where('tanggal_penilaian', $tanggal)
+                    ->lockForUpdate()
                     ->get()
                     ->keyBy('siswa_id');
 
@@ -195,7 +199,8 @@ class Index extends Component
     public function render()
     {
         $activeTa = \App\Models\TahunAjaran::active();
-        $kelasQuery = Kelas::where('status', 'aktif');
+        $kelasQuery = Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id', 'tahun_ajaran', 'status'])
+            ->where('status', 'aktif');
         if ($activeTa) {
             $kelasQuery->where(function ($q) use ($activeTa) {
                 $q->where('tahun_ajaran_id', $activeTa->id)
@@ -204,10 +209,14 @@ class Index extends Component
         }
         $kelasList = $kelasQuery->orderBy('nama_kelas')->get();
         if ($kelasList->isEmpty()) {
-            $kelasList = Kelas::where('status', 'aktif')->orderBy('nama_kelas')->get();
+            $kelasList = Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id', 'tahun_ajaran', 'status'])
+                ->where('status', 'aktif')
+                ->orderBy('nama_kelas')
+                ->get();
         }
 
-        $kegiatanQuery = Kegiatan::where('status', 'aktif');
+        $kegiatanQuery = Kegiatan::select(['id', 'nama_kegiatan', 'kelas_id', 'kategori_kegiatan_id', 'status'])
+            ->where('status', 'aktif');
         if (!empty($this->selectedKelasId)) {
             $kegiatanQuery->where('kelas_id', $this->selectedKelasId);
         }
@@ -215,7 +224,10 @@ class Index extends Component
 
         $siswas = collect();
         if (!empty($this->selectedKelasId)) {
-            $siswas = $this->cachedSiswas ?? Siswa::where('kelas_id', $this->selectedKelasId)->orderBy('nama_lengkap')->get();
+            $siswas = $this->cachedSiswas ?? Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+                ->where('kelas_id', $this->selectedKelasId)
+                ->orderBy('nama_lengkap')
+                ->get();
         }
 
         $selectedKegiatan = !empty($this->selectedKegiatanId) ? Kegiatan::with('kategori')->find($this->selectedKegiatanId) : null;

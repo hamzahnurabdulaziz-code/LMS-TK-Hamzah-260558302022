@@ -13,10 +13,10 @@
     <form wire:submit="sendResetLink" class="space-y-4">
         @csrf
         <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <label for="forgot-email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                 Alamat Email Akun Terdaftar <span class="text-rose-500">*</span>
             </label>
-            <input type="email"
+            <input id="forgot-email" type="email"
                    wire:model="email"
                    name="email"
                    required

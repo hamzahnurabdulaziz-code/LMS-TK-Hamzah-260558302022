@@ -152,19 +152,40 @@ class BackupDatabaseCommand extends Command
 
     private function generatePhpSqlDump(string $targetFile): void
     {
-        $schemaBuilder = DB::connection()->getSchemaBuilder();
-        $tables = $schemaBuilder->getTableListing();
+        $connection = DB::connection();
+        $driver = $connection->getDriverName();
         $handle = fopen($targetFile, 'w');
         fwrite($handle, "-- Backup Database TKIT Al-Kautsar\n-- Tanggal: " . now()->toDateTimeString() . "\n\n");
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\n\n");
+            $tables = array_map(
+                static fn ($row) => array_values((array) $row)[0],
+                $connection->select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"')
+            );
+        } else {
+            $tables = $connection->getSchemaBuilder()->getTableListing();
+        }
 
         foreach ($tables as $table) {
-            $tableName = is_object($table) ? ($table->name ?? reset($table)) : (is_array($table) ? reset($table) : $table);
-            if (str_starts_with((string) $tableName, 'sqlite_')) {
+            $rawTableName = is_object($table) ? ($table->name ?? reset($table)) : (is_array($table) ? reset($table) : $table);
+            $tableName = str_contains((string) $rawTableName, '.')
+                ? \Illuminate\Support\Str::afterLast((string) $rawTableName, '.')
+                : (string) $rawTableName;
+            if ($tableName === '' || str_starts_with($tableName, 'sqlite_')) {
                 continue;
             }
             fwrite($handle, "-- Tabel: {$tableName}\n");
-            $rows = DB::table($tableName)->get();
-            foreach ($rows as $row) {
+
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $createRow = $connection->selectOne("SHOW CREATE TABLE `{$tableName}`");
+                $createArray = $createRow ? (array) $createRow : [];
+                $createSql = $createArray['Create Table'] ?? null;
+                if ($createSql) {
+                    fwrite($handle, "DROP TABLE IF EXISTS `{$tableName}`;\n{$createSql};\n\n");
+                }
+            }
+
+            foreach (DB::table($tableName)->cursor() as $row) {
                 $rowArray = (array) $row;
                 if (empty($rowArray)) {
                     continue;
@@ -176,6 +197,10 @@ class BackupDatabaseCommand extends Command
                 fwrite($handle, "INSERT INTO `{$tableName}` (`{$cols}`) VALUES ({$vals});\n");
             }
             fwrite($handle, "\n");
+        }
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            fwrite($handle, "SET FOREIGN_KEY_CHECKS=1;\n");
         }
         fclose($handle);
     }

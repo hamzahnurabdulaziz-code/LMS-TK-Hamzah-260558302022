@@ -36,10 +36,11 @@ class Index extends Component
             $kelasIdInt = (int) $this->kelasId;
             $taIdInt = !empty($this->tahunAjaranId) ? (int) $this->tahunAjaranId : null;
 
-            $query = Siswa::query()->where(function ($q) use ($kelasIdInt, $taIdInt) {
+            $query = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->where(function ($q) use ($kelasIdInt, $taIdInt) {
                 $q->where('kelas_id', $kelasIdInt)
                     ->orWhereHas('siswaKelas', function ($sk) use ($kelasIdInt, $taIdInt) {
                         $sk->where('kelas_id', $kelasIdInt)
+                            ->whereIn('status', ['aktif', 'selesai', 'lulus'])
                             ->when($taIdInt, fn ($t) => $t->where('tahun_ajaran_id', $taIdInt));
                     });
             });

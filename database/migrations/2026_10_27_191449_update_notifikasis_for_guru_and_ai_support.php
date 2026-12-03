@@ -44,5 +44,14 @@ return new class extends Migration
                 $table->dropConstrainedForeignId('guru_id');
             }
         });
+
+        if (
+            Schema::hasColumn('notifikasis', 'wali_murid_id')
+            && \Illuminate\Support\Facades\DB::table('notifikasis')->whereNull('wali_murid_id')->count() === 0
+        ) {
+            Schema::table('notifikasis', function (Blueprint $table) {
+                $table->foreignId('wali_murid_id')->nullable(false)->change();
+            });
+        }
     }
 };

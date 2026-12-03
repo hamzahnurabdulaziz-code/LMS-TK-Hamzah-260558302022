@@ -7,6 +7,9 @@ use App\Models\Pengumuman;
 use App\Services\PengumumanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PengumumanAction
 {
@@ -24,6 +27,7 @@ class PengumumanAction
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
             'kelas_id' => 'nullable|exists:kelas,id',
             'selected_kelas_ids' => 'nullable|array',
+            'selected_kelas_ids.*' => 'integer|exists:kelas,id',
             'is_active' => 'boolean',
             'status' => 'nullable|string|in:draft,published',
             'lampiran' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
@@ -58,30 +62,36 @@ class PengumumanAction
             $lampiranPath = $request->file('lampiran')->store('pengumuman', 'public');
         }
 
-        $pengumuman = Pengumuman::create([
-            'user_id' => Auth::id(),
-            'judul' => $validated['judul'],
-            'kategori' => $validated['kategori'],
-            'target' => $target,
-            'kelas_id' => $validated['kelas_id'] ?? null,
-            'tahun_ajaran_id' => in_array($target, ['Semua Kelas', 'Kelas']) ? ($validated['tahun_ajaran_id'] ?? null) : null,
-            'tanggal_publish' => $validated['tanggal_publish'],
-            'tanggal_kegiatan' => $validated['tanggal_kegiatan'] ?? null,
-            'waktu_kegiatan' => $validated['waktu_kegiatan'] ?? null,
-            'tempat_kegiatan' => $validated['tempat_kegiatan'] ?? null,
-            'isi' => $validated['isi'],
-            'lampiran' => $lampiranPath,
-            'status' => $status,
-            'is_active' => $status === 'published',
-        ]);
+        $pengumuman = DB::transaction(function () use ($validated, $target, $status, $lampiranPath, $request) {
+            $item = Pengumuman::create([
+                'user_id' => Auth::id(),
+                'judul' => $validated['judul'],
+                'kategori' => $validated['kategori'],
+                'target' => $target,
+                'kelas_id' => $target === 'Kelas' ? ($validated['kelas_id'] ?? null) : null,
+                'tahun_ajaran_id' => in_array($target, ['Semua Kelas', 'Kelas']) ? ($validated['tahun_ajaran_id'] ?? null) : null,
+                'tanggal_publish' => $validated['tanggal_publish'],
+                'tanggal_kegiatan' => $validated['tanggal_kegiatan'] ?? null,
+                'waktu_kegiatan' => $validated['waktu_kegiatan'] ?? null,
+                'tempat_kegiatan' => $validated['tempat_kegiatan'] ?? null,
+                'isi' => $validated['isi'],
+                'lampiran' => $lampiranPath,
+                'status' => $status,
+                'is_active' => $status === 'published',
+            ]);
 
-        if ($request->has('selected_kelas_ids')) {
-            $pengumuman->kelasTargets()->sync($request->input('selected_kelas_ids'));
-        } elseif (!empty($validated['kelas_id'])) {
-            $pengumuman->kelasTargets()->sync([$validated['kelas_id']]);
-        }
+            if ($target === 'Kelas') {
+                if ($request->has('selected_kelas_ids')) {
+                    $item->kelasTargets()->sync($request->input('selected_kelas_ids'));
+                } elseif (!empty($validated['kelas_id'])) {
+                    $item->kelasTargets()->sync([$validated['kelas_id']]);
+                }
+            }
 
-        AuditLog::log('create', 'pengumumans', $pengumuman->id, "Membuat pengumuman: {$pengumuman->judul}");
+            AuditLog::log('create', 'pengumumans', $item->id, "Membuat pengumuman: {$item->judul}");
+
+            return $item;
+        });
 
         if ($status === 'published') {
             $service->publishAndNotify($pengumuman);
@@ -114,9 +124,15 @@ class PengumumanAction
             'lampiran' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
-        $effectiveTarget = $validated['target'] ?? $pengumuman->target;
-        $normalizedTarget = strtolower(trim((string) $effectiveTarget));
-        if ($normalizedTarget === 'kelas' && !$user->isAdmin()) {
+        $rawTarget = $validated['target'] ?? $pengumuman->target ?? 'Semua';
+        $target = match (strtolower(trim((string) $rawTarget))) {
+            'semua' => 'Semua',
+            'semua kelas' => 'Semua Kelas',
+            'wali murid' => 'Wali Murid',
+            'kelas' => 'Kelas',
+            default => 'Semua',
+        };
+        if ($target === 'Kelas' && !$user->isAdmin()) {
             $idsToCheck = array_filter(array_unique(array_merge(
                 !empty($validated['kelas_id']) ? [(int) $validated['kelas_id']] : ($pengumuman->kelas_id ? [(int) $pengumuman->kelas_id] : []),
                 array_map('intval', (array) $request->input('selected_kelas_ids', []))
@@ -129,34 +145,56 @@ class PengumumanAction
             }
         }
 
-        $lampiranPath = $pengumuman->lampiran;
+        $oldLampiran = $pengumuman->lampiran;
+        $newLampiran = null;
+        $lampiranPath = $oldLampiran;
         if ($request->hasFile('lampiran')) {
-            $lampiranPath = $request->file('lampiran')->store('pengumuman', 'public');
+            $newLampiran = $request->file('lampiran')->store('pengumuman', 'public');
+            $lampiranPath = $newLampiran;
         }
 
+        $wasDraft = ($pengumuman->status ?? 'published') === 'draft';
         $status = $validated['status'] ?? $pengumuman->status ?? 'published';
 
-        $pengumuman->update([
-            'judul' => $validated['judul'],
-            'isi' => $validated['isi'],
-            'tanggal_publish' => $validated['tanggal_publish'],
-            'tanggal_kegiatan' => $validated['tanggal_kegiatan'] ?? null,
-            'waktu_kegiatan' => $validated['waktu_kegiatan'] ?? null,
-            'tempat_kegiatan' => $validated['tempat_kegiatan'] ?? null,
-            'kategori' => $validated['kategori'],
-            'target' => $validated['target'] ?? $pengumuman->target,
-            'kelas_id' => $validated['kelas_id'] ?? $pengumuman->kelas_id,
-            'tahun_ajaran_id' => $validated['tahun_ajaran_id'] ?? $pengumuman->tahun_ajaran_id,
-            'lampiran' => $lampiranPath,
-            'status' => $status,
-            'is_active' => $status === 'published',
-        ]);
+        DB::transaction(function () use ($pengumuman, $validated, $target, $lampiranPath, $status, $request) {
+            $pengumuman->update([
+                'judul' => $validated['judul'],
+                'isi' => $validated['isi'],
+                'tanggal_publish' => $validated['tanggal_publish'],
+                'tanggal_kegiatan' => $validated['tanggal_kegiatan'] ?? null,
+                'waktu_kegiatan' => $validated['waktu_kegiatan'] ?? null,
+                'tempat_kegiatan' => $validated['tempat_kegiatan'] ?? null,
+                'kategori' => $validated['kategori'],
+                'target' => $target,
+                'kelas_id' => $target === 'Kelas' ? ($validated['kelas_id'] ?? $pengumuman->kelas_id) : null,
+                'tahun_ajaran_id' => in_array($target, ['Semua Kelas', 'Kelas']) ? ($validated['tahun_ajaran_id'] ?? $pengumuman->tahun_ajaran_id) : null,
+                'lampiran' => $lampiranPath,
+                'status' => $status,
+                'is_active' => $status === 'published',
+            ]);
 
-        if ($request->has('selected_kelas_ids')) {
-            $pengumuman->kelasTargets()->sync($request->input('selected_kelas_ids'));
+            if ($target !== 'Kelas') {
+                $pengumuman->kelasTargets()->sync([]);
+            } elseif ($request->has('selected_kelas_ids')) {
+                $pengumuman->kelasTargets()->sync($request->input('selected_kelas_ids'));
+            } elseif (!empty($validated['kelas_id'])) {
+                $pengumuman->kelasTargets()->sync([$validated['kelas_id']]);
+            }
+
+            AuditLog::log('update', 'pengumumans', $pengumuman->id, "Memperbarui pengumuman: {$pengumuman->judul}");
+        });
+
+        if ($newLampiran && $oldLampiran && !Str::startsWith($oldLampiran, ['http://', 'https://'])) {
+            DB::afterCommit(static function () use ($oldLampiran) {
+                if (Storage::disk('public')->exists($oldLampiran)) {
+                    Storage::disk('public')->delete($oldLampiran);
+                }
+            });
         }
 
-        AuditLog::log('update', 'pengumumans', $pengumuman->id, "Memperbarui pengumuman: {$pengumuman->judul}");
+        if ($wasDraft && $status === 'published') {
+            $service->publishAndNotify($pengumuman->fresh());
+        }
 
         return redirect()->route('pengumuman.index')->with('success', 'Pengumuman sekolah berhasil diperbarui!');
     }

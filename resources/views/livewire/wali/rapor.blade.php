@@ -81,7 +81,7 @@
                     </div>
                 </div>
             @empty
-                <div class="col-span-2 text-center py-12 rounded-3xl bg-white border border-dashed border-slate-200">
+                <div class="col-span-full text-center py-12 rounded-3xl bg-white border border-dashed border-slate-200">
                     <div class="text-3xl mb-2">📑</div>
                     <h4 class="text-sm font-bold text-slate-700">Belum Ada Rapor yang Dibagikan</h4>
                     <p class="text-xs text-slate-400 max-w-sm mx-auto mt-1">

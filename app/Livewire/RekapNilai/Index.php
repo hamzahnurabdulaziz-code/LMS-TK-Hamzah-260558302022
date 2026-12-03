@@ -49,12 +49,15 @@ class Index extends Component
             $kelasIdInt = (int) $this->selectedKelasId;
             $taIdInt = (int) $this->selectedTahunAjaranId;
 
-            $siswaQuery = Siswa::where(function ($q) use ($kelasIdInt, $taIdInt) {
-                $q->where('kelas_id', $kelasIdInt)
-                    ->orWhereHas('siswaKelas', function ($sk) use ($kelasIdInt, $taIdInt) {
-                        $sk->where('kelas_id', $kelasIdInt)->where('tahun_ajaran_id', $taIdInt);
-                    });
-            });
+            $siswaQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+                ->where(function ($q) use ($kelasIdInt, $taIdInt) {
+                    $q->where('kelas_id', $kelasIdInt)
+                        ->orWhereHas('siswaKelas', function ($sk) use ($kelasIdInt, $taIdInt) {
+                            $sk->where('kelas_id', $kelasIdInt)
+                                ->where('tahun_ajaran_id', $taIdInt)
+                                ->whereIn('status', ['aktif', 'selesai', 'lulus']);
+                        });
+                });
             if (!empty($this->searchSiswa)) {
                 $siswaQuery->where('nama_lengkap', 'like', "%{$this->searchSiswa}%");
             }
@@ -66,7 +69,8 @@ class Index extends Component
                 default => [(string) $this->selectedSemester],
             };
 
-            $kegiatanQuery = Kegiatan::where('kelas_id', $this->selectedKelasId)
+            $kegiatanQuery = Kegiatan::with('kategori')
+                ->where('kelas_id', $this->selectedKelasId)
                 ->where('tahun_ajaran_id', $this->selectedTahunAjaranId)
                 ->whereIn('semester', $semesterVariants)
                 ->where('status', 'aktif');
@@ -83,7 +87,9 @@ class Index extends Component
 
                 $penilaians = PenilaianSiswa::whereIn('siswa_id', $siswaIds)
                     ->whereIn('kegiatan_id', $kegiatanIds)
+                    ->where('status', 'final')
                     ->orderByDesc('tanggal_penilaian')
+                    ->orderByDesc('id')
                     ->get();
 
                 // Pre-index O(1) per (siswa_id, kegiatan_id) — hindari loop O(S*K*P)

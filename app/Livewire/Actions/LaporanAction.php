@@ -30,7 +30,10 @@ class LaporanAction
             AuditLog::log('export', 'gurus', null, 'Cetak / Unduh Laporan Rekapitulasi Dewan Guru');
         }
 
-        $gurus = Guru::orderBy('nama_lengkap')->get();
+        $gurus = Guru::select(['id', 'nip', 'nama_lengkap', 'jabatan', 'no_telepon', 'no_hp', 'email', 'status', 'is_active', 'tanggal_mulai_mengajar'])
+            ->orderBy('nama_lengkap')
+            ->limit(500)
+            ->get();
         return view('laporan.guru', compact('gurus'));
     }
 
@@ -58,7 +61,7 @@ class LaporanAction
             $query->where('status', $request->status);
         }
 
-        $siswas = $query->orderBy('nama_lengkap')->get();
+        $siswas = $query->orderBy('nama_lengkap')->limit(500)->get();
         $selectedKelas = $request->filled('kelas_id') ? Kelas::find($request->kelas_id) : null;
 
         return view('laporan.siswa', compact('siswas', 'selectedKelas'));
@@ -130,7 +133,7 @@ class LaporanAction
         if ($kelasId) {
             $siswasQuery->where('kelas_id', $kelasId);
         }
-        $siswas = $siswasQuery->orderBy('nama_lengkap')->get();
+        $siswas = $siswasQuery->select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->limit(500)->get();
 
         $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
         $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();

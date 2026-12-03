@@ -145,6 +145,11 @@ class RaporSiswa extends Model
             } else {
                 $absensiQuery->whereBetween('tanggal', [$midPoint->copy()->addDay()->toDateString(), $end->toDateString()]);
             }
+        } elseif ($this->siswa_kelas_id) {
+            $absensiQuery->where(function ($q) {
+                $q->where('siswa_kelas_id', $this->siswa_kelas_id)
+                  ->orWhereNull('siswa_kelas_id');
+            });
         }
 
         $stats = $absensiQuery->selectRaw(
@@ -198,7 +203,9 @@ class RaporSiswa extends Model
 
         $penilaianMap = PenilaianSiswa::where('siswa_id', $this->siswa_id)
             ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+            ->where('status', 'final')
             ->orderByDesc('tanggal_penilaian')
+            ->orderByDesc('id')
             ->get()
             ->groupBy('kegiatan_id')
             ->map(fn ($group) => $group->first());
@@ -229,5 +236,36 @@ class RaporSiswa extends Model
             'published_at' => now()->toIso8601String(),
             'published_by' => $user?->name ?? auth()->user()?->name ?? 'Dewan Guru',
         ];
+    }
+
+    /**
+     * Cek apakah tanggal presensi sudah terkunci oleh rapor terpublikasi pada semester/tahun ajaran terkait.
+     */
+    public static function isDateLockedByPublishedRapor(int $siswaId, string $tanggal): bool
+    {
+        $publishedRapors = self::with('tahunAjaran')
+            ->where('siswa_id', $siswaId)
+            ->whereIn('status', self::PUBLISHED_STATUSES)
+            ->get();
+
+        foreach ($publishedRapors as $rapor) {
+            $ta = $rapor->tahunAjaran;
+            if (!$ta || !$ta->tanggal_mulai || !$ta->tanggal_selesai) {
+                continue;
+            }
+            $start = $ta->tanggal_mulai->copy()->startOfDay();
+            $end = $ta->tanggal_selesai->copy()->endOfDay();
+            $midPoint = $start->copy()->addDays((int) floor($start->diffInDays($end) / 2));
+            $sem = self::normalizeSemester($rapor->semester);
+
+            $rangeStart = $sem === '1' ? $start->toDateString() : $midPoint->copy()->addDay()->toDateString();
+            $rangeEnd = $sem === '1' ? $midPoint->toDateString() : $end->toDateString();
+
+            if ($tanggal >= $rangeStart && $tanggal <= $rangeEnd) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

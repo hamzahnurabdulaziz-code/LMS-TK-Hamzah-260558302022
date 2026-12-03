@@ -118,11 +118,13 @@ Route::middleware(['auth', 'role:guru,admin'])->group(function () {
 
     // AI Asisten Guru (Rapikan Catatan Observasi, Asisten Pengumuman & FAQ Gemini API)
     Route::get('/ai-asisten', AiAsisten\Index::class)->name('ai-asisten.index');
-    Route::post('/ai-asisten/generate', [AiAsistenAction::class, 'generate'])->name('ai-asisten.generate');
-    Route::post('/ai-asisten/generate-pengumuman', [AiAsistenAction::class, 'generatePengumuman'])
-        ->name('ai-asisten.generate-pengumuman');
-    Route::post('/ai-asisten/tanya-faq', [AiAsistenAction::class, 'tanyaFaq'])->name('ai-asisten.tanya-faq');
-    Route::post('/ai-asisten/test-connection', [AiAsistenAction::class, 'testConnection'])
-        ->name('ai-asisten.test-connection');
-    Route::post('/ai-asisten/save-key', [AiAsistenAction::class, 'saveApiKey'])->name('ai-asisten.save-key');
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/ai-asisten/generate', [AiAsistenAction::class, 'generate'])->name('ai-asisten.generate');
+        Route::post('/ai-asisten/generate-pengumuman', [AiAsistenAction::class, 'generatePengumuman'])
+            ->name('ai-asisten.generate-pengumuman');
+        Route::post('/ai-asisten/tanya-faq', [AiAsistenAction::class, 'tanyaFaq'])->name('ai-asisten.tanya-faq');
+        Route::post('/ai-asisten/test-connection', [AiAsistenAction::class, 'testConnection'])
+            ->name('ai-asisten.test-connection');
+        Route::post('/ai-asisten/save-key', [AiAsistenAction::class, 'saveApiKey'])->name('ai-asisten.save-key');
+    });
 });

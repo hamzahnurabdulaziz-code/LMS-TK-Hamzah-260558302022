@@ -51,12 +51,13 @@ class Kelas extends Model
             }
 
             $oldWaliId = $kelas->getOriginal('wali_kelas_id');
+            $oldTaId = $kelas->getOriginal('tahun_ajaran_id') ?? $kelas->tahun_ajaran_id;
             if ($oldWaliId && (int) $oldWaliId !== (int) $kelas->wali_kelas_id) {
                 $query = RiwayatMengajarGuru::where('guru_id', $oldWaliId)
                     ->where('kelas_id', $kelas->id)
                     ->where('status', 'aktif');
-                if ($kelas->tahun_ajaran_id) {
-                    $query->where('tahun_ajaran_id', $kelas->tahun_ajaran_id);
+                if ($oldTaId) {
+                    $query->where('tahun_ajaran_id', $oldTaId);
                 }
                 $query->update([
                     'status' => 'selesai',
@@ -149,7 +150,7 @@ class Kelas extends Model
             $reasons[] = "Terdapat {$siswaCount} santri terdaftar / riwayat penempatan santri di kelas ini.";
         }
 
-        $kegiatanCount = $this->kegiatans()->count();
+        $kegiatanCount = $this->kegiatans()->withTrashed()->count();
         if ($kegiatanCount > 0) {
             $reasons[] = "Terdapat {$kegiatanCount} kegiatan / jadwal penilaian pembelajaran di kelas ini.";
         }

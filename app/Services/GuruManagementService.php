@@ -197,19 +197,26 @@ class GuruManagementService
             $canManageTeachers = $actor && $actor->canManageTeachers();
 
             $fotoPath = $lockedGuru->foto;
+            $oldFotoToDelete = null;
             if ($foto) {
                 $ext = strtolower($foto->getClientOriginalExtension() ?: 'jpg');
                 $safeExt = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
                 $newPath = $foto->storeAs('foto-profil/gurus', Str::random(32) . '.' . $safeExt, 'public');
 
-                if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://']) && Storage::disk('public')->exists($fotoPath)) {
-                    Storage::disk('public')->delete($fotoPath);
+                if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://'])) {
+                    $oldFotoToDelete = $fotoPath;
                 }
 
                 $fotoPath = $newPath;
                 if ($lockedGuru->user) {
                     $lockedGuru->user->update(['foto_profil' => $newPath]);
                 }
+            }
+
+            if ($canManageTeachers && !$isActive && $lockedGuru->getActiveKelasAmpuan()->isNotEmpty()) {
+                throw new InvalidArgumentException(
+                    'Guru ini masih bertugas sebagai Wali Kelas aktif. Gunakan prosedur nonaktif dengan guru pengganti atau lepaskan penugasan kelas terlebih dahulu.'
+                );
             }
 
             $requiresPendingVerification = $lockedGuru->user
@@ -219,7 +226,6 @@ class GuruManagementService
                 && ($lockedGuru->user->account_status ?? 'active') === 'active';
 
             $attributes = [
-                'nip' => $nip,
                 'nama_lengkap' => trim((string) $data['nama_lengkap']),
                 'jenis_kelamin' => $data['jenis_kelamin'] ?? $lockedGuru->jenis_kelamin,
                 'tempat_lahir' => trim((string) ($data['tempat_lahir'] ?? '')) ?: null,
@@ -228,11 +234,12 @@ class GuruManagementService
                 'no_telepon' => $noTelp,
                 'no_hp' => $noTelp,
                 'alamat' => trim((string) ($data['alamat'] ?? '')) ?: null,
-                'tanggal_mulai_mengajar' => !empty($data['tanggal_mulai_mengajar']) ? $data['tanggal_mulai_mengajar'] : null,
                 'foto' => $fotoPath,
             ];
 
             if ($canManageTeachers) {
+                $attributes['nip'] = $nip;
+                $attributes['tanggal_mulai_mengajar'] = !empty($data['tanggal_mulai_mengajar']) ? $data['tanggal_mulai_mengajar'] : null;
                 $attributes['jabatan'] = trim((string) ($data['jabatan'] ?? $lockedGuru->jabatan ?? 'Guru Kelas'));
                 $attributes['status'] = $status;
                 $attributes['is_active'] = $isActive;
@@ -247,6 +254,14 @@ class GuruManagementService
             }
 
             $lockedGuru->update($attributes);
+
+            if ($oldFotoToDelete !== null) {
+                DB::afterCommit(static function () use ($oldFotoToDelete) {
+                    if (Storage::disk('public')->exists($oldFotoToDelete)) {
+                        Storage::disk('public')->delete($oldFotoToDelete);
+                    }
+                });
+            }
 
             // Tangani perubahan akun User secara aman tanpa mengubah password
             if ($lockedGuru->user) {
@@ -279,14 +294,38 @@ class GuruManagementService
                 $user->save();
             }
 
-            if ($canManageTeachers && !empty($data['wali_kelas_id']) && !empty($data['tahun_ajaran_id']) && $isActive) {
-                $this->assignWaliKelasInTransaction(
-                    $lockedGuru,
-                    (int) $data['wali_kelas_id'],
-                    (int) $data['tahun_ajaran_id'],
-                    'Pembaruan penugasan wali kelas melalui edit data guru',
-                    $actor
-                );
+            if ($canManageTeachers && array_key_exists('wali_kelas_id', $data) && !empty($data['tahun_ajaran_id'])) {
+                $newWaliKelasId = !empty($data['wali_kelas_id']) ? (int) $data['wali_kelas_id'] : null;
+                $taId = (int) $data['tahun_ajaran_id'];
+
+                $previousClasses = Kelas::where('wali_kelas_id', $lockedGuru->id)
+                    ->where('tahun_ajaran_id', $taId)
+                    ->when($newWaliKelasId, fn ($q) => $q->where('id', '!=', $newWaliKelasId))
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($previousClasses as $prevCls) {
+                    $prevCls->update(['wali_kelas_id' => null]);
+                    RiwayatMengajarGuru::where('guru_id', $lockedGuru->id)
+                        ->where('kelas_id', $prevCls->id)
+                        ->where('tahun_ajaran_id', $taId)
+                        ->where('status', 'aktif')
+                        ->update([
+                            'status' => 'selesai',
+                            'tanggal_selesai' => now()->toDateString(),
+                            'catatan' => $newWaliKelasId ? 'Dipindahkan ke rombel lain' : 'Penugasan wali kelas dilepaskan',
+                        ]);
+                }
+
+                if ($newWaliKelasId && $isActive) {
+                    $this->assignWaliKelasInTransaction(
+                        $lockedGuru,
+                        $newWaliKelasId,
+                        $taId,
+                        'Pembaruan penugasan wali kelas melalui edit data guru',
+                        $actor
+                    );
+                }
             }
 
             $changes = [];

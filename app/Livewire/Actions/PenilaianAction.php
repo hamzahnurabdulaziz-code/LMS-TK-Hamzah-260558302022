@@ -59,13 +59,14 @@ class PenilaianAction
                     ->orderByDesc('id')
                     ->get()
                     ->groupBy('siswa_id')
-                    ->map(fn ($rows) => $rows->first());
+                    ->map(fn ($rows) => $rows->firstWhere('kelas_id', $kegiatan->kelas_id) ?? $rows->first());
 
             $existingMap = empty($requestedIds)
                 ? collect()
                 : PenilaianSiswa::whereIn('siswa_id', $requestedIds)
                     ->where('kegiatan_id', $kegiatan->id)
                     ->where('tanggal_penilaian', $tanggal)
+                    ->lockForUpdate()
                     ->get()
                     ->keyBy('siswa_id');
 

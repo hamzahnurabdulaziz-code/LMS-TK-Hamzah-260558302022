@@ -19,6 +19,20 @@ class SchoolSetting extends Model
         'updated_by',
     ];
 
+    /** @var array<string, mixed>|null */
+    protected static ?array $memoryCache = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::clearMemoryCache());
+        static::deleted(fn () => static::clearMemoryCache());
+    }
+
+    public static function clearMemoryCache(): void
+    {
+        static::$memoryCache = null;
+    }
+
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
@@ -26,13 +40,24 @@ class SchoolSetting extends Model
 
     public static function getValue(string $key, mixed $default = null): mixed
     {
-        $row = static::where('key', $key)->first();
-        return $row ? $row->value : $default;
+        if (static::$memoryCache === null) {
+            try {
+                static::$memoryCache = static::pluck('value', 'key')->all();
+            } catch (\Throwable) {
+                return $default;
+            }
+        }
+
+        if (array_key_exists($key, static::$memoryCache) && static::$memoryCache[$key] !== null) {
+            return static::$memoryCache[$key];
+        }
+
+        return $default;
     }
 
     public static function setValue(string $key, mixed $value, string $group = 'general', ?int $userId = null): self
     {
-        return static::updateOrCreate(
+        $record = static::updateOrCreate(
             ['key' => $key],
             [
                 'value' => $value === null ? null : (string) $value,
@@ -40,5 +65,8 @@ class SchoolSetting extends Model
                 'updated_by' => $userId,
             ]
         );
+        static::clearMemoryCache();
+
+        return $record;
     }
 }

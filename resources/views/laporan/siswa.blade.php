@@ -4,7 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Data Peserta Didik - TKIT Al-Kautsar</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        @php($fallbackCss = glob(public_path('build/assets/app-*.css'))[0] ?? null)
+        @if($fallbackCss)
+            <link rel="stylesheet" href="{{ asset('build/assets/' . basename($fallbackCss)) }}">
+        @endif
+    @endif
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -73,7 +80,7 @@
                         </td>
                         <td class="border border-slate-300 p-2">{{ $s->kelasModel->nama_kelas ?? ($s->kelas ?? '-') }}</td>
                         <td class="border border-slate-300 p-2">{{ $s->nama_ayah ?? $s->nama_ibu ?? '-' }}</td>
-                        <td class="border border-slate-300 p-2">{{ $s->no_telepon_orang_tua ?? '-' }}</td>
+                        <td class="border border-slate-300 p-2">{{ $s->no_hp_orang_tua ?: ($s->no_telepon_orang_tua ?? '-') }}</td>
                         <td class="border border-slate-300 p-2 text-center capitalize font-semibold text-emerald-700">
                             {{ $s->status }}
                         </td>

@@ -4,7 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laporan Observasi Perkembangan Santri - TKIT Al-Kautsar</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        @php($fallbackCss = glob(public_path('build/assets/app-*.css'))[0] ?? null)
+        @if($fallbackCss)
+            <link rel="stylesheet" href="{{ asset('build/assets/' . basename($fallbackCss)) }}">
+        @endif
+    @endif
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -43,17 +50,17 @@
                 LEMBAR REKAPITULASI CAPAIAN PERKEMBANGAN SANTRI
             </h2>
             <p class="text-xs text-slate-500 mt-1">
-                Semester Ganjil • Tahun Ajaran {{ \App\Models\TahunAjaran::active()?->nama ?? config('school.tahun_ajaran_default', '2026/2027') }} • Tanggal Cetak: {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}
+                {{ \Carbon\Carbon::now()->month >= 7 ? 'Semester 1 (Ganjil)' : 'Semester 2 (Genap)' }} • Tahun Ajaran {{ \App\Models\TahunAjaran::active()?->nama ?? config('school.tahun_ajaran_default', '2026/2027') }} • Tanggal Cetak: {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}
             </p>
         </div>
 
         <div class="space-y-4">
             @forelse($perkembangans as $idx => $p)
-                <div class="p-4 rounded-xl border border-slate-300 page-break-inside-avoid">
+                <div class="p-4 rounded-xl border border-slate-300 break-inside-avoid">
                     <div class="flex items-center justify-between pb-2 border-b border-slate-200 mb-2">
                         <div>
-                            <span class="font-bold text-slate-900 text-sm">{{ $p->siswa->nama_lengkap ?? 'Santri' }}</span>
-                            <span class="text-slate-500 text-xs">({{ $p->siswa->kelasModel->nama_kelas ?? $p->siswa->kelas }} • NIS: {{ $p->siswa->nis }})</span>
+                            <span class="font-bold text-slate-900 text-sm">{{ $p->siswa?->nama_lengkap ?? 'Santri' }}</span>
+                            <span class="text-slate-500 text-xs">({{ $p->siswa?->kelasModel?->nama_kelas ?? ($p->siswa?->kelas ?? '-') }} • NIS: {{ $p->siswa?->nis ?? '-' }})</span>
                         </div>
                         <div class="text-right">
                             <span class="inline-block px-2 py-0.5 rounded font-bold text-[11px] bg-slate-100 border border-slate-300">
@@ -76,7 +83,7 @@
                     @endif
 
                     <div class="mt-2 text-[10px] text-slate-400 text-right">
-                        Guru Pengamat: {{ $p->guru->nama_lengkap ?? 'Ustadzah Pembimbing' }}
+                        Guru Pengamat: {{ $p->guru?->nama_lengkap ?? 'Ustadzah Pembimbing' }}
                     </div>
                 </div>
             @empty

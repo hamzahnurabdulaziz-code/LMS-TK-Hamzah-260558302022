@@ -64,6 +64,15 @@ class Create extends Component
             'foto_profil.max' => 'Ukuran foto profil santri maksimal 2 MB.',
         ]);
 
+        $targetKelasId = !empty($this->kelas_id) ? (int) $this->kelas_id : null;
+        \Illuminate\Support\Facades\Gate::authorize('create', [Siswa::class, $targetKelasId]);
+
+        $kls = $targetKelasId ? Kelas::findOrFail($targetKelasId) : null;
+        if ($kls && $kls->status !== 'aktif') {
+            $this->addError('kelas_id', 'Santri hanya dapat ditempatkan pada rombel/kelas berstatus aktif.');
+            return;
+        }
+
         $fotoPath = null;
         $uploaded = $this->foto_profil ?? $this->foto;
         if ($uploaded) {
@@ -71,50 +80,47 @@ class Create extends Component
             $fotoPath = $uploaded->storeAs('foto-profil/siswas', $filename, 'public');
         }
 
-        $namaKelas = null;
-        $tahunAjaran = null;
-        if (!empty($this->kelas_id)) {
-            $kls = Kelas::find($this->kelas_id);
-            if ($kls) {
-                $namaKelas = $kls->nama_kelas;
-                $tahunAjaran = $kls->tahun_ajaran;
-            }
-        }
+        $namaKelas = $kls?->nama_kelas;
+        $tahunAjaran = $kls?->tahun_ajaran;
 
-        $siswa = Siswa::create([
-            'nis' => $this->nis,
-            'nik' => $this->nik ?: null,
-            'nama_lengkap' => $this->nama_lengkap,
-            'nama_panggilan' => $this->nama_panggilan ?: null,
-            'jenis_kelamin' => $this->jenis_kelamin,
-            'tempat_lahir' => $this->tempat_lahir ?: null,
-            'tanggal_lahir' => $this->tanggal_lahir ?: null,
-            'agama' => $this->agama,
-            'alamat' => $this->alamat ?: null,
-            'nama_ayah' => $this->nama_ayah ?: null,
-            'nama_ibu' => $this->nama_ibu ?: null,
-            'nama_wali' => $this->nama_wali ?: null,
-            'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
-            'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: null,
-            'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
-            'kelas_id' => $this->kelas_id ?: null,
-            'kelas' => $namaKelas,
-            'tahun_ajaran' => $tahunAjaran,
-            'status' => $this->status,
-            'foto' => $fotoPath,
-            'foto_profil' => $fotoPath,
-        ]);
-
-        if ($siswa->kelas_id) {
-            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
-            SiswaKelas::firstOrCreate([
-                'siswa_id' => $siswa->id,
-                'kelas_id' => $siswa->kelas_id,
-                'tahun_ajaran_id' => $ta?->id,
-            ], [
-                'status' => 'aktif',
+        $siswa = \Illuminate\Support\Facades\DB::transaction(function () use ($fotoPath, $kls, $namaKelas, $tahunAjaran) {
+            $siswa = Siswa::create([
+                'nis' => $this->nis,
+                'nik' => $this->nik ?: null,
+                'nama_lengkap' => $this->nama_lengkap,
+                'nama_panggilan' => $this->nama_panggilan ?: null,
+                'jenis_kelamin' => $this->jenis_kelamin,
+                'tempat_lahir' => $this->tempat_lahir ?: null,
+                'tanggal_lahir' => $this->tanggal_lahir ?: null,
+                'agama' => $this->agama,
+                'alamat' => $this->alamat ?: null,
+                'nama_ayah' => $this->nama_ayah ?: null,
+                'nama_ibu' => $this->nama_ibu ?: null,
+                'nama_wali' => $this->nama_wali ?: null,
+                'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
+                'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: ($this->no_hp_orang_tua ?: null),
+                'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
+                'kelas_id' => $this->kelas_id ?: null,
+                'kelas' => $namaKelas,
+                'tahun_ajaran' => $tahunAjaran,
+                'status' => $this->status,
+                'foto' => $fotoPath,
+                'foto_profil' => $fotoPath,
             ]);
-        }
+
+            if ($siswa->kelas_id) {
+                $taId = $kls?->tahun_ajaran_id ?? (TahunAjaran::active() ?? TahunAjaran::latest()->first())?->id;
+                SiswaKelas::firstOrCreate([
+                    'siswa_id' => $siswa->id,
+                    'kelas_id' => $siswa->kelas_id,
+                    'tahun_ajaran_id' => $taId,
+                ], [
+                    'status' => $siswa->status === 'aktif' ? 'aktif' : ($siswa->status === 'lulus' ? 'lulus' : 'pindah'),
+                ]);
+            }
+
+            return $siswa;
+        });
 
         AuditLog::log('create', 'siswas', $siswa->id, "Tambah data santri baru: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
 
@@ -124,9 +130,14 @@ class Create extends Component
 
     public function render()
     {
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $kelasQuery = Kelas::where('status', 'aktif')->orderBy('nama_kelas');
+        if ($user && !$user->isAdmin() && $user->guru) {
+            $kelasQuery->where('wali_kelas_id', $user->guru->id);
+        }
+
         return view('livewire.siswa.create', [
-            'kelasList' => $kelasList,
+            'kelasList' => $kelasQuery->get(),
         ]);
     }
 }

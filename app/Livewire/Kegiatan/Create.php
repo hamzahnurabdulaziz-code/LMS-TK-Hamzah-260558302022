@@ -32,7 +32,8 @@ class Create extends Component
         $taAktif = TahunAjaran::active() ?? TahunAjaran::latest()->first();
         $this->tahunAjaranId = (string) ($taAktif?->id ?? '');
 
-        $firstKelas = Kelas::orderBy('nama_kelas')->first();
+        $firstKelas = Kelas::where('wali_kelas_id', $user->guru->id)->orderBy('nama_kelas')->first()
+            ?? Kelas::orderBy('nama_kelas')->first();
         $this->kelasId = (string) ($firstKelas?->id ?? '');
 
         $firstKategori = KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->first();
@@ -41,18 +42,19 @@ class Create extends Component
 
     public function save()
     {
-        Gate::authorize('create', Kegiatan::class);
-
         $this->validate([
             'namaKegiatan' => 'required|string|max:150',
             'kategoriKegiatanId' => 'required|exists:kategori_kegiatans,id',
             'kelasId' => 'required|exists:kelas,id',
             'tahunAjaranId' => 'required|exists:tahun_ajarans,id',
-            'semester' => 'required|in:1,2',
+            'semester' => 'required|in:1,2,ganjil,genap',
             'status' => 'required|in:aktif,nonaktif',
             'deskripsi' => 'nullable|string',
             'indikatorPenilaian' => 'nullable|string',
         ]);
+
+        $targetKelas = Kelas::findOrFail($this->kelasId);
+        Gate::authorize('create', [Kegiatan::class, $targetKelas]);
 
         $user = \Illuminate\Support\Facades\Auth::user();
         $kegiatan = Kegiatan::create([
@@ -61,7 +63,7 @@ class Create extends Component
             'kategori_kegiatan_id' => $this->kategoriKegiatanId,
             'kelas_id' => $this->kelasId,
             'tahun_ajaran_id' => $this->tahunAjaranId,
-            'semester' => (int) $this->semester,
+            'semester' => \App\Models\RaporSiswa::normalizeSemester($this->semester),
             'status' => $this->status,
             'deskripsi' => $this->deskripsi ?: null,
             'indikator_penilaian' => $this->indikatorPenilaian ?: null,
@@ -75,9 +77,11 @@ class Create extends Component
 
     public function render()
     {
+        $guruId = \Illuminate\Support\Facades\Auth::user()?->guru?->id;
+
         return view('livewire.kegiatan.create', [
             'kategoris' => KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get(),
-            'kelasList' => Kelas::orderBy('nama_kelas')->get(),
+            'kelasList' => Kelas::when($guruId, fn ($q) => $q->where('wali_kelas_id', $guruId))->orderBy('nama_kelas')->get(),
             'tahunAjarans' => TahunAjaran::orderByDesc('nama')->get(),
             'taAktif' => TahunAjaran::active(),
         ]);

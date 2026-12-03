@@ -161,7 +161,7 @@
                 </div>
             </div>
         @empty
-            <div class="col-span-2">
+            <div class="col-span-full">
                 <x-empty-states.empty
                     icon="🏫"
                     title="Kelas Tidak Ditemukan"

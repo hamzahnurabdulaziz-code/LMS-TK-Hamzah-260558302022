@@ -6,7 +6,7 @@
     <form wire:submit="confirmPassword" class="space-y-4">
         @csrf
         <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                 Kata Sandi <span class="text-rose-500">*</span>
             </label>
             <x-forms.password-input

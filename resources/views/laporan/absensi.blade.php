@@ -4,7 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Rekapitulasi Presensi Kehadiran Siswa - TKIT Al-Kautsar</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        @php($fallbackCss = glob(public_path('build/assets/app-*.css'))[0] ?? null)
+        @if($fallbackCss)
+            <link rel="stylesheet" href="{{ asset('build/assets/' . basename($fallbackCss)) }}">
+        @endif
+    @endif
     <style>
         @media print {
             .no-print { display: none !important; }

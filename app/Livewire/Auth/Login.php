@@ -34,6 +34,18 @@ class Login extends Component
             ]);
         }
 
+        $loggedInUser = Auth::user();
+        if ($loggedInUser && !$loggedInUser->isAccountActive()) {
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun Anda berstatus nonaktif atau belum diaktifkan. Silakan hubungi Administrator.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
 
         session()->regenerate();

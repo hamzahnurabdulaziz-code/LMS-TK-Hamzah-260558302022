@@ -37,18 +37,21 @@ class Edit extends Component
             'tanggalSelesai' => 'nullable|date|after_or_equal:tanggalMulai',
         ]);
 
-        if ($this->tahunAjaran->status === 'aktif' && $this->status !== 'aktif') {
-            $otherActiveExists = TahunAjaran::where('status', 'aktif')
-                ->where('id', '!=', $this->tahunAjaran->id)
-                ->exists();
-            if (!$otherActiveExists) {
-                $this->addError('status', 'Tidak dapat menonaktifkan satu-satunya Tahun Ajaran aktif. Aktifkan Tahun Ajaran lain terlebih dahulu.');
-                return;
-            }
-        }
-
-        \Illuminate\Support\Facades\DB::transaction(function () {
+        $deactivatingError = false;
+        \Illuminate\Support\Facades\DB::transaction(function () use (&$deactivatingError) {
             $locked = TahunAjaran::lockForUpdate()->findOrFail($this->tahunAjaran->id);
+
+            if ($locked->status === 'aktif' && $this->status !== 'aktif') {
+                $otherActiveExists = TahunAjaran::where('status', 'aktif')
+                    ->where('id', '!=', $locked->id)
+                    ->lockForUpdate()
+                    ->exists();
+                if (!$otherActiveExists) {
+                    $deactivatingError = true;
+                    return;
+                }
+            }
+
             if ($this->status === 'aktif' && $locked->status !== 'aktif') {
                 TahunAjaran::where('status', 'aktif')->where('id', '!=', $locked->id)->update(['status' => 'arsip']);
             }
@@ -61,6 +64,11 @@ class Edit extends Component
             ]);
             $this->tahunAjaran = $locked;
         });
+
+        if ($deactivatingError) {
+            $this->addError('status', 'Tidak dapat menonaktifkan satu-satunya Tahun Ajaran aktif. Aktifkan Tahun Ajaran lain terlebih dahulu.');
+            return;
+        }
 
         \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
         AuditLog::log('update', 'tahun_ajarans', $this->tahunAjaran->id, "Memperbarui tahun ajaran: {$this->nama}");

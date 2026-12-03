@@ -43,6 +43,8 @@ class Edit extends Component
 
     public function mount(Siswa $siswa): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('update', $siswa);
+
         $this->siswaId = $siswa->id;
         $this->nis = (string) $siswa->nis;
         $this->nik = (string) ($siswa->nik ?? '');
@@ -57,8 +59,8 @@ class Edit extends Component
         $this->nama_ibu = (string) ($siswa->nama_ibu ?? '');
         $this->nama_wali = (string) ($siswa->nama_wali ?? '');
         $this->nama_orang_tua = (string) ($siswa->nama_orang_tua ?? '');
-        $this->no_telepon_orang_tua = (string) ($siswa->no_telepon_orang_tua ?? '');
-        $this->no_hp_orang_tua = (string) ($siswa->no_hp_orang_tua ?? '');
+        $this->no_telepon_orang_tua = (string) ($siswa->no_telepon_orang_tua ?? ($siswa->no_hp_orang_tua ?? ''));
+        $this->no_hp_orang_tua = (string) ($siswa->no_hp_orang_tua ?? ($siswa->no_telepon_orang_tua ?? ''));
         $this->kelas_id = $siswa->kelas_id ? (string) $siswa->kelas_id : '';
         $this->status = (string) $siswa->status;
         $this->existingFoto = $siswa->foto_profil ?: $siswa->foto;
@@ -66,12 +68,13 @@ class Edit extends Component
 
     public function update()
     {
-        $siswa = Siswa::findOrFail($this->siswaId);
+        $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
 
         $this->validate([
             'nis' => ['required', 'string', 'max:50', Rule::unique('siswas', 'nis')->ignore($siswa->id)],
             'nik' => ['nullable', 'string', 'max:50', Rule::unique('siswas', 'nik')->ignore($siswa->id)],
             'nama_lengkap' => ['required', 'string', 'max:255'],
+            'nama_panggilan' => ['nullable', 'string', 'max:100'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
             'tanggal_lahir' => ['nullable', 'date'],
@@ -94,50 +97,57 @@ class Edit extends Component
             'foto_profil.max' => 'Ukuran foto profil santri maksimal 2 MB.',
         ]);
 
+        $targetKelasId = !empty($this->kelas_id) ? (int) $this->kelas_id : null;
+        \Illuminate\Support\Facades\Gate::authorize('update', [$siswa, $targetKelasId]);
+
         $fotoPath = $siswa->foto_profil ?: $siswa->foto;
+        $oldFotoToDelete = null;
         $uploaded = $this->foto_profil ?? $this->foto;
         if ($uploaded) {
             $filename = Str::random(32) . '.jpg';
             $newPath = $uploaded->storeAs('foto-profil/siswas', $filename, 'public');
-
-            if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://']) && Storage::disk('public')->exists($fotoPath)) {
-                Storage::disk('public')->delete($fotoPath);
+            if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://'])) {
+                $oldFotoToDelete = $fotoPath;
             }
-
             $fotoPath = $newPath;
         }
 
         $namaKelas = null;
         $tahunAjaran = $siswa->tahun_ajaran;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, $fotoPath, &$namaKelas, &$tahunAjaran) {
-            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, $fotoPath, $oldFotoToDelete, &$namaKelas, &$tahunAjaran) {
+            $defaultTaId = (TahunAjaran::active() ?? TahunAjaran::latest()->first())?->id;
 
             if (!empty($this->kelas_id)) {
-                $kls = Kelas::find($this->kelas_id);
-                if ($kls) {
-                    $namaKelas = $kls->nama_kelas;
-                    $tahunAjaran = $kls->tahun_ajaran ?: $tahunAjaran;
-                }
+                $kls = Kelas::findOrFail($this->kelas_id);
+                $namaKelas = $kls->nama_kelas;
+                $tahunAjaran = $kls->tahun_ajaran ?: $tahunAjaran;
+                $taId = $kls->tahun_ajaran_id ?? $defaultTaId;
 
                 SiswaKelas::where('siswa_id', $siswa->id)
                     ->where('status', 'aktif')
                     ->where('kelas_id', '!=', (int) $this->kelas_id)
-                    ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
+                    ->when($taId, fn ($q) => $q->where('tahun_ajaran_id', $taId))
                     ->update(['status' => 'pindah']);
 
+                $skStatus = $this->status === 'aktif' ? 'aktif' : ($this->status === 'lulus' ? 'lulus' : 'pindah');
                 SiswaKelas::updateOrCreate([
                     'siswa_id' => $siswa->id,
                     'kelas_id' => (int) $this->kelas_id,
-                    'tahun_ajaran_id' => $ta?->id,
+                    'tahun_ajaran_id' => $taId,
                 ], [
-                    'status' => 'aktif',
+                    'status' => $skStatus,
                 ]);
             } else {
                 SiswaKelas::where('siswa_id', $siswa->id)
                     ->where('status', 'aktif')
-                    ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
-                    ->update(['status' => 'pindah']);
+                    ->update(['status' => $this->status === 'lulus' ? 'lulus' : 'pindah']);
+            }
+
+            if ($this->status !== 'aktif') {
+                SiswaKelas::where('siswa_id', $siswa->id)
+                    ->where('status', 'aktif')
+                    ->update(['status' => $this->status === 'lulus' ? 'lulus' : 'pindah']);
             }
 
             $siswa->update([
@@ -154,7 +164,7 @@ class Edit extends Component
                 'nama_ibu' => $this->nama_ibu ?: null,
                 'nama_wali' => $this->nama_wali ?: null,
                 'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
-                'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: null,
+                'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: ($this->no_hp_orang_tua ?: null),
                 'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
                 'kelas_id' => $this->kelas_id ?: null,
                 'kelas' => $namaKelas,
@@ -163,6 +173,14 @@ class Edit extends Component
                 'foto' => $fotoPath,
                 'foto_profil' => $fotoPath,
             ]);
+
+            if ($oldFotoToDelete) {
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($oldFotoToDelete) {
+                    if (Storage::disk('public')->exists($oldFotoToDelete)) {
+                        Storage::disk('public')->delete($oldFotoToDelete);
+                    }
+                });
+            }
         });
 
         AuditLog::log('update', 'siswas', $siswa->id, "Perbarui data santri: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
@@ -173,12 +191,15 @@ class Edit extends Component
 
     public function render()
     {
-        $siswa = Siswa::findOrFail($this->siswaId);
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($user && !$user->isAdmin() && $user->guru) {
+            $kelasQuery->where('wali_kelas_id', $user->guru->id);
+        }
 
         return view('livewire.siswa.edit', [
-            'siswa' => $siswa,
-            'kelasList' => $kelasList,
+            'siswa' => Siswa::findOrFail($this->siswaId),
+            'kelasList' => $kelasQuery->get(),
         ]);
     }
 }

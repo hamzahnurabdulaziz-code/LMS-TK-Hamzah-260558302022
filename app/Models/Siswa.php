@@ -62,6 +62,7 @@ class Siswa extends Model
         'nis',
         'nik',
         'nama_lengkap',
+        'nama_panggilan',
         'jenis_kelamin',
         'tempat_lahir',
         'tanggal_lahir',
@@ -205,10 +206,11 @@ class Siswa extends Model
             || $this->absensis()->exists()
             || $this->penilaians()->exists()
             || $this->perkembangans()->exists()
+            || $this->invites()->exists()
         ) {
             return [
                 'can_delete' => false,
-                'reason' => "Santri {$this->nama_lengkap} memiliki riwayat rapor, presensi, penilaian, atau perkembangan sehingga tidak boleh dihapus permanen. Ubah status menjadi Lulus/Pindah/Keluar.",
+                'reason' => "Santri {$this->nama_lengkap} memiliki riwayat rapor, presensi, penilaian, perkembangan, atau undangan wali sehingga tidak boleh dihapus permanen. Ubah status menjadi Lulus/Pindah/Keluar.",
             ];
         }
 
@@ -216,6 +218,11 @@ class Siswa extends Model
             'can_delete' => true,
             'reason' => 'Data santri tidak memiliki riwayat akademik dan aman dihapus.',
         ];
+    }
+
+    public function invites()
+    {
+        return $this->hasMany(SiswaInvite::class, 'siswa_id');
     }
 
     public function kelasModel()

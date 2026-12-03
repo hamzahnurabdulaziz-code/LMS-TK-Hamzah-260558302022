@@ -19,12 +19,6 @@
                         <span>✨</span>
                         <span>Surat Izin AI</span>
                     </a>
-                    <button type="button"
-                            onclick="document.getElementById('modalIzin').classList.remove('hidden')"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white text-xs font-bold shadow-md hover:from-emerald-700 hover:to-teal-800 transition">
-                        <span>📝</span>
-                        <span>Kirim Cepat</span>
-                    </button>
                 </div>
             @endif
         </div>

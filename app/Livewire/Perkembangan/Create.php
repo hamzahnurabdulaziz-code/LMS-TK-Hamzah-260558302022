@@ -47,10 +47,13 @@ class Create extends Component
 
         $guruIdToSave = Auth::user()?->isAdmin()
             ? ($this->guruId ?: (Auth::user()?->guru?->id ?? Guru::first()?->id))
-            : (Auth::user()?->guru?->id ?? $this->guruId ?? Guru::first()?->id);
+            : Auth::user()?->guru?->id;
+
+        $sk = \App\Models\SiswaKelas::where('siswa_id', $this->siswaId)->where('status', 'aktif')->latest()->first();
 
         $perkembangan = PerkembanganSiswa::create([
             'siswa_id' => $this->siswaId,
+            'siswa_kelas_id' => $sk?->id,
             'guru_id' => $guruIdToSave,
             'tanggal' => $this->tanggal,
             'aspek_perkembangan' => $this->aspekPerkembangan,
@@ -68,7 +71,7 @@ class Create extends Component
     {
         return view('livewire.perkembangan.create', [
             'siswas' => Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas')->orderBy('nama_lengkap')->get(),
-            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip'])->orderBy('nama_lengkap')->get(),
+            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip', 'jabatan'])->orderBy('nama_lengkap')->get(),
         ]);
     }
 }

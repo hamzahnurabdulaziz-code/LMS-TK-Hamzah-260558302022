@@ -1,10 +1,16 @@
 <?php
 
 return [
+    'yayasan' => env('SCHOOL_FOUNDATION', 'Yayasan Pendidikan Islam Al-Kautsar'),
     'nama' => env('SCHOOL_NAME', 'TKIT Al-Kautsar Kabupaten Bekasi'),
+    'nama_lengkap' => env('SCHOOL_FULL_NAME', 'Taman Kanak-Kanak Islam Terpadu (TKIT) Al-Kautsar'),
     'alamat' => env('SCHOOL_ADDRESS', 'Kabupaten Bekasi, Jawa Barat'),
+    'kota' => env('SCHOOL_CITY', 'Bekasi'),
     'email' => env('SCHOOL_EMAIL', 'info@tkit-alkautsar.sch.id'),
     'telepon' => env('SCHOOL_PHONE', '(021) 8832-1234'),
+    'nss' => env('SCHOOL_NSS', '-'),
+    'npsn' => env('SCHOOL_NPSN', '-'),
     'kepala_sekolah' => env('SCHOOL_PRINCIPAL_NAME', 'Hj. Siti Aminah, S.Pd.I'),
     'nip_kepala_sekolah' => env('SCHOOL_PRINCIPAL_NIP', '19780512 200312 2 001'),
+    'tahun_ajaran_default' => env('SCHOOL_DEFAULT_TA', '2026/2027'),
 ];

@@ -37,6 +37,11 @@ class WaliMuridAction
         }
 
         $siswa = Siswa::with('kelasModel.waliKelas')->findOrFail($validated['siswa_id']);
+        $tglParsed = Carbon::parse($validated['tanggal'])->toDateString();
+        if (RaporSiswa::isDateLockedByPublishedRapor($siswa->id, $tglParsed)) {
+            return redirect()->back()->with('error', 'Tanggal presensi sudah terkunci pada Rapor resmi yang telah diterbitkan. Hubungi wali kelas untuk koreksi resmi.');
+        }
+
         $tglFormatted = Carbon::parse($validated['tanggal'])->translatedFormat('l, d F Y');
         $label = $validated['status_hadir'] === 'izin' ? 'Izin' : 'Sakit';
 
@@ -151,12 +156,12 @@ class WaliMuridAction
     public function raporDetail(RaporSiswa $rapor)
     {
         $user = Auth::user();
+        $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $isParent = $rapor->siswa && $rapor->siswa->walis->contains('user_id', $user->id);
         if (!$rapor->isPublished() || (!$user->isAdmin() && !$isParent)) {
             abort(403, 'Akses ditolak: Anda tidak berwenang melihat dokumen rapor ini.');
         }
 
-        $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $siswa = $rapor->siswa;
         $this->hydrateSnapshotAttributes($rapor);
 
@@ -168,12 +173,12 @@ class WaliMuridAction
     public function raporPrint(RaporSiswa $rapor)
     {
         $user = Auth::user();
+        $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $isParent = $rapor->siswa && $rapor->siswa->walis->contains('user_id', $user->id);
         if (!$rapor->isPublished() || (!$user->isAdmin() && !$isParent)) {
             abort(403, 'Akses ditolak: Anda tidak berwenang mencetak dokumen rapor ini.');
         }
 
-        $rapor->load(['siswa.walis', 'kelas.waliKelas', 'tahunAjaran']);
         $siswa = $rapor->siswa;
         $this->hydrateSnapshotAttributes($rapor);
 

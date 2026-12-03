@@ -18,6 +18,7 @@ class AbsensiRealtime extends Component
     public string $search = '';
 
     // Status map: [siswa_id => ['status' => 'hadir', 'keterangan' => '...']]
+    #[\Livewire\Attributes\Locked]
     public array $kehadiran = [];
 
     // Real-time flash toast
@@ -79,6 +80,19 @@ class AbsensiRealtime extends Component
     /**
      * Ubah status kehadiran siswa secara real-time dan simpan langsung ke database.
      */
+    private function authorizeStudentAccess(int $siswaId): Siswa
+    {
+        $siswa = Siswa::with(['kelasModel', 'walis'])->findOrFail($siswaId);
+        $user = Auth::user();
+        if ($user && !$user->isAdmin()) {
+            if (!$user->guru || (int) ($siswa->kelasModel?->wali_kelas_id ?? 0) !== (int) $user->guru->id) {
+                abort(403, 'Anda hanya berwenang mengelola presensi santri pada kelas yang Anda ampu.');
+            }
+        }
+
+        return $siswa;
+    }
+
     public function setStatus(int $siswaId, string $status)
     {
         $validStatuses = ['hadir', 'izin', 'sakit', 'alpa'];
@@ -86,25 +100,31 @@ class AbsensiRealtime extends Component
             return;
         }
 
-        $ket = $this->kehadiran[$siswaId]['keterangan'] ?? '';
+        $siswa = $this->authorizeStudentAccess($siswaId);
+        $guruId = Auth::user()?->guru?->id;
+        $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+        $ket = trim((string) ($this->kehadiran[$siswaId]['keterangan'] ?? ''));
 
         $this->kehadiran[$siswaId]['status'] = $status;
 
-        $absensi = Absensi::updateOrCreate(
-            [
-                'siswa_id' => $siswaId,
-                'tanggal' => $this->tanggal,
-            ],
-            [
-                'status_hadir' => $status,
-                'keterangan' => $ket,
-            ]
-        );
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $status, $ket, $guruId, $sk) {
+            Absensi::updateOrCreate(
+                [
+                    'siswa_id' => $siswaId,
+                    'tanggal' => $this->tanggal,
+                ],
+                [
+                    'siswa_kelas_id' => $sk?->id,
+                    'guru_id' => $guruId,
+                    'status_hadir' => $status,
+                    'keterangan' => $ket,
+                ]
+            );
+        });
 
         // Jika siswa ditandai Alpha atau Sakit, kirim notifikasi ke wali murid
         if (in_array($status, ['alpa', 'sakit'])) {
-            $siswa = Siswa::with('walis')->find($siswaId);
-            if ($siswa && $siswa->walis->isNotEmpty()) {
+            if ($siswa->walis->isNotEmpty()) {
                 $statusLabel = $status === 'alpa' ? 'Alpha (Tanpa Keterangan)' : 'Sakit';
                 foreach ($siswa->walis as $wali) {
                     Notifikasi::create([
@@ -125,22 +145,30 @@ class AbsensiRealtime extends Component
     /**
      * Simpan keterangan saat kehilangan fokus (wire:model.blur).
      */
-    public function saveKeterangan(int $siswaId)
+    public function saveKeterangan(int $siswaId, ?string $keterangan = null)
     {
+        $this->authorizeStudentAccess($siswaId);
         $status = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
-        $ket = trim($this->kehadiran[$siswaId]['keterangan'] ?? '');
+        $ket = mb_substr(trim((string) ($keterangan ?? ($this->kehadiran[$siswaId]['keterangan'] ?? ''))), 0, 255);
+        $guruId = Auth::user()?->guru?->id;
+        $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
 
-        Absensi::updateOrCreate(
-            [
-                'siswa_id' => $siswaId,
-                'tanggal' => $this->tanggal,
-            ],
-            [
-                'status_hadir' => $status,
-                'keterangan' => $ket,
-            ]
-        );
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $status, $ket, $guruId, $sk) {
+            Absensi::updateOrCreate(
+                [
+                    'siswa_id' => $siswaId,
+                    'tanggal' => $this->tanggal,
+                ],
+                [
+                    'siswa_kelas_id' => $sk?->id,
+                    'guru_id' => $guruId,
+                    'status_hadir' => $status,
+                    'keterangan' => $ket,
+                ]
+            );
+        });
 
+        $this->kehadiran[$siswaId]['keterangan'] = $ket;
         $this->lastSavedAt = now()->format('H:i:s');
         $this->toastMessage = "Keterangan diperbarui.";
     }
@@ -150,7 +178,14 @@ class AbsensiRealtime extends Component
      */
     public function setAllHadir()
     {
+        $user = Auth::user();
         $query = Siswa::query()->where('status', 'aktif');
+        if ($user && !$user->isAdmin()) {
+            if (!$user->guru) {
+                abort(403, 'Akun Anda belum terhubung dengan profil Guru yang aktif.');
+            }
+            $query->whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $user->guru->id));
+        }
         if (!empty($this->kelas_id)) {
             $query->where('kelas_id', $this->kelas_id);
         }
@@ -158,8 +193,13 @@ class AbsensiRealtime extends Component
         $siswas = $query->limit(500)->get();
         $siswaIds = $siswas->pluck('id')->all();
         $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
+        $guruId = $user?->guru?->id;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaIds, $tanggalStr) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaIds, $tanggalStr, $guruId) {
+            $activeSk = empty($siswaIds)
+                ? collect()
+                : \App\Models\SiswaKelas::whereIn('siswa_id', $siswaIds)->where('status', 'aktif')->orderByDesc('id')->get()->unique('siswa_id')->keyBy('siswa_id');
+
             $existingMap = empty($siswaIds)
                 ? collect()
                 : Absensi::whereIn('siswa_id', $siswaIds)
@@ -178,15 +218,20 @@ class AbsensiRealtime extends Component
                     continue;
                 }
 
+                $sk = $activeSk->get($sid);
                 $this->kehadiran[$sid]['status'] = 'hadir';
                 if ($existing) {
                     $existing->update([
                         'status_hadir' => 'hadir',
+                        'guru_id' => $guruId ?? $existing->guru_id,
+                        'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
                         'keterangan' => $existing->keterangan ?: 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',
                     ]);
                 } else {
                     $toInsert[] = [
                         'siswa_id' => $sid,
+                        'siswa_kelas_id' => $sk?->id,
+                        'guru_id' => $guruId,
                         'tanggal' => $tanggalStr,
                         'status_hadir' => 'hadir',
                         'keterangan' => 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',

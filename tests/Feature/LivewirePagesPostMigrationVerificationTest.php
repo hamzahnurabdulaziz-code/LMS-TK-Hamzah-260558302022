@@ -294,7 +294,7 @@ class LivewirePagesPostMigrationVerificationTest extends TestCase
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->first();
         $this->actingAs($guruUser);
 
-        $siswa = Siswa::first();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->first();
         $this->assertNotNull($siswa);
 
         $testDate = '2026-11-20';
@@ -340,7 +340,7 @@ class LivewirePagesPostMigrationVerificationTest extends TestCase
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->first();
         $this->actingAs($guruUser);
 
-        $siswa = Siswa::first();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->first();
         $kegiatan = Kegiatan::first();
         $this->assertNotNull($siswa);
         $this->assertNotNull($kegiatan);

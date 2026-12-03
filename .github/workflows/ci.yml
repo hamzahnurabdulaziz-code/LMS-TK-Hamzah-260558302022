@@ -2,7 +2,7 @@ name: CI Pipeline - TKIT Al-Kautsar
 
 on:
   push:
-    branches: [ "main", "fix/audit-100-remediation" ]
+    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
 

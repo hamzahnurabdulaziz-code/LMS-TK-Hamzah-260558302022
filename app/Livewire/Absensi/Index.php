@@ -88,6 +88,34 @@ class Index extends Component
         }
     }
 
+    private function authorizeStudentAccess(int $siswaId): Siswa
+    {
+        $siswa = Siswa::with('kelasModel')->findOrFail($siswaId);
+        $user = Auth::user();
+        if ($user && !$user->isAdmin()) {
+            if (!$user->guru || (int) ($siswa->kelasModel?->wali_kelas_id ?? 0) !== (int) $user->guru->id) {
+                abort(403, 'Anda hanya berwenang mengelola presensi santri pada kelas yang Anda ampu.');
+            }
+        }
+
+        return $siswa;
+    }
+
+    private function safeDateString(): string
+    {
+        try {
+            if (trim($this->tanggal) === '') {
+                return Carbon::today()->toDateString();
+            }
+
+            return Carbon::parse($this->tanggal)
+                ->timezone(config('app.timezone', 'Asia/Jakarta'))
+                ->toDateString();
+        } catch (\Throwable) {
+            return Carbon::today()->toDateString();
+        }
+    }
+
     public function setStatus(int $siswaId, string $status)
     {
         $rawStatus = strtolower($status);
@@ -97,33 +125,39 @@ class Index extends Component
             return;
         }
 
+        $this->authorizeStudentAccess($siswaId);
+
         $currentUser = Auth::user();
         $guruId = $currentUser?->guru?->id;
-
-        $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-
-        $existing = Absensi::where('siswa_id', $siswaId)
-            ->where('tanggal', $this->tanggal)
-            ->first();
-
+        $tanggalStr = $this->safeDateString();
         $keterangan = $this->kehadiran[$siswaId]['keterangan'] ?? null;
 
-        if ($existing) {
-            $existing->update([
-                'status_hadir' => $finalStatus,
-                'guru_id' => $guruId ?? $existing->guru_id,
-                'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
-            ]);
-        } else {
-            Absensi::create([
-                'siswa_id' => $siswaId,
-                'siswa_kelas_id' => $sk?->id,
-                'guru_id' => $guruId,
-                'tanggal' => $this->tanggal,
-                'status_hadir' => $finalStatus,
-                'keterangan' => $keterangan,
-            ]);
-        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $tanggalStr, $finalStatus, $guruId, $keterangan) {
+            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+
+            $existing = Absensi::where('siswa_id', $siswaId)
+                ->where('tanggal', $tanggalStr)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'status_hadir' => $finalStatus,
+                    'guru_id' => $guruId ?? $existing->guru_id,
+                    'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
+                ]);
+            } else {
+                Absensi::updateOrCreate(
+                    ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
+                    [
+                        'siswa_kelas_id' => $sk?->id,
+                        'guru_id' => $guruId,
+                        'status_hadir' => $finalStatus,
+                        'keterangan' => $keterangan,
+                    ]
+                );
+            }
+        });
 
         $this->kehadiran[$siswaId]['status'] = $finalStatus;
         $this->kehadiran[$siswaId]['recorded'] = true;
@@ -131,35 +165,47 @@ class Index extends Component
         $this->toastMessage = "Presensi santri berhasil disimpan ({$finalStatus})";
     }
 
-    public function saveKeterangan(int $siswaId, string $keterangan)
+    public function saveKeterangan(int $siswaId, ?string $keterangan = null)
     {
-        $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
-        $existing = Absensi::where('siswa_id', $siswaId)
-            ->where('tanggal', $tanggalStr)
-            ->first();
+        $this->authorizeStudentAccess($siswaId);
 
-        if ($existing) {
-            $existing->update(['keterangan' => $keterangan]);
-        } else {
-            $currentStatus = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
-            if (!in_array($currentStatus, ['hadir', 'sakit', 'izin', 'alpa'], true)) {
-                $currentStatus = 'hadir';
-            }
-            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-            Absensi::updateOrCreate(
-                ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
-                [
-                    'siswa_kelas_id' => $sk?->id,
-                    'guru_id' => Auth::user()?->guru?->id,
-                    'status_hadir' => $currentStatus,
-                    'keterangan' => $keterangan,
-                ]
-            );
-            $this->kehadiran[$siswaId]['status'] = $currentStatus;
-            $this->kehadiran[$siswaId]['recorded'] = true;
+        $ket = trim((string) ($keterangan ?? ($this->kehadiran[$siswaId]['keterangan'] ?? '')));
+        if (mb_strlen($ket) > 255) {
+            $ket = mb_substr($ket, 0, 255);
         }
 
-        $this->kehadiran[$siswaId]['keterangan'] = $keterangan;
+        $tanggalStr = $this->safeDateString();
+        $guruId = Auth::user()?->guru?->id;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $tanggalStr, $ket, $guruId) {
+            $existing = Absensi::where('siswa_id', $siswaId)
+                ->where('tanggal', $tanggalStr)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                $existing->update(['keterangan' => $ket]);
+            } else {
+                $currentStatus = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
+                if (!in_array($currentStatus, ['hadir', 'sakit', 'izin', 'alpa'], true)) {
+                    $currentStatus = 'hadir';
+                }
+                $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+                Absensi::updateOrCreate(
+                    ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
+                    [
+                        'siswa_kelas_id' => $sk?->id,
+                        'guru_id' => $guruId,
+                        'status_hadir' => $currentStatus,
+                        'keterangan' => $ket,
+                    ]
+                );
+                $this->kehadiran[$siswaId]['status'] = $currentStatus;
+                $this->kehadiran[$siswaId]['recorded'] = true;
+            }
+        });
+
+        $this->kehadiran[$siswaId]['keterangan'] = $ket;
         $this->lastSavedAt = Carbon::now()->format('H:i:s');
         $this->toastMessage = "Catatan santri berhasil disimpan";
     }
@@ -178,10 +224,22 @@ class Index extends Component
             return;
         }
 
-        $tanggal = Carbon::parse($this->tanggal)
-            ->timezone(config('app.timezone', 'Asia/Jakarta'))
-            ->toDateString();
         $currentUser = Auth::user();
+        if ($currentUser && !$currentUser->isAdmin()) {
+            if (!$currentUser->guru) {
+                abort(403, 'Akun Anda belum terhubung dengan profil Guru yang aktif.');
+            }
+            $allowedIds = Siswa::whereIn('id', $siswaIds)
+                ->whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $currentUser->guru->id))
+                ->pluck('id')
+                ->all();
+            if (count($allowedIds) !== count(array_unique($siswaIds))) {
+                abort(403, 'Anda hanya berwenang mengelola presensi santri pada kelas yang Anda ampu.');
+            }
+            $siswaIds = $allowedIds;
+        }
+
+        $tanggal = $this->safeDateString();
         $guruId = $currentUser?->guru?->id;
 
         \Illuminate\Support\Facades\DB::transaction(function () use (

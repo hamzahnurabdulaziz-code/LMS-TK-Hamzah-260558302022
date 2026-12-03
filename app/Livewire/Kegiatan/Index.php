@@ -80,7 +80,7 @@ class Index extends Component
         }
 
         if (!empty($this->semester)) {
-            $query->where('semester', (int) $this->semester);
+            $query->whereIn('semester', \App\Models\RaporSiswa::semesterVariants((string) $this->semester));
         }
 
         if (!empty($this->kategoriId)) {

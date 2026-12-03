@@ -53,6 +53,14 @@ class Index extends Component
             'newKelasDeskripsi' => 'nullable|string|max:500',
         ]);
 
+        if (!empty($this->newKelasWaliId)) {
+            $guru = \App\Models\Guru::find($this->newKelasWaliId);
+            if (!$guru || !$guru->isActive()) {
+                $this->addError('newKelasWaliId', 'Wali kelas harus guru berstatus Aktif.');
+                return;
+            }
+        }
+
         $activeTa = TahunAjaran::where('status', 'aktif')->first() ?? TahunAjaran::latest()->first();
 
         $kelas = Kelas::create([
@@ -88,6 +96,14 @@ class Index extends Component
         \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
 
         $oldKelas = Kelas::findOrFail($oldKelasId);
+        if (!empty($this->newKelasWaliId)) {
+            $guru = \App\Models\Guru::find($this->newKelasWaliId);
+            if (!$guru || !$guru->isActive()) {
+                $this->addError('newKelasWaliId', 'Wali kelas harus guru berstatus Aktif.');
+                return;
+            }
+        }
+
         $activeTa = TahunAjaran::where('status', 'aktif')->first() ?? TahunAjaran::latest()->first();
 
         // Cek apakah kelas dengan nama yang sama sudah ada di tahun ajaran aktif
@@ -131,10 +147,16 @@ class Index extends Component
             return;
         }
 
-        $nama = $kelas->nama_kelas;
-        $kelas->delete();
-        AuditLog::log('delete', 'kelas', $id, "Menghapus rombel/kelas: {$nama}");
-        session()->flash('success', "Kelas {$nama} berhasil dihapus.");
+        try {
+            $nama = $kelas->nama_kelas;
+            \Illuminate\Support\Facades\DB::transaction(function () use ($kelas, $id, $nama) {
+                $kelas->delete();
+                AuditLog::log('delete', 'kelas', $id, "Menghapus rombel/kelas: {$nama}");
+            });
+            session()->flash('success', "Kelas {$nama} berhasil dihapus.");
+        } catch (\Throwable $e) {
+            session()->flash('error', "Gagal menghapus kelas {$kelas->nama_kelas} karena masih terhubung dengan data riwayat.");
+        }
     }
 
     public function render()

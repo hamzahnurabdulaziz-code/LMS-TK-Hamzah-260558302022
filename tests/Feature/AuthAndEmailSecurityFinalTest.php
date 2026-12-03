@@ -504,7 +504,7 @@ class AuthAndEmailSecurityFinalTest extends TestCase
     public function test_27_presensi_harian_siswa_oleh_guru(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $today = Carbon::today()->toDateString();
 
         $response = $this->actingAs($guruUser)->post(route('absensi.batch'), [
@@ -560,7 +560,7 @@ class AuthAndEmailSecurityFinalTest extends TestCase
     public function test_30_guru_menyetujui_izin_sakit_santri(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $targetDate = Carbon::today()->addDays(5)->toDateString();
 
         $response = $this->actingAs($guruUser)->post(route('absensi.batch'), [

@@ -10,12 +10,14 @@ use App\Models\Kegiatan;
 use App\Models\Kelas;
 use App\Models\PenilaianSiswa;
 use App\Models\RaporSiswa;
+use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Policies\GuruPolicy;
 use App\Policies\KegiatanPolicy;
 use App\Policies\KelasPolicy;
 use App\Policies\PenilaianPolicy;
 use App\Policies\RaporPolicy;
+use App\Policies\SiswaPolicy;
 use App\Policies\TahunAjaranPolicy;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
@@ -37,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Kelas::class, KelasPolicy::class);
         Gate::policy(PenilaianSiswa::class, PenilaianPolicy::class);
         Gate::policy(RaporSiswa::class, RaporPolicy::class);
+        Gate::policy(Siswa::class, SiswaPolicy::class);
         Gate::policy(TahunAjaran::class, TahunAjaranPolicy::class);
 
         Livewire::addPersistentMiddleware([
@@ -44,12 +47,9 @@ class AppServiceProvider extends ServiceProvider
             \App\Http\Middleware\EnsureActiveAccountMiddleware::class,
         ]);
 
-        // Otomatis aktifkan HTTPS jika request berasal dari domain tunnel SSL (seperti *.lhr.life)
+        // Aktifkan HTTPS saat request terdeteksi aman via TrustProxies atau domain tunnel pengembangan
         if (
-            request()->header('x-forwarded-proto') === 'https' ||
-            request()->server('HTTP_X_FORWARDED_PROTO') === 'https' ||
             request()->isSecure() ||
-            str_contains(request()->url(), 'https://') ||
             str_contains(request()->getHost(), 'lhr.life') ||
             str_contains(request()->getHost(), 'trycloudflare.com')
         ) {

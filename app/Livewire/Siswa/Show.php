@@ -13,6 +13,7 @@ class Show extends Component
 
     public function mount(Siswa $siswa)
     {
+        \Illuminate\Support\Facades\Gate::authorize('view', $siswa);
         $this->siswaId = $siswa->id;
     }
 

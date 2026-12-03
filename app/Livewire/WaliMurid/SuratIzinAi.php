@@ -55,6 +55,24 @@ class SuratIzinAi extends Component
         }
     }
 
+    public function updatedSiswaId(): void
+    {
+        $this->draf_surat = '';
+        $this->catatan_resmi = '';
+        $this->pesan_ke_guru = '';
+        $this->balasan_ke_wali = '';
+        $this->isAiGenerated = false;
+    }
+
+    public function updatedTanggal(): void
+    {
+        $this->draf_surat = '';
+        $this->catatan_resmi = '';
+        $this->pesan_ke_guru = '';
+        $this->balasan_ke_wali = '';
+        $this->isAiGenerated = false;
+    }
+
     /**
      * Dapatkan daftar anak yang sah terhubung dengan akun Wali Murid
      *
@@ -192,6 +210,11 @@ class SuratIzinAi extends Component
                 ->timezone(config('app.timezone', 'Asia/Jakarta'))
                 ->toDateString();
 
+            if (\App\Models\RaporSiswa::isDateLockedByPublishedRapor($siswa->id, $tanggalParsed)) {
+                $this->errorMessage = 'Tanggal tersebut sudah masuk dalam Rapor resmi yang diterbitkan. Hubungi wali kelas untuk koreksi resmi.';
+                return;
+            }
+
             $balasan = $this->balasan_ke_wali;
             if (empty($balasan)) {
                 $balasan = ($this->status_hadir === 'sakit')
@@ -273,22 +296,25 @@ class SuratIzinAi extends Component
                     ];
                 }
 
+                if ($user) {
+                    $notifRows[] = [
+                        'user_id' => $user->id,
+                        'guru_id' => null,
+                        'wali_murid_id' => $wali?->id,
+                        'judul' => "Surat {$label}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
+                        'isi' => $balasan . " (Catatan Presensi: {$catatan})",
+                        'tipe' => 'izin_sakit',
+                        'link_url' => route('wali.absensi'),
+                        'dibaca_pada' => null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
                 if (!empty($notifRows)) {
                     Notifikasi::insert($notifRows);
                 }
             });
-
-            if ($user) {
-                Notifikasi::create([
-                    'user_id' => $user->id,
-                    'wali_murid_id' => $wali?->id,
-                    'judul' => "Surat {$label}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
-                    'isi' => $balasan . " (Catatan Presensi: {$catatan})",
-                    'tipe' => 'izin_sakit',
-                    'link_url' => route('wali.absensi'),
-                    'dibaca_pada' => null,
-                ]);
-            }
 
             $this->successMessage = "Alhamdulillah! Surat {$label} ananda {$siswa->nama_lengkap} berhasil dikirim.";
             $this->alasan = '';

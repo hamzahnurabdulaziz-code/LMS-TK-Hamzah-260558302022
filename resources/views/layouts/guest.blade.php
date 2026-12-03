@@ -15,8 +15,10 @@
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <!-- Local CSS fallback (CSP-safe, tanpa script eksternal) -->
-        <link rel="stylesheet" href="{{ asset('build/assets/app.css') }}">
+        @php($fallbackCss = glob(public_path('build/assets/app-*.css'))[0] ?? null)
+        @if($fallbackCss)
+            <link rel="stylesheet" href="{{ asset('build/assets/' . basename($fallbackCss)) }}">
+        @endif
     @endif
 </head>
 

@@ -8,6 +8,8 @@ use App\Models\TahunAjaran;
 use App\Models\SiswaKelas;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -19,6 +21,7 @@ class SiswaAction
             'nis' => 'required|string|max:50|unique:siswas,nis',
             'nik' => 'nullable|string|max:50|unique:siswas,nik',
             'nama_lengkap' => 'required|string|max:255',
+            'nama_panggilan' => 'nullable|string|max:100',
             'jenis_kelamin' => 'required|in:L,P',
             'tempat_lahir' => 'nullable|string|max:100',
             'tanggal_lahir' => 'nullable|date',
@@ -44,6 +47,14 @@ class SiswaAction
             'foto_profil.max' => 'Ukuran foto profil santri maksimal 2 MB.',
         ]);
 
+        $targetKelasId = !empty($data['kelas_id']) ? (int) $data['kelas_id'] : null;
+        Gate::authorize('create', [Siswa::class, $targetKelasId]);
+
+        $kls = $targetKelasId ? Kelas::findOrFail($targetKelasId) : null;
+        if ($kls && $kls->status !== 'aktif') {
+            abort(422, 'Santri baru hanya dapat ditempatkan pada rombel/kelas berstatus aktif.');
+        }
+
         $uploadedFile = $request->file('foto_profil') ?? $request->file('foto');
         if ($uploadedFile) {
             $filename = Str::random(32) . '.jpg';
@@ -53,29 +64,37 @@ class SiswaAction
         }
 
         $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
+        if (!empty($data['no_hp_orang_tua']) && empty($data['no_telepon_orang_tua'])) {
+            $data['no_telepon_orang_tua'] = $data['no_hp_orang_tua'];
+        } elseif (!empty($data['no_telepon_orang_tua']) && empty($data['no_hp_orang_tua'])) {
+            $data['no_hp_orang_tua'] = $data['no_telepon_orang_tua'];
+        }
 
-        if (!empty($data['kelas_id'])) {
-            $kls = Kelas::find($data['kelas_id']);
-            if ($kls) {
-                $data['kelas'] = $kls->nama_kelas;
-                if (empty($data['tahun_ajaran'])) {
-                    $data['tahun_ajaran'] = $kls->tahun_ajaran;
-                }
+        if ($kls) {
+            $data['kelas'] = $kls->nama_kelas;
+            if (empty($data['tahun_ajaran'])) {
+                $data['tahun_ajaran'] = $kls->tahun_ajaran;
             }
+        } else {
+            $data['kelas'] = null;
         }
 
-        $siswa = Siswa::create($data);
+        $siswa = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $kls) {
+            $siswa = Siswa::create($data);
 
-        if ($siswa->kelas_id) {
-            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
-            SiswaKelas::firstOrCreate([
-                'siswa_id' => $siswa->id,
-                'kelas_id' => $siswa->kelas_id,
-                'tahun_ajaran_id' => $ta?->id,
-            ], [
-                'status' => 'aktif',
-            ]);
-        }
+            if ($siswa->kelas_id) {
+                $taId = $kls?->tahun_ajaran_id ?? (TahunAjaran::active() ?? TahunAjaran::latest()->first())?->id;
+                SiswaKelas::firstOrCreate([
+                    'siswa_id' => $siswa->id,
+                    'kelas_id' => $siswa->kelas_id,
+                    'tahun_ajaran_id' => $taId,
+                ], [
+                    'status' => $siswa->status === 'aktif' ? 'aktif' : ($siswa->status === 'lulus' ? 'lulus' : 'pindah'),
+                ]);
+            }
+
+            return $siswa;
+        });
 
         AuditLog::log('create', 'siswas', $siswa->id, "Tambah data santri baru: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
 
@@ -90,6 +109,7 @@ class SiswaAction
             'nis' => 'required|string|max:50|unique:siswas,nis,' . $siswa->id,
             'nik' => 'nullable|string|max:50|unique:siswas,nik,' . $siswa->id,
             'nama_lengkap' => 'required|string|max:255',
+            'nama_panggilan' => 'nullable|string|max:100',
             'jenis_kelamin' => 'required|in:L,P',
             'tempat_lahir' => 'nullable|string|max:100',
             'tanggal_lahir' => 'nullable|date',
@@ -115,50 +135,76 @@ class SiswaAction
             'foto_profil.max' => 'Ukuran foto profil santri maksimal 2 MB.',
         ]);
 
+        $targetKelasId = !empty($data['kelas_id']) ? (int) $data['kelas_id'] : null;
+        Gate::authorize('update', [$siswa, $targetKelasId]);
+
+        $oldPathToDelete = null;
         $uploadedFile = $request->file('foto_profil') ?? $request->file('foto');
         if ($uploadedFile) {
             $filename = Str::random(32) . '.jpg';
             $newPath = $uploadedFile->storeAs('foto-profil/siswas', $filename, 'public');
-
             $oldPath = $siswa->foto_profil ?: $siswa->foto;
-            if ($oldPath && !Str::startsWith($oldPath, ['http://', 'https://']) && Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
+            if ($oldPath && !Str::startsWith($oldPath, ['http://', 'https://'])) {
+                $oldPathToDelete = $oldPath;
             }
-
             $data['foto_profil'] = $newPath;
             $data['foto'] = $newPath;
         }
 
         $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
+        if (!empty($data['no_hp_orang_tua']) && empty($data['no_telepon_orang_tua'])) {
+            $data['no_telepon_orang_tua'] = $data['no_hp_orang_tua'];
+        } elseif (!empty($data['no_telepon_orang_tua']) && empty($data['no_hp_orang_tua'])) {
+            $data['no_hp_orang_tua'] = $data['no_telepon_orang_tua'];
+        }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, &$data) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, &$data, $oldPathToDelete) {
+            $defaultTaId = (TahunAjaran::active() ?? TahunAjaran::latest()->first())?->id;
+
             if (!empty($data['kelas_id'])) {
-                $kls = Kelas::find($data['kelas_id']);
-                if ($kls) {
-                    $data['kelas'] = $kls->nama_kelas;
-                }
+                $kls = Kelas::findOrFail($data['kelas_id']);
+                $data['kelas'] = $kls->nama_kelas;
+                $data['tahun_ajaran'] = $kls->tahun_ajaran ?: ($data['tahun_ajaran'] ?? $siswa->tahun_ajaran);
+                $taId = $kls->tahun_ajaran_id ?? $defaultTaId;
 
-                $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
-
-                // Nonaktifkan penempatan aktif lama di tahun ajaran yang sama jika pindah kelas
                 if ((int) $siswa->kelas_id !== (int) $data['kelas_id']) {
                     SiswaKelas::where('siswa_id', $siswa->id)
                         ->where('status', 'aktif')
-                        ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
+                        ->when($taId, fn ($q) => $q->where('tahun_ajaran_id', $taId))
                         ->where('kelas_id', '!=', $data['kelas_id'])
                         ->update(['status' => 'pindah']);
                 }
 
+                $skStatus = $data['status'] === 'aktif' ? 'aktif' : ($data['status'] === 'lulus' ? 'lulus' : 'pindah');
                 SiswaKelas::updateOrCreate([
                     'siswa_id' => $siswa->id,
                     'kelas_id' => $data['kelas_id'],
-                    'tahun_ajaran_id' => $ta?->id,
+                    'tahun_ajaran_id' => $taId,
                 ], [
-                    'status' => 'aktif',
+                    'status' => $skStatus,
                 ]);
+            } else {
+                $data['kelas'] = null;
+                SiswaKelas::where('siswa_id', $siswa->id)
+                    ->where('status', 'aktif')
+                    ->update(['status' => $data['status'] === 'lulus' ? 'lulus' : 'pindah']);
+            }
+
+            if ($data['status'] !== 'aktif') {
+                SiswaKelas::where('siswa_id', $siswa->id)
+                    ->where('status', 'aktif')
+                    ->update(['status' => $data['status'] === 'lulus' ? 'lulus' : 'pindah']);
             }
 
             $siswa->update($data);
+
+            if ($oldPathToDelete) {
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($oldPathToDelete) {
+                    if (Storage::disk('public')->exists($oldPathToDelete)) {
+                        Storage::disk('public')->delete($oldPathToDelete);
+                    }
+                });
+            }
         });
 
         AuditLog::log('update', 'siswas', $siswa->id, "Perbarui data santri: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
@@ -183,11 +229,17 @@ class SiswaAction
         $nama = $siswa->nama_lengkap;
         $fotoPath = $siswa->foto_profil ?: $siswa->foto;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
-            $siswa->siswaKelas()->delete();
-            $siswa->walis()->detach();
-            $siswa->delete();
-        });
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
+                $siswa->siswaKelas()->delete();
+                $siswa->walis()->detach();
+                $siswa->delete();
+            });
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('siswa.index')
+                ->with('error', "Data santri {$nama} tidak dapat dihapus karena masih terhubung dengan data akademik.");
+        }
 
         if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://']) && Storage::disk('public')->exists($fotoPath)) {
             Storage::disk('public')->delete($fotoPath);

@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Actions;
 
+use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class KelasAction
@@ -16,11 +18,21 @@ class KelasAction
 
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
+            'tingkat' => 'nullable|string|in:KB,TK-A,TK-B',
+            'kapasitas' => 'nullable|integer|min:1|max:100',
+            'status' => 'nullable|string|in:aktif,nonaktif',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
             'tahun_ajaran' => 'nullable|string|max:60',
             'wali_kelas_id' => 'nullable|exists:gurus,id',
-            'deskripsi' => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:500',
         ]);
+
+        if (!empty($validated['wali_kelas_id'])) {
+            $guru = Guru::findOrFail((int) $validated['wali_kelas_id']);
+            if (!$guru->isActive()) {
+                return redirect()->back()->withErrors(['wali_kelas_id' => 'Wali kelas harus berstatus Aktif.'])->withInput();
+            }
+        }
 
         if (!empty($validated['tahun_ajaran_id'])) {
             $ta = TahunAjaran::find($validated['tahun_ajaran_id']);
@@ -43,11 +55,21 @@ class KelasAction
 
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
+            'tingkat' => 'nullable|string|in:KB,TK-A,TK-B',
+            'kapasitas' => 'nullable|integer|min:1|max:100',
+            'status' => 'nullable|string|in:aktif,nonaktif',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
             'tahun_ajaran' => 'nullable|string|max:60',
             'wali_kelas_id' => 'nullable|exists:gurus,id',
-            'deskripsi' => 'nullable|string',
+            'deskripsi' => 'nullable|string|max:500',
         ]);
+
+        if (!empty($validated['wali_kelas_id'])) {
+            $guru = Guru::findOrFail((int) $validated['wali_kelas_id']);
+            if (!$guru->isActive()) {
+                return redirect()->back()->withErrors(['wali_kelas_id' => 'Wali kelas harus berstatus Aktif.'])->withInput();
+            }
+        }
 
         if (!empty($validated['tahun_ajaran_id'])) {
             $ta = TahunAjaran::find($validated['tahun_ajaran_id']);
@@ -64,18 +86,20 @@ class KelasAction
     {
         Gate::authorize('delete', $kela);
 
-        if (
-            $kela->siswas()->exists()
-            || $kela->siswaKelas()->exists()
-            || $kela->kegiatans()->exists()
-            || \App\Models\RaporSiswa::where('kelas_id', $kela->id)->exists()
-        ) {
-            return redirect()->route('kelas.index')->with('error', "Kelas {$kela->nama_kelas} memiliki riwayat santri, presensi, rapor, atau penilaian aktif sehingga tidak boleh dihapus secara permanen.");
+        $safetyCheck = $kela->checkSafeDeletion();
+        if (!$safetyCheck['can_delete']) {
+            return redirect()->route('kelas.index')->with('error', "Kelas {$kela->nama_kelas} tidak boleh dihapus: " . implode(' ', $safetyCheck['reasons']));
         }
 
-        $nama = $kela->nama_kelas;
-        $kela->delete();
-        AuditLog::log('delete', 'kelas', null, "Menghapus kelas: {$nama}");
+        try {
+            $nama = $kela->nama_kelas;
+            DB::transaction(function () use ($kela, $nama) {
+                $kela->delete();
+                AuditLog::log('delete', 'kelas', null, "Menghapus kelas: {$nama}");
+            });
+        } catch (\Throwable $e) {
+            return redirect()->route('kelas.index')->with('error', "Gagal menghapus kelas {$kela->nama_kelas} karena masih terhubung dengan data lain.");
+        }
 
         return redirect()->route('kelas.index')->with('success', 'Data kelas berhasil dihapus.');
     }

@@ -74,20 +74,7 @@ class TahunAjaranAndSiswaKelasSeeder extends Seeder
             }
         }
 
-        // 4. Sinkronisasi data walis ke wali_murids
-        $walis = Wali::all();
-        foreach ($walis as $w) {
-            WaliMurid::firstOrCreate(
-                ['id' => $w->id],
-                [
-                    'user_id' => $w->user_id,
-                    'nama' => $w->nama,
-                    'no_hp' => $w->no_hp,
-                    'alamat' => $w->alamat,
-                    'pekerjaan' => $w->pekerjaan,
-                ]
-            );
-        }
+        // Data wali dikelola terpusat pada tabel 'walis' via Model Wali / WaliMurid.
     }
 }
 

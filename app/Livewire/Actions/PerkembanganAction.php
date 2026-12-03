@@ -25,16 +25,12 @@ class PerkembanganAction
 
         $siswa = Siswa::with('kelasModel')->findOrFail($validated['siswa_id']);
         $user = Auth::user();
-        if ($user && !$user->isAdmin()) {
-            $waliKelasId = $siswa->kelasModel?->wali_kelas_id;
-            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
-                abort(403, 'Anda hanya dapat mencatat perkembangan santri pada kelas yang Anda ampu.');
-            }
-        }
+        PerkembanganSiswa::authorizeClassAccess($user, $siswa);
 
-        if (empty($validated['guru_id'])) {
-            $currentGuru = Auth::user()->guru;
-            $validated['guru_id'] = $currentGuru ? $currentGuru->id : null;
+        if ($user && !$user->isAdmin()) {
+            $validated['guru_id'] = $user->guru?->id;
+        } elseif (empty($validated['guru_id'])) {
+            $validated['guru_id'] = $user?->guru?->id;
         }
 
         $validated['status_bagikan'] = $request->input('status_bagikan', 'sudah_dibagikan');
@@ -70,12 +66,8 @@ class PerkembanganAction
     public function update(Request $request, PerkembanganSiswa $perkembangan)
     {
         $user = Auth::user();
-        if ($user && !$user->isAdmin()) {
-            $waliKelasId = $perkembangan->siswa?->kelasModel?->wali_kelas_id;
-            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
-                abort(403, 'Anda hanya dapat memperbarui catatan perkembangan santri pada kelas yang Anda ampu.');
-            }
-        }
+        $perkembangan->loadMissing('siswa.kelasModel');
+        PerkembanganSiswa::authorizeClassAccess($user, $perkembangan->siswa);
 
         $validated = $request->validate([
             'siswa_id' => 'required|exists:siswas,id',
@@ -86,6 +78,18 @@ class PerkembanganAction
             'rekomendasi' => 'nullable|string',
             'status_bagikan' => 'nullable|in:sudah_dibagikan,draft,belum_dibagikan',
         ]);
+
+        $targetSiswa = Siswa::with('kelasModel')->findOrFail($validated['siswa_id']);
+        PerkembanganSiswa::authorizeClassAccess($user, $targetSiswa);
+
+        if ($user && !$user->isAdmin()) {
+            $validated['guru_id'] = $user->guru?->id ?? $perkembangan->guru_id;
+        }
+
+        if ((int) $validated['siswa_id'] !== (int) $perkembangan->siswa_id || empty($perkembangan->siswa_kelas_id)) {
+            $sk = \App\Models\SiswaKelas::where('siswa_id', $validated['siswa_id'])->where('status', 'aktif')->latest()->first();
+            $validated['siswa_kelas_id'] = $sk?->id;
+        }
 
         if ($request->filled('status_bagikan')) {
             $validated['status_bagikan'] = $request->status_bagikan;
@@ -102,12 +106,8 @@ class PerkembanganAction
     public function destroy(PerkembanganSiswa $perkembangan)
     {
         $user = Auth::user();
-        if ($user && !$user->isAdmin()) {
-            $waliKelasId = $perkembangan->siswa?->kelasModel?->wali_kelas_id;
-            if ($waliKelasId && $user->guru && (int) $waliKelasId !== (int) $user->guru->id) {
-                abort(403, 'Anda hanya dapat menghapus catatan perkembangan santri pada kelas yang Anda ampu.');
-            }
-        }
+        $perkembangan->loadMissing('siswa.kelasModel');
+        PerkembanganSiswa::authorizeClassAccess($user, $perkembangan->siswa);
 
         $id = $perkembangan->id;
         $siswaId = $perkembangan->siswa_id;

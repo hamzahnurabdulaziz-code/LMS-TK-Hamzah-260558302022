@@ -9,7 +9,7 @@
         'sakit' => 'bg-amber-100 text-amber-800 border-amber-200',
         'izin' => 'bg-blue-100 text-blue-800 border-blue-200',
         'alpa', 'alpha' => 'bg-rose-100 text-rose-800 border-rose-200',
-        'published', 'diterbitkan', 'aktif' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'published', 'sudah_dibagikan', 'diterbitkan', 'aktif' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
         'draft', 'draf', 'pending' => 'bg-slate-100 text-slate-700 border-slate-200',
         'nonaktif', 'arsip' => 'bg-gray-100 text-gray-600 border-gray-200',
         'bsb' => 'bg-emerald-100 text-emerald-800 border-emerald-300',

@@ -427,4 +427,227 @@ class FinalAudit100CompleteRemediationTest extends TestCase
         $this->assertDatabaseHas('notifikasis', ['user_id' => $admin->id, 'tipe' => 'izin_sakit']);
         $this->assertDatabaseMissing('notifikasis', ['user_id' => $guruLainUser->id, 'tipe' => 'izin_sakit']);
     }
+
+    /** Deep Audit P0 & Schema: saveKeterangan 1-argumen, status pindah & nama_panggilan */
+    public function test_deep_audit_p0_save_keterangan_one_arg_and_siswa_schema_fields(): void
+    {
+        $ta = $this->activeTa();
+        $admin = $this->makeUser('admin');
+        $guru = $this->makeGuru($this->makeUser('guru'), 'Guru Ket');
+        [$kelas, $siswa] = $this->makeKelasWithSiswa($ta, $guru, 'TK-KET', 'NIS-KET-1');
+        $siswa->update(['nama_panggilan' => 'Kiki', 'status' => 'pindah']);
+        $this->assertSame('Kiki', $siswa->fresh()->nama_panggilan);
+        $this->assertSame('pindah', $siswa->fresh()->status);
+
+        $this->actingAs($admin);
+        $tanggal = now()->toDateString();
+        Livewire::test(AbsensiIndex::class)
+            ->set('tanggal', $tanggal)
+            ->set('kelas_id', (string) $kelas->id)
+            ->set("kehadiran.{$siswa->id}.keterangan", 'Catatan via wire:blur satu argumen')
+            ->call('saveKeterangan', $siswa->id)
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('absensis', [
+            'siswa_id' => $siswa->id,
+            'keterangan' => 'Catatan via wire:blur satu argumen',
+        ]);
+    }
+
+    /** Deep Audit P1: Isolasi RBAC lintas-kelas untuk Absensi, Kegiatan, Perkembangan, Rapor & Pengumuman Draft */
+    public function test_deep_audit_p1_cross_class_rbac_and_draft_isolation(): void
+    {
+        $ta = $this->activeTa();
+        $guruAUser = $this->makeUser('guru');
+        $guruA = $this->makeGuru($guruAUser, 'Guru A Deep');
+        $guruBUser = $this->makeUser('guru');
+        $guruB = $this->makeGuru($guruBUser, 'Guru B Deep');
+
+        [$kelasA, ] = $this->makeKelasWithSiswa($ta, $guruA, 'TK-DA', 'NIS-DA-1');
+        [$kelasB, $siswaB] = $this->makeKelasWithSiswa($ta, $guruB, 'TK-DB', 'NIS-DB-1');
+        $kat = KategoriKegiatan::create(['nama_kategori' => 'Motorik', 'status' => 'aktif']);
+
+        $this->actingAs($guruAUser);
+
+        // 1. AbsensiAction & AbsensiIndex lintas kelas ditolak 403
+        $this->post(route('absensi.batch'), [
+            'tanggal' => now()->toDateString(),
+            'kehadiran' => [$siswaB->id => ['status' => 'hadir', 'keterangan' => 'Cross class']],
+        ])->assertForbidden();
+
+        Livewire::test(AbsensiIndex::class)
+            ->set('tanggal', now()->toDateString())
+            ->set('kelas_id', (string) $kelasB->id)
+            ->call('setStatus', $siswaB->id, 'hadir')
+            ->assertForbidden();
+
+        // 2. KegiatanAction lintas kelas ditolak 403
+        $this->post(route('kegiatan.store'), [
+            'kategori_kegiatan_id' => $kat->id,
+            'kelas_id' => $kelasB->id,
+            'tahun_ajaran_id' => $ta->id,
+            'semester' => '1',
+            'nama_kegiatan' => 'Lompat Tali Lintas Kelas',
+            'status' => 'aktif',
+        ])->assertForbidden();
+
+        // 3. PerkembanganAction pada santri tanpa wali kelas cocok ditolak 403
+        $siswaTanpaKelas = Siswa::create([
+            'nis' => 'NIS-NOKLS', 'nama_lengkap' => 'Santri Tanpa Kelas',
+            'jenis_kelamin' => 'L', 'status' => 'aktif',
+        ]);
+        $this->post(route('perkembangan.store'), [
+            'siswa_id' => $siswaTanpaKelas->id,
+            'tanggal' => now()->toDateString(),
+            'aspek_perkembangan' => PerkembanganSiswa::ASPEK_LIST[0],
+            'catatan' => 'Catatan tak berizin',
+        ])->assertForbidden();
+
+        // 4. RaporAction::generate lintas kelas ditolak 403
+        $this->post(route('rapor.generate'), [
+            'siswa_id' => $siswaB->id,
+            'kelas_id' => $kelasB->id,
+            'tahun_ajaran_id' => $ta->id,
+            'semester' => '1',
+        ])->assertForbidden();
+
+        // 5. Draft pengumuman Guru B tidak boleh dibaca Guru A
+        $draftB = Pengumuman::create([
+            'user_id' => $guruBUser->id,
+            'kelas_id' => $kelasB->id,
+            'tahun_ajaran_id' => $ta->id,
+            'judul' => 'Rahasia Draft B',
+            'isi' => 'Belum terbit',
+            'kategori' => 'umum',
+            'target' => 'kelas',
+            'status' => 'draft',
+            'is_active' => false,
+            'tanggal_publish' => now(),
+        ]);
+        $this->assertFalse(app(\App\Services\PengumumanService::class)->canWaliView($draftB, $guruAUser));
+        $this->assertTrue(app(\App\Services\PengumumanService::class)->canWaliView($draftB, $guruBUser));
+
+        // 6. Login akun inactive langsung ditolak
+        $inactive = $this->makeUser('guru', ['account_status' => 'inactive']);
+        auth()->logout();
+        Livewire::test(\App\Livewire\Auth\Login::class)
+            ->set('email', $inactive->email)
+            ->set('password', 'password')
+            ->call('login')
+            ->assertHasErrors('email');
+        $this->assertGuest();
+    }
+
+    /** Deep Audit P1/P2 Logic: Snapshot draft exclusion, koreksiPresensi, Izin rapor-lock, Guru wali guard & Kelas delete */
+    public function test_deep_audit_p1_logic_rapor_snapshot_guru_kelas_laporan_and_backup(): void
+    {
+        $ta = $this->activeTa();
+        $admin = $this->makeUser('admin');
+        $guruUser = $this->makeUser('guru');
+        $guru = $this->makeGuru($guruUser, 'Guru Rapor Deep');
+        [$kelas, $siswa] = $this->makeKelasWithSiswa($ta, $guru, 'TK-DEEP', 'NIS-DEEP-1');
+
+        $kat = KategoriKegiatan::create(['nama_kategori' => 'Ibadah', 'status' => 'aktif']);
+        $keg = Kegiatan::create([
+            'kategori_kegiatan_id' => $kat->id,
+            'guru_id' => $guru->id,
+            'kelas_id' => $kelas->id,
+            'tahun_ajaran_id' => $ta->id,
+            'semester' => '1',
+            'nama_kegiatan' => 'Doa Harian',
+            'status' => 'aktif',
+        ]);
+
+        // Nilai 'final' lama vs nilai 'draft' baru -> snapshot hanya pakai 'final'
+        PenilaianSiswa::create([
+            'siswa_id' => $siswa->id, 'kegiatan_id' => $keg->id, 'guru_id' => $guru->id,
+            'tanggal_penilaian' => '2026-08-10', 'skala_capaian' => 'BSH', 'status' => 'final',
+        ]);
+        PenilaianSiswa::create([
+            'siswa_id' => $siswa->id, 'kegiatan_id' => $keg->id, 'guru_id' => $guru->id,
+            'tanggal_penilaian' => '2026-08-20', 'skala_capaian' => 'BB', 'status' => 'draft',
+        ]);
+
+        $rapor = RaporSiswa::create([
+            'siswa_id' => $siswa->id, 'kelas_id' => $kelas->id, 'tahun_ajaran_id' => $ta->id,
+            'semester' => '1', 'status' => RaporSiswa::STATUS_DRAFT, 'versi' => 1,
+        ]);
+
+        $this->actingAs($guruUser);
+        $this->post(route('rapor.publish', $rapor))->assertRedirect();
+        $rapor->refresh();
+        $this->assertSame('BSH', $rapor->data_snapshot['penilaian'][0]['skala']);
+
+        // Koreksi presensi menjaga penilaian snapshot & mencatat riwayat revisi
+        $this->post(route('rapor.koreksi-presensi', $rapor), [
+            'tanggal' => '2026-09-02',
+            'status_hadir' => 'sakit',
+            'alasan_koreksi' => 'Susulan surat dokter',
+        ])->assertRedirect();
+        $rapor->refresh();
+        $this->assertSame(1, $rapor->total_sakit);
+        $this->assertSame(1, $rapor->data_snapshot['total_sakit']);
+        $this->assertSame('BSH', $rapor->data_snapshot['penilaian'][0]['skala']);
+        $this->assertTrue(RaporSiswa::isDateLockedByPublishedRapor($siswa->id, '2026-09-02'));
+
+        // Guru aktif yg jadi wali kelas tidak bisa diubah status tidak_aktif langsung via updateGuru()
+        $this->expectException(\InvalidArgumentException::class);
+        app(\App\Services\GuruManagementService::class)->updateGuru($guru, [
+            'nama_lengkap' => $guru->nama_lengkap,
+            'status' => 'tidak_aktif',
+        ], null, $admin);
+    }
+
+    /** Deep Audit P1/P2 Ops & Views: Soft-deleted kegiatan block, Laporan TA, Wali Print Route & Backup DDL */
+    public function test_deep_audit_ops_kelas_softdelete_laporan_and_backup_ddl(): void
+    {
+        $ta = $this->activeTa();
+        $admin = $this->makeUser('admin');
+        $guru = $this->makeGuru($this->makeUser('guru'), 'Guru Ops');
+        [$kelas, $siswa] = $this->makeKelasWithSiswa($ta, $guru, 'TK-OPS', 'NIS-OPS-1');
+
+        // Soft-deleted kegiatan tetap menghalangi hapus kelas permanen
+        $kelasKosong = Kelas::create([
+            'nama_kelas' => 'TK-KOSONG-DEL', 'tingkat' => 'TK-A',
+            'tahun_ajaran_id' => $ta->id, 'tahun_ajaran' => $ta->nama, 'status' => 'aktif',
+        ]);
+        $kat = KategoriKegiatan::create(['nama_kategori' => 'Seni', 'status' => 'aktif']);
+        $keg = Kegiatan::create([
+            'kategori_kegiatan_id' => $kat->id, 'guru_id' => $guru->id, 'kelas_id' => $kelasKosong->id,
+            'tahun_ajaran_id' => $ta->id, 'semester' => '1', 'nama_kegiatan' => 'Mewarnai', 'status' => 'aktif',
+        ]);
+        $keg->delete();
+
+        $this->actingAs($admin);
+        $this->delete(route('kelas.destroy', $kelasKosong))->assertRedirect();
+        $this->assertDatabaseHas('kelas', ['id' => $kelasKosong->id]);
+
+        // LaporanAction mengisi tahun_ajaran_id
+        $this->get(route('laporan.guru'))->assertOk();
+        $this->assertDatabaseHas('laporan_aktivitas', [
+            'user_id' => $admin->id,
+            'tahun_ajaran_id' => $ta->id,
+            'jenis_laporan' => 'Laporan Data Guru',
+        ]);
+
+        // Backup command PHP SQL dump menyertakan DDL + FOREIGN_KEY_CHECKS pada MySQL
+        $backupPath = storage_path('app/backups/test_ddl_backup.sql');
+        @mkdir(dirname($backupPath), 0755, true);
+        @unlink($backupPath);
+        $cmd = new \App\Console\Commands\BackupDatabaseCommand();
+        $ref = new \ReflectionMethod($cmd, 'generatePhpSqlDump');
+        $ref->setAccessible(true);
+        $ref->invoke($cmd, $backupPath);
+
+        $sql = (string) file_get_contents($backupPath);
+        $this->assertStringContainsString('SET FOREIGN_KEY_CHECKS=0;', $sql);
+        $this->assertStringContainsString('DROP TABLE IF EXISTS', $sql);
+        $this->assertStringContainsString('SET FOREIGN_KEY_CHECKS=1;', $sql);
+        @unlink($backupPath);
+
+        // Pastikan wali-murid/rapor.blade.php memakai route wali.rapor.print
+        $waliRaporBlade = (string) file_get_contents(resource_path('views/livewire/wali-murid/rapor.blade.php'));
+        $this->assertStringContainsString("route('wali.rapor.print'", $waliRaporBlade);
+        $this->assertStringNotContainsString("route('rapor.print'", $waliRaporBlade);
+    }
 }

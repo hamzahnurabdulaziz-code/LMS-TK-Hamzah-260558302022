@@ -49,7 +49,7 @@ class PenilaianSiswa extends Model
 
     public function kegiatan()
     {
-        return $this->belongsTo(Kegiatan::class, 'kegiatan_id');
+        return $this->belongsTo(Kegiatan::class, 'kegiatan_id')->withTrashed();
     }
 
     public function guru()

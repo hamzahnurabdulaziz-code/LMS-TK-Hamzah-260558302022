@@ -23,7 +23,7 @@ class Rapor extends Component
     ): void {
         $user = Auth::user();
         $this->wali = $wali ?? $user?->wali;
-        $this->anakList = $anakList ?? ($this->wali ? $this->wali->siswas()->with('kelasModel')->get() : collect());
+        $this->anakList = $anakList ?? ($this->wali ? $this->wali->siswas()->with('kelasModel.waliKelas')->get() : collect());
 
         $reqId = request('id');
         if ($reqId !== null && $reqId !== '') {

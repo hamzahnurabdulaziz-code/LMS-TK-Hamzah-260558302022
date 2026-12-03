@@ -42,6 +42,15 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 flex items-center justify-between shadow-xs">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">!</span>
+                <span class="text-sm font-semibold">{{ session('error') }}</span>
+            </div>
+        </div>
+    @endif
+
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">

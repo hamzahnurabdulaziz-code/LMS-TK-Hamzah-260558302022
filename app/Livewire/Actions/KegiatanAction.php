@@ -30,7 +30,11 @@ class KegiatanAction
         ]);
 
         $guru = Auth::user()->guru;
+        $kelas = \App\Models\Kelas::findOrFail($validated['kelas_id']);
+        Gate::authorize('create', [Kegiatan::class, $kelas]);
+
         $validated['guru_id'] = $guru->id;
+        $validated['semester'] = \App\Models\RaporSiswa::normalizeSemester($validated['semester']);
 
         $kegiatan = Kegiatan::create($validated);
         AuditLog::log('create', 'kegiatans', $kegiatan->id, "Guru {$guru->nama_lengkap} membuat kegiatan baru: {$kegiatan->nama_kegiatan}");
@@ -40,8 +44,6 @@ class KegiatanAction
 
     public function update(Request $request, Kegiatan $kegiatan)
     {
-        Gate::authorize('update', $kegiatan);
-
         $validated = $request->validate([
             'nama_kegiatan' => 'required|string|max:150',
             'kategori_kegiatan_id' => 'required|exists:kategori_kegiatans,id',
@@ -53,6 +55,10 @@ class KegiatanAction
             'status' => 'required|in:aktif,nonaktif',
         ]);
 
+        $targetKelas = \App\Models\Kelas::findOrFail($validated['kelas_id']);
+        Gate::authorize('update', [$kegiatan, $targetKelas]);
+
+        $validated['semester'] = \App\Models\RaporSiswa::normalizeSemester($validated['semester']);
         $kegiatan->update($validated);
         AuditLog::log('update', 'kegiatans', $kegiatan->id, "Guru memperbarui kegiatan: {$kegiatan->nama_kegiatan}");
 

@@ -232,7 +232,7 @@
                                     <span>📖</span> Narasi Hasil Observasi (Dapat Diedit Langsung):
                                 </p>
                                 <button type="button"
-                                        onclick="navigator.clipboard.writeText(document.getElementById('liveCatatanText').value); alert('Catatan berhasil disalin!');"
+                                        onclick="navigator.clipboard?.writeText(document.getElementById('liveCatatanText').value); const b=this; const o=b.textContent; b.textContent='✓ Tersalin!'; setTimeout(() => b.textContent=o, 2000);"
                                         class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">
                                     Salin Catatan
                                 </button>
@@ -250,7 +250,7 @@
                                     <span>💡</span> Rekomendasi Tindak Lanjut untuk Orang Tua:
                                 </p>
                                 <button type="button"
-                                        onclick="navigator.clipboard.writeText(document.getElementById('liveRekomendasiText').value); alert('Rekomendasi berhasil disalin!');"
+                                        onclick="navigator.clipboard?.writeText(document.getElementById('liveRekomendasiText').value); const b=this; const o=b.textContent; b.textContent='✓ Tersalin!'; setTimeout(() => b.textContent=o, 2000);"
                                         class="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer">
                                     Salin Rekomendasi
                                 </button>

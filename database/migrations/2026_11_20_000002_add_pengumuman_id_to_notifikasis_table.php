@@ -29,10 +29,14 @@ return new class extends Migration
      */
     public function down(): void
     {
+        // Kolom pengumuman_id sudah dibuat lebih awal pada migrasi 2026_11_04_000002;
+        // jangan hapus paksa saat rollback parsial agar tidak merusak migrasi sebelumnya.
         if (Schema::hasTable('notifikasis') && Schema::hasColumn('notifikasis', 'pengumuman_id')) {
-            Schema::table('notifikasis', function (Blueprint $table) {
-                $table->dropConstrainedForeignId('pengumuman_id');
-            });
+            if (!\Illuminate\Support\Facades\DB::table('migrations')->where('migration', 'like', '%create_tahun_ajaran_and_siswa_kelas_tables%')->exists()) {
+                Schema::table('notifikasis', function (Blueprint $table) {
+                    $table->dropConstrainedForeignId('pengumuman_id');
+                });
+            }
         }
     }
 };

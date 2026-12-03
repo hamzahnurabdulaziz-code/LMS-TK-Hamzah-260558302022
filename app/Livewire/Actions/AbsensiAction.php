@@ -111,7 +111,18 @@ class AbsensiAction
             &$countAlpa,
             &$countSakit
         ) {
-            $siswas = Siswa::with('walis')->whereIn('id', $siswaIds)->get()->keyBy('id');
+            $siswas = Siswa::with(['walis', 'kelasModel'])->whereIn('id', $siswaIds)->get()->keyBy('id');
+
+            if ($currentUser && !$currentUser->isAdmin()) {
+                if (!$currentUser->guru) {
+                    abort(403, 'Akun Anda belum terhubung dengan profil Guru yang aktif.');
+                }
+                foreach ($siswas as $siswaCheck) {
+                    if ((int) ($siswaCheck->kelasModel?->wali_kelas_id ?? 0) !== (int) $currentUser->guru->id) {
+                        abort(403, 'Anda hanya berwenang mengisi presensi santri pada kelas yang Anda ampu.');
+                    }
+                }
+            }
             $activeSiswaKelas = \App\Models\SiswaKelas::whereIn('siswa_id', $siswaIds)
                 ->where('status', 'aktif')
                 ->orderByDesc('id')

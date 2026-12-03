@@ -38,7 +38,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     public function test_01_guru_dapat_menyimpan_absensi_harian(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $today = Carbon::today()->toDateString();
 
         $response = $this->actingAs($guruUser)->post(route('absensi.batch'), [
@@ -61,7 +61,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     public function test_02_absensi_hari_sebelumnya_tetap_tersedia(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $yesterday = Carbon::yesterday()->toDateString();
         $today = Carbon::today()->toDateString();
 
@@ -96,7 +96,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     public function test_03_koreksi_status_tidak_membuat_duplikasi(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $date = Carbon::now()->subDays(3)->toDateString();
 
         // Presensi awal: alpa
@@ -631,7 +631,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     public function test_25_rapor_mengambil_data_penilaian_yang_benar(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
 
         $response = $this->actingAs($guruUser)->post(route('rapor.generate'), [
@@ -652,13 +652,13 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     /** Test 26: Rekap Sakit/Izin/Alpa sesuai MySQL */
     public function test_26_rekap_sakit_izin_alpa_sesuai_mysql(): void
     {
-        $siswa = Siswa::firstOrFail();
+        $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         // Rekam presensi nyata
         Absensi::updateOrCreate(['siswa_id' => $siswa->id, 'tanggal' => '2026-10-01'], ['status_hadir' => 'hadir']);
         Absensi::updateOrCreate(['siswa_id' => $siswa->id, 'tanggal' => '2026-10-02'], ['status_hadir' => 'sakit']);
         Absensi::updateOrCreate(['siswa_id' => $siswa->id, 'tanggal' => '2026-10-03'], ['status_hadir' => 'izin']);
 
-        $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
         $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
 
         $this->actingAs($guruUser)->post(route('rapor.generate'), [
@@ -678,7 +678,7 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
     public function test_27_rapor_dapat_dicetak_atau_diekspor(): void
     {
         $guruUser = User::where('email', 'fatimah@tkit-alkautsar.sch.id')->firstOrFail();
-        $siswa = Siswa::firstOrFail();
+        $siswa = Siswa::whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $guruUser->guru->id))->firstOrFail();
         $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
         $rapor = RaporSiswa::firstOrCreate(
             ['siswa_id' => $siswa->id, 'semester' => '1'],

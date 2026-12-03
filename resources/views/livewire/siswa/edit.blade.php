@@ -142,8 +142,7 @@
                             <option value="aktif">Aktif</option>
                             <option value="lulus">Lulus</option>
                             <option value="pindah">Pindah</option>
-                            <option value="mutasi">Mutasi</option>
-                            <option value="keluar">Keluar</option>
+                            <option value="nonaktif">Nonaktif</option>
                         </select>
                         @error('status') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                     </div>

@@ -80,7 +80,7 @@
 
                     <div>
                         <span class="text-slate-400 block mb-0.5">Nomor Telepon / WhatsApp:</span>
-                        <span class="font-bold text-emerald-700 text-sm">{{ $selectedAnak->no_telepon_orang_tua ?? '-' }}</span>
+                        <span class="font-bold text-emerald-700 text-sm">{{ $selectedAnak->no_hp_orang_tua ?: ($selectedAnak->no_telepon_orang_tua ?? '-') }}</span>
                     </div>
                 </div>
             </div>

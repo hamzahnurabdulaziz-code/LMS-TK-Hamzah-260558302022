@@ -52,10 +52,9 @@ class RaporPolicy
         }
 
         if ($user->role === 'guru' && $user->guru) {
-            if (!$rapor->kelas || !$rapor->kelas->wali_kelas_id) {
-                return true;
-            }
-            return $rapor->kelas->wali_kelas_id === $user->guru->id;
+            return $rapor->kelas
+                && $rapor->kelas->wali_kelas_id !== null
+                && (int) $rapor->kelas->wali_kelas_id === (int) $user->guru->id;
         }
 
         return false;

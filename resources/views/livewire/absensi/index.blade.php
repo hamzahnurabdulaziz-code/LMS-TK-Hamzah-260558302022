@@ -220,6 +220,8 @@
                         <!-- HADIR -->
                         <button type="button"
                                 wire:click="setStatus({{ $s->id }}, 'hadir')"
+                                wire:loading.attr="disabled"
+                                wire:target="setStatus"
                                 class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'hadir' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>✓</span>
                             <span>Hadir</span>
@@ -228,6 +230,8 @@
                         <!-- IZIN -->
                         <button type="button"
                                 wire:click="setStatus({{ $s->id }}, 'izin')"
+                                wire:loading.attr="disabled"
+                                wire:target="setStatus"
                                 class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'izin' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>ℹ️</span>
                             <span>Izin</span>
@@ -236,6 +240,8 @@
                         <!-- SAKIT -->
                         <button type="button"
                                 wire:click="setStatus({{ $s->id }}, 'sakit')"
+                                wire:loading.attr="disabled"
+                                wire:target="setStatus"
                                 class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'sakit' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>🩺</span>
                             <span>Sakit</span>
@@ -244,6 +250,8 @@
                         <!-- ALPHA -->
                         <button type="button"
                                 wire:click="setStatus({{ $s->id }}, 'alpa')"
+                                wire:loading.attr="disabled"
+                                wire:target="setStatus"
                                 class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'alpa' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>⚠️</span>
                             <span>Alpha</span>

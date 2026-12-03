@@ -144,10 +144,12 @@
                                             Lihat
                                         </a>
 
-                                        <a href="{{ route('rapor.edit', $rapor) }}"
-                                           class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-[11px] border border-amber-200 transition">
-                                            Edit
-                                        </a>
+                                        @can('update', $rapor)
+                                            <a href="{{ route('rapor.edit', $rapor) }}"
+                                               class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-[11px] border border-amber-200 transition">
+                                                Edit
+                                            </a>
+                                        @endcan
 
                                         <a href="{{ route('rapor.print', $rapor) }}" target="_blank" rel="noopener noreferrer"
                                            class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] border border-emerald-200 transition">

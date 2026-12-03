@@ -12,7 +12,7 @@ return new class extends Migration
         $driver = DB::getDriverName();
 
         // 1. Bersihkan duplikat secara aman sebelum menambahkan UNIQUE constraint (hanya jika ada)
-        if ($driver === 'mysql') {
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
             $this->deduplicateAbsensis();
             $this->deduplicateSiswaWali();
             $this->deduplicateNotifikasisPengumuman();
@@ -63,7 +63,7 @@ return new class extends Migration
         }
 
         // 3. Lindungi riwayat akademik dari cascadeOnDelete destruktif pada MySQL (P1-18)
-        if ($driver === 'mysql') {
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
             $this->replaceForeignKey('rapor_siswas', 'siswa_id', 'siswas', 'RESTRICT');
             $this->replaceForeignKey('rapor_siswas', 'kelas_id', 'kelas', 'RESTRICT');
             $this->replaceForeignKey('penilaian_siswas', 'siswa_id', 'siswas', 'RESTRICT');
@@ -77,7 +77,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->replaceForeignKey('rapor_siswas', 'siswa_id', 'siswas', 'CASCADE', true);
             $this->replaceForeignKey('rapor_siswas', 'kelas_id', 'kelas', 'CASCADE', true);
             $this->replaceForeignKey('penilaian_siswas', 'siswa_id', 'siswas', 'CASCADE', true);
@@ -146,7 +146,7 @@ return new class extends Migration
         if (!Schema::hasTable($table)) {
             return;
         }
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $exists = DB::select(
                 'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
                 [$table, $indexName]
@@ -163,7 +163,7 @@ return new class extends Migration
         if (!Schema::hasTable($table)) {
             return;
         }
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $exists = DB::select(
                 'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
                 [$table, $indexName]
@@ -173,7 +173,7 @@ return new class extends Migration
             }
         }
         Schema::table($table, function (Blueprint $blueprint) use ($table, $indexName) {
-            if (DB::getDriverName() === 'mysql') {
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
                 // Pastikan jika MySQL memanfaatkan index ini sebagai backing index FK, lewati dengan aman saat rollback parsial
                 $fkCols = DB::select(
                     'SELECT DISTINCT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? AND SEQ_IN_INDEX = 1',

@@ -27,6 +27,29 @@ class Show extends Component
 
         if (!empty($kategoriHasil)) {
             $this->kategoriHasil = $kategoriHasil;
+        } elseif ($this->rapor->isPublished() && !empty($this->rapor->data_snapshot['penilaian'])) {
+            $snapshot = $this->rapor->data_snapshot;
+            $this->rapor->total_hadir = $snapshot['total_hadir'] ?? $this->rapor->total_hadir;
+            $this->rapor->total_sakit = $snapshot['total_sakit'] ?? $this->rapor->total_sakit;
+            $this->rapor->total_izin = $snapshot['total_izin'] ?? $this->rapor->total_izin;
+            $this->rapor->total_alpa = $snapshot['total_alpa'] ?? $this->rapor->total_alpa;
+            $this->rapor->catatan_wali_kelas = $snapshot['catatan'] ?? $this->rapor->catatan_wali_kelas;
+            $this->rapor->narasi_capaian = $snapshot['narasi_capaian'] ?? $this->rapor->narasi_capaian;
+            $this->rapor->rekomendasi = $snapshot['rekomendasi'] ?? $this->rapor->rekomendasi;
+
+            $this->kategoriHasil = [];
+            foreach ($snapshot['penilaian'] as $item) {
+                $katNama = $item['kategori'] ?? 'Kegiatan Umum';
+                $this->kategoriHasil[$katNama][] = [
+                    'kegiatan' => (object) [
+                        'nama_kegiatan' => $item['kegiatan'] ?? '-',
+                        'indikator_penilaian' => $item['indikator'] ?? '-',
+                    ],
+                    'capaian' => $item['skala'] ?? 'Belum Dinilai',
+                    'catatan' => $item['catatan'] ?? '-',
+                    'tanggal' => $item['tanggal'] ?? '-',
+                ];
+            }
         } else {
             $kegiatans = Kegiatan::with('kategori')
                 ->where('kelas_id', $this->rapor->kelas_id)
@@ -37,7 +60,9 @@ class Show extends Component
 
             $penilaians = PenilaianSiswa::where('siswa_id', $this->siswa->id)
                 ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+                ->where('status', 'final')
                 ->orderByDesc('tanggal_penilaian')
+                ->orderByDesc('id')
                 ->get();
 
             $this->kategoriHasil = [];

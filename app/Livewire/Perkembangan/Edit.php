@@ -58,8 +58,14 @@ class Edit extends Component
             ? $this->guruId
             : (Auth::user()?->guru?->id ?? $this->perkembangan->guru_id);
 
+        $siswaKelasId = $this->perkembangan->siswa_kelas_id;
+        if ((int) $this->siswaId !== (int) $this->perkembangan->siswa_id || empty($siswaKelasId)) {
+            $siswaKelasId = \App\Models\SiswaKelas::where('siswa_id', $this->siswaId)->where('status', 'aktif')->latest()->value('id');
+        }
+
         $this->perkembangan->update([
             'siswa_id' => $this->siswaId,
+            'siswa_kelas_id' => $siswaKelasId,
             'guru_id' => $guruIdToSave,
             'tanggal' => $this->tanggal,
             'aspek_perkembangan' => $this->aspekPerkembangan,
@@ -77,7 +83,7 @@ class Edit extends Component
     {
         return view('livewire.perkembangan.edit', [
             'siswas' => Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas')->orderBy('nama_lengkap')->get(),
-            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip'])->orderBy('nama_lengkap')->get(),
+            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip', 'jabatan'])->orderBy('nama_lengkap')->get(),
         ]);
     }
 }

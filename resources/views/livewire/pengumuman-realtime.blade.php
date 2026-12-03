@@ -73,6 +73,7 @@
                 @foreach($kategoriList as $kat)
                     @php $actualVal = $kat === 'Semua' ? '' : $kat; @endphp
                     <button type="button"
+                            wire:key="pengumuman-kat-{{ Str::slug($kat) }}"
                             wire:click="filterKategori('{{ $actualVal }}')"
                             class="px-3.5 py-1.5 rounded-xl font-bold transition flex-shrink-0 cursor-pointer {{ $kategori === $actualVal ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
                         {{ $kat }}
@@ -90,7 +91,7 @@
                 $isAuthor = Auth::id() === $p->user_id;
                 $isAdmin = Auth::user()?->isAdmin();
             @endphp
-            <div class="rounded-3xl bg-white border {{ $isUnread ? 'border-emerald-400 ring-2 ring-emerald-200/50 bg-emerald-50/20' : 'border-slate-200/90' }} p-6 shadow-xs hover:border-emerald-300 hover:shadow-md transition flex flex-col justify-between relative">
+            <div wire:key="pengumuman-card-{{ $p->id }}" class="rounded-3xl bg-white border {{ $isUnread ? 'border-emerald-400 ring-2 ring-emerald-200/50 bg-emerald-50/20' : 'border-slate-200/90' }} p-6 shadow-xs hover:border-emerald-300 hover:shadow-md transition flex flex-col justify-between relative">
                 
                 <div>
                     <!-- BADGES ROW -->
@@ -205,7 +206,8 @@
                                     <button type="button"
                                             wire:click="publishDraft({{ $p->id }})"
                                             wire:confirm="Terbitkan pengumuman draf ini sekarang? Notifikasi akan langsung dikirimkan ke wali murid."
-                                            class="text-emerald-600 hover:text-emerald-800 font-bold transition">
+                                            wire:loading.attr="disabled"
+                                            class="text-emerald-600 hover:text-emerald-800 font-bold transition disabled:opacity-50">
                                         🚀 Terbitkan
                                     </button>
                                 @endif
@@ -213,7 +215,8 @@
                             <button type="button"
                                     wire:click="delete({{ $p->id }})"
                                     wire:confirm="Yakin ingin menghapus pengumuman ini?"
-                                    class="text-rose-500 hover:text-rose-700 font-bold transition">
+                                    wire:loading.attr="disabled"
+                                    class="text-rose-500 hover:text-rose-700 font-bold transition disabled:opacity-50">
                                 🗑️ Hapus
                             </button>
                         </div>

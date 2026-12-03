@@ -19,25 +19,25 @@ class AdminDashboard extends Component
     {
         $user = Auth::user();
 
-        $totalGuru = Guru::count();
-        $totalSiswa = Siswa::count();
+        $guruStats = Guru::selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as aktif')->first();
+        $totalGuru = (int) ($guruStats->total ?? 0);
+        $guruAktif = (int) ($guruStats->aktif ?? 0);
+
+        $siswaStats = Siswa::leftJoin('kelas', 'siswas.kelas_id', '=', 'kelas.id')
+            ->selectRaw("
+                COUNT(siswas.id) as total,
+                SUM(CASE WHEN siswas.status = 'aktif' THEN 1 ELSE 0 END) as aktif,
+                SUM(CASE WHEN kelas.tingkat = 'TK-A' OR kelas.nama_kelas LIKE '%TK-A%' OR siswas.kelas LIKE '%TK-A%' THEN 1 ELSE 0 END) as tka,
+                SUM(CASE WHEN kelas.tingkat = 'TK-B' OR kelas.nama_kelas LIKE '%TK-B%' OR siswas.kelas LIKE '%TK-B%' THEN 1 ELSE 0 END) as tkb
+            ")
+            ->first();
+        $totalSiswa = (int) ($siswaStats->total ?? 0);
+        $siswaAktif = (int) ($siswaStats->aktif ?? 0);
+        $siswaTKA = (int) ($siswaStats->tka ?? 0);
+        $siswaTKB = (int) ($siswaStats->tkb ?? 0);
+
         $totalPengumuman = Pengumuman::count();
         $totalPerkembangan = PerkembanganSiswa::count();
-
-        $guruAktif = Guru::where('is_active', true)->count();
-        $siswaAktif = Siswa::where('status', 'aktif')->count();
-        $siswaTKA = Siswa::where(function ($q) {
-            $q->where('kelas', 'like', '%TK-A%')
-              ->orWhereHas('kelasModel', function ($qk) {
-                  $qk->where('nama_kelas', 'like', '%TK-A%');
-              });
-        })->count();
-        $siswaTKB = Siswa::where(function ($q) {
-            $q->where('kelas', 'like', '%TK-B%')
-              ->orWhereHas('kelasModel', function ($qk) {
-                  $qk->where('nama_kelas', 'like', '%TK-B%');
-              });
-        })->count();
 
         $recentGurus = Guru::latest()->take(5)->get();
         $recentSiswas = Siswa::with('kelasModel')->latest()->take(5)->get();
@@ -45,12 +45,20 @@ class AdminDashboard extends Component
         $recentPengumuman = Pengumuman::latest('tanggal_publish')->take(3)->get();
         $upcomingJadwal = Jadwal::where('tanggal', '>=', now()->toDateString())->orderBy('tanggal')->take(3)->get();
 
-        // Statistik Kehadiran Hari Ini
+        // Statistik Kehadiran Hari Ini (1 query agregasi)
         $today = Carbon::today()->toDateString();
-        $hadirToday = Absensi::where('tanggal', $today)->where('status_hadir', 'hadir')->count();
-        $izinToday = Absensi::where('tanggal', $today)->where('status_hadir', 'izin')->count();
-        $alpaToday = Absensi::where('tanggal', $today)->whereIn('status_hadir', ['alpa', 'alpha'])->count();
-        $sakitToday = Absensi::where('tanggal', $today)->where('status_hadir', 'sakit')->count();
+        $todayStats = Absensi::where('tanggal', $today)
+            ->selectRaw("
+                SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin,
+                SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa,
+                SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit
+            ")
+            ->first();
+        $hadirToday = (int) ($todayStats->hadir ?? 0);
+        $izinToday = (int) ($todayStats->izin ?? 0);
+        $alpaToday = (int) ($todayStats->alpa ?? 0);
+        $sakitToday = (int) ($todayStats->sakit ?? 0);
         $alpaSiswasToday = Absensi::where('tanggal', $today)
             ->whereIn('status_hadir', ['alpa', 'alpha'])
             ->with('siswa.kelasModel')

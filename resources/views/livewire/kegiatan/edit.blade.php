@@ -16,7 +16,7 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Kategori Capaian <span class="text-rose-500">*</span></label>
                     <select name="kategori_kegiatan_id" wire:model="kategoriKegiatanId" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @foreach($kategoris as $kat)
-                            <option value="{{ $kat->id }}" {{ old('kategori_kegiatan_id', $kegiatan->kategori_kegiatan_id) == $kat->id ? 'selected' : '' }}>{{ $kat->nama_kategori }}</option>
+                            <option wire:key="kegiatan-edit-kat-{{ $kat->id }}" value="{{ $kat->id }}" {{ old('kategori_kegiatan_id', $kegiatan->kategori_kegiatan_id) == $kat->id ? 'selected' : '' }}>{{ $kat->nama_kategori }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -25,7 +25,7 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Rombel Kelas <span class="text-rose-500">*</span></label>
                     <select name="kelas_id" wire:model="kelasId" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @foreach($kelasList as $k)
-                            <option value="{{ $k->id }}" {{ old('kelas_id', $kegiatan->kelas_id) == $k->id ? 'selected' : '' }}>{{ $k->nama_kelas }}</option>
+                            <option wire:key="kegiatan-edit-kelas-{{ $k->id }}" value="{{ $k->id }}" {{ old('kelas_id', $kegiatan->kelas_id) == $k->id ? 'selected' : '' }}>{{ $k->nama_kelas }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -36,7 +36,7 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tahun Ajaran <span class="text-rose-500">*</span></label>
                     <select name="tahun_ajaran_id" wire:model="tahunAjaranId" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @foreach($tahunAjarans as $ta)
-                            <option value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $kegiatan->tahun_ajaran_id) == $ta->id ? 'selected' : '' }}>{{ $ta->nama }}</option>
+                            <option wire:key="kegiatan-edit-ta-{{ $ta->id }}" value="{{ $ta->id }}" {{ old('tahun_ajaran_id', $kegiatan->tahun_ajaran_id) == $ta->id ? 'selected' : '' }}>{{ $ta->nama }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -1,6 +1,6 @@
 <div class="max-w-4xl mx-auto space-y-4">
     @forelse($pengumumans as $p)
-        <div class="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-xs hover:border-emerald-300 transition">
+        <div wire:key="wali-murid-pengumuman-{{ $p->id }}" class="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-xs hover:border-emerald-300 transition">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                     {{ $p->kategori }}

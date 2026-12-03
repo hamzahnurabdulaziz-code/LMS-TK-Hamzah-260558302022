@@ -43,7 +43,7 @@
                 <select wire:model.live="selectedKelasId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     <option value="">-- Pilih Kelas --</option>
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
+                        <option wire:key="penilaian-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                     @endforeach
                 </select>
             </div>
@@ -53,7 +53,7 @@
                 <select wire:model.live="selectedKegiatanId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     <option value="">-- Pilih Kegiatan --</option>
                     @foreach($kegiatans as $kg)
-                        <option value="{{ $kg->id }}">{{ $kg->nama_kegiatan }}</option>
+                        <option wire:key="penilaian-kegiatan-{{ $kg->id }}" value="{{ $kg->id }}">{{ $kg->nama_kegiatan }}</option>
                     @endforeach
                 </select>
             </div>
@@ -123,7 +123,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($siswas as $s)
-                                <tr class="hover:bg-slate-50/70 transition">
+                                <tr wire:key="penilaian-siswa-{{ $s->id }}" class="hover:bg-slate-50/70 transition">
                                     <td class="p-3 font-bold text-slate-800 align-top">
                                         <div class="flex items-center gap-2.5">
                                             <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs flex-shrink-0">
@@ -138,7 +138,7 @@
                                     <td class="p-3 align-top">
                                         <div class="flex items-center justify-center gap-1.5 flex-wrap">
                                             @foreach(['BB' => 'Belum Berkembang', 'MB' => 'Mulai Berkembang', 'BSH' => 'Berkembang Sesuai Harapan', 'BSB' => 'Berkembang Sangat Baik'] as $code => $desc)
-                                                <label class="cursor-pointer">
+                                                <label wire:key="penilaian-skala-{{ $s->id }}-{{ $code }}" class="cursor-pointer">
                                                     <input type="radio"
                                                            wire:model="penilaianData.{{ $s->id }}.skala"
                                                            name="penilaian[{{ $s->id }}][skala]"
@@ -177,8 +177,8 @@
                     <button type="submit"
                             wire:loading.attr="disabled"
                             class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60">
-                        <span wire:loading.remove wire:target="saveBatch">Simpan Penilaian</span>
-                        <span wire:loading wire:target="saveBatch">Menyimpan...</span>
+                        <span wire:loading.remove wire:target="save">Simpan Penilaian</span>
+                        <span wire:loading wire:target="save">Menyimpan...</span>
                     </button>
                 </div>
             </form>

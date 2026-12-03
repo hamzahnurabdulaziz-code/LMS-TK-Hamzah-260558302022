@@ -155,22 +155,51 @@ class AbsensiRealtime extends Component
             $query->where('kelas_id', $this->kelas_id);
         }
 
-        $siswas = $query->get();
+        $siswas = $query->limit(500)->get();
+        $siswaIds = $siswas->pluck('id')->all();
+        $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
 
-        foreach ($siswas as $s) {
-            $this->kehadiran[$s->id]['status'] = 'hadir';
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaIds, $tanggalStr) {
+            $existingMap = empty($siswaIds)
+                ? collect()
+                : Absensi::whereIn('siswa_id', $siswaIds)
+                    ->where('tanggal', $tanggalStr)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('siswa_id');
 
-            Absensi::updateOrCreate(
-                [
-                    'siswa_id' => $s->id,
-                    'tanggal' => $this->tanggal,
-                ],
-                [
-                    'status_hadir' => 'hadir',
-                    'keterangan' => 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',
-                ]
-            );
-        }
+            $now = now();
+            $toInsert = [];
+
+            foreach ($siswaIds as $sid) {
+                $existing = $existingMap->get($sid);
+                if ($existing && in_array($existing->status_hadir, ['sakit', 'izin'], true)) {
+                    $this->kehadiran[$sid]['status'] = $existing->status_hadir;
+                    continue;
+                }
+
+                $this->kehadiran[$sid]['status'] = 'hadir';
+                if ($existing) {
+                    $existing->update([
+                        'status_hadir' => 'hadir',
+                        'keterangan' => $existing->keterangan ?: 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',
+                    ]);
+                } else {
+                    $toInsert[] = [
+                        'siswa_id' => $sid,
+                        'tanggal' => $tanggalStr,
+                        'status_hadir' => 'hadir',
+                        'keterangan' => 'Hadir mengikuti kegiatan pembelajaran dan sholat dhuha.',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+
+            if (!empty($toInsert)) {
+                Absensi::insert($toInsert);
+            }
+        });
 
         $this->lastSavedAt = now()->format('H:i:s');
         $this->toastMessage = "Alhamdulillah! Seluruh santri berhasil ditandai Hadir.";

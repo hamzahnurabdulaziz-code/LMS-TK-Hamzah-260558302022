@@ -41,6 +41,7 @@
                     </a>
                     <button type="button"
                             onclick="document.getElementById('firstPageNotifBanner').remove()"
+                            aria-label="Tutup pemberitahuan"
                             class="p-1.5 rounded-xl bg-black/20 hover:bg-black/40 text-slate-300 hover:text-white transition text-xs"
                             title="Tutup Pemberitahuan">
                         ✕
@@ -262,7 +263,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
                 @foreach($suratIzinMasukToday as $surat)
-                    <div class="p-3.5 rounded-2xl bg-white border border-amber-200/90 shadow-xs hover:border-amber-400 transition flex items-start gap-3 relative">
+                    <div wire:key="admin-surat-izin-{{ $surat->id }}" class="p-3.5 rounded-2xl bg-white border border-amber-200/90 shadow-xs hover:border-amber-400 transition flex items-start gap-3 relative">
                         <span class="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 {{ is_null($surat->dibaca_pada) ? 'bg-rose-500 animate-pulse' : 'bg-slate-300' }}"></span>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center justify-between gap-2">
@@ -439,7 +440,7 @@
 
             <div class="divide-y divide-slate-100 text-xs">
                 @forelse($recentSiswas as $s)
-                    <div class="p-3 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                    <div wire:key="admin-recent-siswa-{{ $s->id }}" class="p-3 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-9 h-9 rounded-xl {{ $s->jenis_kelamin === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700' }} flex items-center justify-center font-bold text-xs flex-shrink-0">
                                 {{ strtoupper(substr($s->nama_lengkap, 0, 1)) }}
@@ -455,8 +456,8 @@
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 {{ ucfirst($s->status) }}
                             </span>
-                            <a href="{{ route('siswa.edit', $s) }}" class="p-1 rounded text-slate-400 hover:text-emerald-600">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            <a href="{{ route('siswa.edit', $s) }}" aria-label="Edit data {{ $s->nama_lengkap }}" title="Edit Data" class="p-1 rounded text-slate-400 hover:text-emerald-600">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                             </a>
                         </div>
                     </div>
@@ -485,7 +486,7 @@
 
             <div class="divide-y divide-slate-100 text-xs">
                 @forelse($recentPerkembangan as $p)
-                    <div class="p-3 sm:px-5 hover:bg-slate-50 transition">
+                    <div wire:key="admin-recent-perkembangan-{{ $p->id }}" class="p-3 sm:px-5 hover:bg-slate-50 transition">
                         <div class="flex items-center justify-between gap-2 mb-1">
                             <span class="font-bold text-slate-800 truncate">{{ $p->siswa->nama_lengkap ?? 'Santri' }}</span>
                             <span class="text-[10px] text-slate-400">{{ \Carbon\Carbon::parse($p->tanggal)->translatedFormat('d M Y') }}</span>

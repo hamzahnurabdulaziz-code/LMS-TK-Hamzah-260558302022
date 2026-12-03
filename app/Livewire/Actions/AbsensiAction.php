@@ -29,20 +29,26 @@ class AbsensiAction
             $siswasQuery->where('kelas_id', $selectedKelasId);
         }
 
-        $allSiswas = $siswasQuery->orderBy('nama_lengkap')->get();
-
-        $rekapQuery = Absensi::where('tanggal', $selectedDate);
-        if ($selectedKelasId) {
-            $rekapQuery->whereHas('siswa', function ($q) use ($selectedKelasId) {
-                $q->where('kelas_id', $selectedKelasId);
-            });
-        }
+        $allSiswas = $siswasQuery->orderBy('nama_lengkap')->limit(500)->get();
 
         $totalSiswaCount = $allSiswas->count();
-        $hadirCount = (clone $rekapQuery)->where('status_hadir', 'hadir')->count();
-        $sakitCount = (clone $rekapQuery)->where('status_hadir', 'sakit')->count();
-        $izinCount = (clone $rekapQuery)->where('status_hadir', 'izin')->count();
-        $alpaCount = (clone $rekapQuery)->whereIn('status_hadir', ['alpa', 'alpha'])->count();
+        $hadirCount = 0;
+        $sakitCount = 0;
+        $izinCount = 0;
+        $alpaCount = 0;
+
+        foreach ($allSiswas as $item) {
+            $st = strtolower((string) ($item->absensis->first()?->status_hadir ?? ''));
+            if ($st === 'hadir') {
+                $hadirCount++;
+            } elseif ($st === 'sakit') {
+                $sakitCount++;
+            } elseif ($st === 'izin') {
+                $izinCount++;
+            } elseif (in_array($st, ['alpa', 'alpha'], true)) {
+                $alpaCount++;
+            }
+        }
 
         $siswas = $allSiswas;
         if ($selectedStatus) {

@@ -46,7 +46,15 @@ class Index extends Component
         $matrix = [];
 
         if (!empty($this->selectedKelasId) && !empty($this->selectedTahunAjaranId)) {
-            $siswaQuery = Siswa::where('kelas_id', $this->selectedKelasId);
+            $kelasIdInt = (int) $this->selectedKelasId;
+            $taIdInt = (int) $this->selectedTahunAjaranId;
+
+            $siswaQuery = Siswa::where(function ($q) use ($kelasIdInt, $taIdInt) {
+                $q->where('kelas_id', $kelasIdInt)
+                    ->orWhereHas('siswaKelas', function ($sk) use ($kelasIdInt, $taIdInt) {
+                        $sk->where('kelas_id', $kelasIdInt)->where('tahun_ajaran_id', $taIdInt);
+                    });
+            });
             if (!empty($this->searchSiswa)) {
                 $siswaQuery->where('nama_lengkap', 'like', "%{$this->searchSiswa}%");
             }

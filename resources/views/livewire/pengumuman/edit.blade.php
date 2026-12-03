@@ -93,7 +93,7 @@
                             class="w-full text-xs rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 bg-white">
                         <option value="">-- Pilih Tahun Ajaran --</option>
                         @foreach($tahunAjaranList as $ta)
-                            <option value="{{ $ta->id }}">
+                            <option wire:key="pengumuman-edit-ta-{{ $ta->id }}" value="{{ $ta->id }}">
                                 {{ $ta->nama }} {{ $ta->status === 'aktif' ? '(Aktif)' : '' }}
                             </option>
                         @endforeach
@@ -185,7 +185,7 @@
                         @else
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                 @foreach($authorizedClasses as $cls)
-                                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-white cursor-pointer hover:border-emerald-400 transition {{ in_array($cls->id, $selected_kelas_ids) ? 'border-emerald-500 bg-emerald-50/50 text-emerald-900 font-bold' : 'border-slate-200 text-slate-700' }}">
+                                    <label wire:key="pengumuman-edit-cls-{{ $cls->id }}" class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-white cursor-pointer hover:border-emerald-400 transition {{ in_array($cls->id, $selected_kelas_ids) ? 'border-emerald-500 bg-emerald-50/50 text-emerald-900 font-bold' : 'border-slate-200 text-slate-700' }}">
                                         <input type="checkbox"
                                                wire:model="selected_kelas_ids"
                                                value="{{ $cls->id }}"

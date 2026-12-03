@@ -94,22 +94,25 @@
                 <div class="w-full sm:w-60 relative">
                     <input type="text"
                            wire:model.live.debounce.300ms="search"
+                           aria-label="Cari nama, NIS, atau NIK santri"
                            placeholder="Cari nama, NIS, NIK..."
                            class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
                 </div>
 
                 <select wire:model.live="kelasId"
+                        aria-label="Filter berdasarkan rombel kelas"
                         class="w-full sm:w-40 py-2 px-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition bg-white">
                     <option value="">Semua Rombel</option>
                     @foreach ($kelasList as $kelasItem)
-                        <option value="{{ $kelasItem->id }}">{{ $kelasItem->nama_kelas }}</option>
+                        <option wire:key="siswa-filter-kelas-{{ $kelasItem->id }}" value="{{ $kelasItem->id }}">{{ $kelasItem->nama_kelas }}</option>
                     @endforeach
                 </select>
 
                 <select wire:model.live="statusFilter"
+                        aria-label="Filter berdasarkan status santri"
                         class="w-full sm:w-32 py-2 px-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition bg-white">
                     <option value="">Semua Status</option>
                     <option value="aktif">Aktif</option>
@@ -134,7 +137,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse ($siswas as $siswa)
-                        <tr class="hover:bg-slate-50/60 transition">
+                        <tr wire:key="siswa-row-{{ $siswa->id }}" class="hover:bg-slate-50/60 transition">
                             <td class="py-3.5 px-4 sm:px-6">
                                 <div class="flex items-center gap-3">
                                     <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 font-bold flex items-center justify-center flex-shrink-0 text-xs">
@@ -164,20 +167,35 @@
                             <td class="py-3.5 px-4 sm:px-6 text-right">
                                 <div class="inline-flex items-center gap-1.5">
                                     <a href="{{ route('siswa.show', $siswa) }}"
+                                       aria-label="Lihat detail {{ $siswa->nama_lengkap }}"
                                        class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition"
                                        title="Lihat Detail">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                         </svg>
                                     </a>
                                     <a href="{{ route('siswa.edit', $siswa) }}"
+                                       aria-label="Edit data {{ $siswa->nama_lengkap }}"
                                        class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition"
                                        title="Edit Data">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                         </svg>
                                     </a>
+                                    @if(auth()->user()?->isAdmin())
+                                        <button type="button"
+                                                wire:click="delete({{ $siswa->id }})"
+                                                wire:confirm="Yakin ingin menghapus data santri {{ $siswa->nama_lengkap }}?"
+                                                wire:loading.attr="disabled"
+                                                aria-label="Hapus data {{ $siswa->nama_lengkap }}"
+                                                class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                                                title="Hapus Data">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                            </svg>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

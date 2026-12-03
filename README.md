@@ -1,58 +1,59 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Informasi Akademik & LMS TKIT Al-Kautsar
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Sistem Informasi Manajemen Akademik & Learning Management System (LMS) terpadu untuk **Taman Kanak-Kanak Islam Terpadu (TKIT) Al-Kautsar, Kabupaten Bekasi**.
 
-## About Laravel
+## Teknologi Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Backend**: Laravel 13 (`^13.0`) & Livewire 4 (`^4.0`)
+- **Runtime PHP**: PHP **8.4+** (teruji pada PHP 8.4 & 8.5)
+- **Database**: MySQL 8.4 LTS (strict transactional mode, foreign key `RESTRICT` untuk riwayat akademik, serta dukungan SSL CA cloud melalui `MYSQL_ATTR_SSL_CA`)
+- **Frontend**: Tailwind CSS 3 + Alpine.js + Vite 7 (`npm run build`)
+- **Integrasi AI**: Google Gemini API (`gemini-3.5-flash-lite` dengan fallback offline aman untuk draf catatan perkembangan dan surat izin wali santri)
+- **Kualitas Kode & Pengujian**: PHPUnit (MySQL testing terisolasi) & PHP CodeSniffer (PSR-12)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur Utama
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. **Portal Administrator & Tata Usaha**
+   - Wizard Setup Awal Sekolah (`SchoolSetting`), Tahun Ajaran, Rombongan Belajar (Kelas), Manajemen Guru + Import/Export Excel (`PhpSpreadsheet`) + undangan aktivasi token SHA-256 sekali pakai, serta Manajemen Santri + kode undangan wali (`SiswaInvite`).
+   - Pengawasan presensi harian, penilaian indikator, rapor semester, cetak laporan resmi (kop surat dinamis dari `SchoolSetting`), health check (`/internal/health`), Audit Log, serta Backup & Restore MySQL berbantuan verifikasi checksum SHA-256.
+2. **Portal Guru & Wali Kelas**
+   - Presensi harian santri per rombel, input & rekap penilaian capaian (`BB`, `MB`, `BSH`, `BSB`), observasi perkembangan per aspek dengan asisten AI, penyusunan/publikasi/cetak Rapor Digital (snapshot imutabel + histori revisi), serta pengumuman kelas/sekolah.
+3. **Portal Wali Murid (Orang Tua)**
+   - Registrasi aman berbasis kode undangan sekali pakai, pantauan presensi, jadwal kegiatan, catatan perkembangan anak, pemberitahuan real-time, akses rapor resmi, serta pengajuan **Surat Izin Santri AI**.
 
-## Learning Laravel
+## Panduan Menjalankan Secara Lokal
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+1. Salin berkas environment dan sesuaikan kredensial MySQL serta `GEMINI_API_KEY`:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+2. Pasang dependensi PHP dan Node.js:
+   ```bash
+   composer install
+   npm ci
+   npm run build
+   ```
+3. Jalankan migrasi basis data MySQL, tautkan storage publik, dan jalankan aplikasi:
+   ```bash
+   php artisan migrate
+   php artisan storage:link
+   php artisan serve
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Pengujian & Pemeriksaan Kualitas
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Pastikan database testing MySQL terpisah (default `sistem_informasi_tkit_testing` pada `phpunit.xml` / `.env.testing`) sudah tersedia sebelum menjalankan suite uji:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
+./vendor/bin/phpcs -s
+composer validate
+composer check-platform-reqs --lock
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Panduan Deployment
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Dokumentasi teknis operasional dan deployment tersedia pada direktori [`docs/`](docs/):
+- VPS Linux / Nginx / Docker (`Dockerfile`, `docker-entrypoint.sh`, `docker/supervisord.conf` dengan scheduler aktif)
+- Railway (`railway.json`), Render (`render.yaml`), dan Vercel Serverless (`vercel.json`, `api/index.php` — wajib MySQL cloud eksternal & object storage eksternal untuk unggahan permanen)

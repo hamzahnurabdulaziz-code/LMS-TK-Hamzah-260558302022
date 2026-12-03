@@ -172,22 +172,22 @@ class SiswaAction
     {
         abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya Administrator yang dapat menghapus data santri.');
 
-        if (
-            $siswa->rapors()->exists()
-            || $siswa->absensis()->exists()
-            || $siswa->penilaians()->exists()
-            || $siswa->perkembangans()->exists()
-        ) {
+        $safety = $siswa->checkSafeDeletion();
+        if (!$safety['can_delete']) {
             return redirect()
                 ->route('siswa.index')
-                ->with('error', "Santri {$siswa->nama_lengkap} memiliki riwayat rapor, presensi, penilaian, atau perkembangan sehingga tidak boleh dihapus permanen. Ubah status menjadi Lulus/Pindah/Keluar.");
+                ->with('error', $safety['reason']);
         }
 
         $id = $siswa->id;
         $nama = $siswa->nama_lengkap;
         $fotoPath = $siswa->foto_profil ?: $siswa->foto;
 
-        $siswa->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
+            $siswa->siswaKelas()->delete();
+            $siswa->walis()->detach();
+            $siswa->delete();
+        });
 
         if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://']) && Storage::disk('public')->exists($fotoPath)) {
             Storage::disk('public')->delete($fotoPath);

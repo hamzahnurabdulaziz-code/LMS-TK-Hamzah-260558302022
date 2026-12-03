@@ -69,7 +69,7 @@
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         <datalist id="jabatan-list">
                             @foreach($jabatanSuggestions as $j)
-                                <option value="{{ $j }}">
+                                <option wire:key="guru-create-jab-{{ Str::slug($j) }}" value="{{ $j }}">
                             @endforeach
                         </datalist>
                         @error('jabatan') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
@@ -111,7 +111,7 @@
                         <select id="waliKelasSelect" wire:model="waliKelasId" name="wali_kelas_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                             <option value="">-- Belum Ditugaskan --</option>
                             @foreach($kelasOptions as $kls)
-                                <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
+                                <option wire:key="guru-create-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
                             @endforeach
                         </select>
                         @error('waliKelasId') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
@@ -122,7 +122,7 @@
                         <select id="tahunAjaranSelect" wire:model="tahunAjaranId" name="tahun_ajaran_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                             <option value="">-- Pilih Tahun Ajaran --</option>
                             @foreach($tahunAjaranOptions as $ta)
-                                <option value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
+                                <option wire:key="guru-create-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
                             @endforeach
                         </select>
                         @error('tahunAjaranId') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror

@@ -37,12 +37,40 @@ class PenilaianAction
             abort(403, 'Anda tidak memiliki kewenangan menilai siswa pada kelas/kegiatan ini.');
         }
 
-        $tanggal = $validated['tanggal_penilaian'];
+        $tanggal = \Carbon\Carbon::parse($validated['tanggal_penilaian'])->toDateString();
         $status = $validated['status'] ?? 'final';
         $savedCount = 0;
 
-        DB::transaction(function () use ($validated, $kegiatan, $guru, $tanggal, $status, &$savedCount) {
-            foreach ($validated['penilaian'] as $siswaId => $data) {
+        $validSiswaIds = \App\Models\Siswa::where('kelas_id', $kegiatan->kelas_id)
+            ->orWhereHas('siswaKelas', fn ($q) => $q->where('kelas_id', $kegiatan->kelas_id))
+            ->pluck('id')
+            ->flip();
+
+        $requestedIds = array_values(array_filter(
+            array_map('intval', array_keys($validated['penilaian'])),
+            fn (int $id) => $validSiswaIds->has($id)
+        ));
+
+        DB::transaction(function () use ($validated, $kegiatan, $guru, $tanggal, $status, $requestedIds, &$savedCount) {
+            $skMap = empty($requestedIds)
+                ? collect()
+                : SiswaKelas::whereIn('siswa_id', $requestedIds)
+                    ->where('status', 'aktif')
+                    ->orderByDesc('id')
+                    ->get()
+                    ->groupBy('siswa_id')
+                    ->map(fn ($rows) => $rows->first());
+
+            $existingMap = empty($requestedIds)
+                ? collect()
+                : PenilaianSiswa::whereIn('siswa_id', $requestedIds)
+                    ->where('kegiatan_id', $kegiatan->id)
+                    ->where('tanggal_penilaian', $tanggal)
+                    ->get()
+                    ->keyBy('siswa_id');
+
+            foreach ($requestedIds as $siswaId) {
+                $data = $validated['penilaian'][$siswaId] ?? [];
                 $skala = $data['skala'] ?? null;
                 $catatan = !empty($data['catatan']) ? trim($data['catatan']) : null;
 
@@ -50,12 +78,8 @@ class PenilaianAction
                     continue;
                 }
 
-                $sk = SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-
-                $existing = PenilaianSiswa::where('siswa_id', $siswaId)
-                    ->where('kegiatan_id', $kegiatan->id)
-                    ->whereDate('tanggal_penilaian', $tanggal)
-                    ->first();
+                $sk = $skMap->get($siswaId);
+                $existing = $existingMap->get($siswaId);
 
                 if ($existing) {
                     $existing->update([

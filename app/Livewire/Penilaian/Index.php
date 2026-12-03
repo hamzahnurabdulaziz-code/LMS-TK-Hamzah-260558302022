@@ -64,15 +64,18 @@ class Index extends Component
         $this->penilaianData = [];
 
         if (empty($this->selectedKelasId)) {
+            $this->cachedSiswas = collect();
             return;
         }
 
-        $siswas = Siswa::where('kelas_id', $this->selectedKelasId)->get();
+        $siswas = Siswa::where('kelas_id', $this->selectedKelasId)->orderBy('nama_lengkap')->get();
+        $this->cachedSiswas = $siswas;
+        $tanggalStr = \Carbon\Carbon::parse($this->selectedTanggal ?: now())->toDateString();
 
         $existing = collect();
         if (!empty($this->selectedKegiatanId)) {
             $existing = PenilaianSiswa::where('kegiatan_id', $this->selectedKegiatanId)
-                ->whereDate('tanggal_penilaian', $this->selectedTanggal)
+                ->where('tanggal_penilaian', $tanggalStr)
                 ->get()
                 ->keyBy('siswa_id');
         }
@@ -85,6 +88,8 @@ class Index extends Component
             ];
         }
     }
+
+    protected ?\Illuminate\Support\Collection $cachedSiswas = null;
 
     public function save()
     {
@@ -99,6 +104,14 @@ class Index extends Component
             return;
         }
 
+        $this->validate([
+            'selectedTanggal' => 'required|date',
+            'status' => 'required|in:draft,final',
+            'penilaianData' => 'array',
+            'penilaianData.*.skala' => 'nullable|in:BB,MB,BSH,BSB',
+            'penilaianData.*.catatan' => 'nullable|string|max:1000',
+        ]);
+
         $kegiatan = Kegiatan::with('kelas')->findOrFail($this->selectedKegiatanId);
         $guru = $user->guru;
 
@@ -108,11 +121,39 @@ class Index extends Component
         }
 
         $savedCount = 0;
-        $tanggal = $this->selectedTanggal;
+        $tanggal = \Carbon\Carbon::parse($this->selectedTanggal)->toDateString();
         $status = $this->status;
 
-        DB::transaction(function () use ($kegiatan, $guru, $tanggal, $status, &$savedCount) {
-            foreach ($this->penilaianData as $siswaId => $data) {
+        $validSiswaIds = Siswa::where('kelas_id', $kegiatan->kelas_id)
+            ->orWhereHas('siswaKelas', fn ($q) => $q->where('kelas_id', $kegiatan->kelas_id))
+            ->pluck('id')
+            ->flip();
+
+        $requestedIds = array_values(array_filter(
+            array_map('intval', array_keys($this->penilaianData)),
+            fn (int $id) => $validSiswaIds->has($id)
+        ));
+
+        DB::transaction(function () use ($kegiatan, $guru, $tanggal, $status, $requestedIds, &$savedCount) {
+            $skMap = empty($requestedIds)
+                ? collect()
+                : SiswaKelas::whereIn('siswa_id', $requestedIds)
+                    ->where('status', 'aktif')
+                    ->orderByDesc('id')
+                    ->get()
+                    ->groupBy('siswa_id')
+                    ->map(fn ($rows) => $rows->first());
+
+            $existingMap = empty($requestedIds)
+                ? collect()
+                : PenilaianSiswa::whereIn('siswa_id', $requestedIds)
+                    ->where('kegiatan_id', $kegiatan->id)
+                    ->where('tanggal_penilaian', $tanggal)
+                    ->get()
+                    ->keyBy('siswa_id');
+
+            foreach ($requestedIds as $siswaId) {
+                $data = $this->penilaianData[$siswaId] ?? [];
                 $skala = $data['skala'] ?? '';
                 $catatan = !empty($data['catatan']) ? trim($data['catatan']) : null;
 
@@ -120,12 +161,8 @@ class Index extends Component
                     continue;
                 }
 
-                $sk = SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-
-                $existing = PenilaianSiswa::where('siswa_id', $siswaId)
-                    ->where('kegiatan_id', $kegiatan->id)
-                    ->whereDate('tanggal_penilaian', $tanggal)
-                    ->first();
+                $sk = $skMap->get($siswaId);
+                $existing = $existingMap->get($siswaId);
 
                 if ($existing) {
                     $existing->update([
@@ -157,7 +194,7 @@ class Index extends Component
 
     public function render()
     {
-        $activeTa = \App\Models\TahunAjaran::where('status', 'aktif')->first();
+        $activeTa = \App\Models\TahunAjaran::active();
         $kelasQuery = Kelas::where('status', 'aktif');
         if ($activeTa) {
             $kelasQuery->where(function ($q) use ($activeTa) {
@@ -178,7 +215,7 @@ class Index extends Component
 
         $siswas = collect();
         if (!empty($this->selectedKelasId)) {
-            $siswas = Siswa::where('kelas_id', $this->selectedKelasId)->orderBy('nama_lengkap')->get();
+            $siswas = $this->cachedSiswas ?? Siswa::where('kelas_id', $this->selectedKelasId)->orderBy('nama_lengkap')->get();
         }
 
         $selectedKegiatan = !empty($this->selectedKegiatanId) ? Kegiatan::with('kategori')->find($this->selectedKegiatanId) : null;

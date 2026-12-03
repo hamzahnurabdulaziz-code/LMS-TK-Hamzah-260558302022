@@ -77,8 +77,19 @@ return new class extends Migration
 
     public function down(): void
     {
-        $this->dropIndexIfExists('absensis', 'absensis_siswa_tanggal_unique');
+        if (DB::getDriverName() === 'mysql') {
+            $this->replaceForeignKey('rapor_siswas', 'siswa_id', 'siswas', 'CASCADE', true);
+            $this->replaceForeignKey('rapor_siswas', 'kelas_id', 'kelas', 'CASCADE', true);
+            $this->replaceForeignKey('penilaian_siswas', 'siswa_id', 'siswas', 'CASCADE', true);
+            $this->replaceForeignKey('penilaian_siswas', 'kegiatan_id', 'kegiatans', 'CASCADE', true);
+            $this->replaceForeignKey('kegiatans', 'kelas_id', 'kelas', 'CASCADE', true);
+            $this->replaceForeignKey('kegiatans', 'guru_id', 'gurus', 'CASCADE', true);
+            $this->replaceForeignKey('absensis', 'siswa_id', 'siswas', 'CASCADE', true);
+            $this->replaceForeignKey('perkembangan_siswas', 'siswa_id', 'siswas', 'CASCADE', true);
+        }
+
         $this->dropIndexIfExists('absensis', 'absensis_tanggal_status_idx');
+        $this->dropIndexIfExists('absensis', 'absensis_siswa_tanggal_unique');
         $this->dropIndexIfExists('siswa_wali_murid', 'siswa_wali_murid_unique');
         $this->dropIndexIfExists('notifikasis', 'notifikasis_wali_pengumuman_unique');
         $this->dropIndexIfExists('notifikasis', 'notifikasis_wali_dibaca_idx');
@@ -161,12 +172,32 @@ return new class extends Migration
                 return;
             }
         }
-        Schema::table($table, function (Blueprint $table) use ($indexName) {
-            $table->dropIndex($indexName);
+        Schema::table($table, function (Blueprint $blueprint) use ($table, $indexName) {
+            if (DB::getDriverName() === 'mysql') {
+                // Pastikan jika MySQL memanfaatkan index ini sebagai backing index FK, lewati dengan aman saat rollback parsial
+                $fkCols = DB::select(
+                    'SELECT DISTINCT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? AND SEQ_IN_INDEX = 1',
+                    [$table, $indexName]
+                );
+                foreach ($fkCols as $col) {
+                    $hasOtherIdx = DB::select(
+                        'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? AND SEQ_IN_INDEX = 1 AND INDEX_NAME != ? LIMIT 1',
+                        [$table, $col->COLUMN_NAME, $indexName]
+                    );
+                    $hasFkOnCol = DB::select(
+                        'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL LIMIT 1',
+                        [$table, $col->COLUMN_NAME]
+                    );
+                    if (!empty($hasFkOnCol) && empty($hasOtherIdx)) {
+                        $blueprint->index($col->COLUMN_NAME, "{$table}_{$col->COLUMN_NAME}_idx");
+                    }
+                }
+            }
+            $blueprint->dropIndex($indexName);
         });
     }
 
-    private function replaceForeignKey(string $table, string $column, string $refTable, string $deleteRule): void
+    private function replaceForeignKey(string $table, string $column, string $refTable, string $deleteRule, bool $useDefaultName = false): void
     {
         if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
             return;
@@ -191,7 +222,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE `{$table}` DROP FOREIGN KEY `{$fk->CONSTRAINT_NAME}`");
         }
 
-        $newName = "{$table}_{$column}_restrict_fk";
+        $newName = $useDefaultName ? "{$table}_{$column}_foreign" : "{$table}_{$column}_restrict_fk";
         DB::statement("ALTER TABLE `{$table}` ADD CONSTRAINT `{$newName}` FOREIGN KEY (`{$column}`) REFERENCES `{$refTable}`(`id`) ON DELETE {$deleteRule}");
     }
 };

@@ -33,7 +33,16 @@ class Index extends Component
         $rapors = collect();
 
         if (!empty($this->kelasId)) {
-            $query = Siswa::query()->where('kelas_id', (int) $this->kelasId);
+            $kelasIdInt = (int) $this->kelasId;
+            $taIdInt = !empty($this->tahunAjaranId) ? (int) $this->tahunAjaranId : null;
+
+            $query = Siswa::query()->where(function ($q) use ($kelasIdInt, $taIdInt) {
+                $q->where('kelas_id', $kelasIdInt)
+                    ->orWhereHas('siswaKelas', function ($sk) use ($kelasIdInt, $taIdInt) {
+                        $sk->where('kelas_id', $kelasIdInt)
+                            ->when($taIdInt, fn ($t) => $t->where('tahun_ajaran_id', $taIdInt));
+                    });
+            });
 
             if (!empty($this->search)) {
                 $query->where('nama_lengkap', 'like', '%' . $this->search . '%');

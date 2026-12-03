@@ -18,6 +18,10 @@ class SiswaInvite extends Model
         'used_by_user_id',
     ];
 
+    protected $hidden = [
+        'token_hash',
+    ];
+
     protected function casts(): array
     {
         return [

@@ -94,7 +94,7 @@
                             class="w-full text-xs rounded-xl border-slate-300 shadow-xs focus:border-emerald-500 focus:ring-emerald-500">
                         <option value="">-- Pilih Santri --</option>
                         @foreach($siswas as $s)
-                            <option value="{{ $s->id }}">
+                            <option wire:key="ai-rt-siswa-{{ $s->id }}" value="{{ $s->id }}">
                                 {{ $s->nis }} - {{ $s->nama_lengkap }} ({{ $s->kelasModel?->nama_kelas ?? 'Kelas -' }})
                             </option>
                         @endforeach
@@ -117,7 +117,7 @@
                     <select wire:model.live="aspek"
                             class="w-full text-xs rounded-xl border-slate-300 shadow-xs focus:border-emerald-500 focus:ring-emerald-500">
                         @foreach($aspekList as $asp)
-                            <option value="{{ $asp }}">{{ $asp }}</option>
+                            <option wire:key="ai-rt-aspek-{{ Str::slug($asp) }}" value="{{ $asp }}">{{ $asp }}</option>
                         @endforeach
                     </select>
                     @error('aspek') <span class="text-[11px] text-rose-500 mt-1 block">{{ $message }}</span> @enderror
@@ -399,7 +399,8 @@
                         <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
                             <button type="button"
                                     wire:click="simpanPengumuman"
-                                    class="flex-1 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-700/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                                    wire:loading.attr="disabled"
+                                    class="flex-1 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-700/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
                                 <span>📢 Terima & Publikasikan Pengumuman</span>
                             </button>
 

@@ -19,17 +19,16 @@ class TahunAjaranPolicy
 
     public function create(User $user): bool
     {
-        // Guru berwenang & Admin sekolah
-        return in_array($user->role, ['guru', 'admin']);
+        return $user->isAccountActive() && $user->isAdmin();
     }
 
     public function update(User $user, TahunAjaran $tahunAjaran): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $user->isAccountActive() && $user->isAdmin();
     }
 
     public function delete(User $user, TahunAjaran $tahunAjaran): bool
     {
-        return $user->role === 'admin';
+        return $user->isAccountActive() && $user->isAdmin();
     }
 }

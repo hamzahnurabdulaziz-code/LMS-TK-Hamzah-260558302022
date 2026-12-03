@@ -25,6 +25,10 @@ class GuruInvitation extends Model
         'send_error',
     ];
 
+    protected $hidden = [
+        'token_hash',
+    ];
+
     protected function casts(): array
     {
         return [

@@ -13,8 +13,15 @@ class Create extends Component
     public string $tanggalSelesai = '';
     public string $status = 'mendatang';
 
+    public function mount(): void
+    {
+        \Illuminate\Support\Facades\Gate::authorize('create', TahunAjaran::class);
+    }
+
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize('create', TahunAjaran::class);
+
         $this->validate([
             'nama' => 'required|string|max:60|unique:tahun_ajarans,nama',
             'status' => 'required|in:aktif,arsip,mendatang',
@@ -22,17 +29,20 @@ class Create extends Component
             'tanggalSelesai' => 'nullable|date|after_or_equal:tanggalMulai',
         ]);
 
-        if ($this->status === 'aktif') {
-            TahunAjaran::where('status', 'aktif')->update(['status' => 'arsip']);
-        }
+        $ta = \Illuminate\Support\Facades\DB::transaction(function () {
+            if ($this->status === 'aktif') {
+                TahunAjaran::lockForUpdate()->where('status', 'aktif')->update(['status' => 'arsip']);
+            }
 
-        $ta = TahunAjaran::create([
-            'nama' => $this->nama,
-            'status' => $this->status,
-            'tanggal_mulai' => $this->tanggalMulai ?: null,
-            'tanggal_selesai' => $this->tanggalSelesai ?: null,
-        ]);
+            return TahunAjaran::create([
+                'nama' => $this->nama,
+                'status' => $this->status,
+                'tanggal_mulai' => $this->tanggalMulai ?: null,
+                'tanggal_selesai' => $this->tanggalSelesai ?: null,
+            ]);
+        });
 
+        \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
         AuditLog::log('create', 'tahun_ajarans', $ta->id, "Menambahkan tahun ajaran baru: {$ta->nama}");
 
         session()->flash('success', "Tahun ajaran {$ta->nama} berhasil ditambahkan!");

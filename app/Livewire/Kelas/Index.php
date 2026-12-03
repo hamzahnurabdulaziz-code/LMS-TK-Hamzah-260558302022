@@ -42,6 +42,8 @@ class Index extends Component
 
     public function saveKelas(): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
+
         $this->validate([
             'newKelasNama' => 'required|string|max:100',
             'newKelasTingkat' => 'required|in:TK-A,TK-B',
@@ -83,6 +85,8 @@ class Index extends Component
 
     public function useOldKelas(int $oldKelasId, ?int $waliKelasId = null): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
+
         $oldKelas = Kelas::findOrFail($oldKelasId);
         $activeTa = TahunAjaran::where('status', 'aktif')->first() ?? TahunAjaran::latest()->first();
 
@@ -117,6 +121,8 @@ class Index extends Component
     public function delete(int $id)
     {
         $kelas = Kelas::findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('delete', $kelas);
+
         $safetyCheck = $kelas->checkSafeDeletion();
 
         if (!$safetyCheck['can_delete']) {
@@ -133,7 +139,7 @@ class Index extends Component
 
     public function render()
     {
-        $query = Kelas::with(['waliKelas', 'siswas', 'tahunAjaran'])
+        $query = Kelas::with(['waliKelas', 'tahunAjaran'])
             ->withCount(['siswas', 'kegiatans']);
 
         if (!empty($this->search)) {

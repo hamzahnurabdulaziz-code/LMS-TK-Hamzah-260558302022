@@ -41,7 +41,7 @@
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500">
                     <option value="">Semua Santri</option>
                     @foreach($siswas as $s)
-                        <option value="{{ $s->id }}">{{ $s->nama_lengkap }} ({{ $s->nis }})</option>
+                        <option wire:key="perkembangan-filter-siswa-{{ $s->id }}" value="{{ $s->id }}">{{ $s->nama_lengkap }} ({{ $s->nis }})</option>
                     @endforeach
                 </select>
             </div>
@@ -52,7 +52,7 @@
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500">
                     <option value="">Semua Aspek</option>
                     @foreach($aspekList as $asp)
-                        <option value="{{ $asp }}">{{ $asp }}</option>
+                        <option wire:key="perkembangan-filter-aspek-{{ Str::slug($asp) }}" value="{{ $asp }}">{{ $asp }}</option>
                     @endforeach
                 </select>
             </div>
@@ -64,7 +64,7 @@
                             class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500">
                         <option value="">Semua Kelas</option>
                         @foreach($kelasList as $k)
-                            <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
+                            <option wire:key="perkembangan-filter-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -89,7 +89,7 @@
     <!-- OBSERVATIONS LIST -->
     <div class="space-y-4">
         @forelse($perkembangans as $p)
-            <div class="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-emerald-300 transition space-y-3">
+            <div wire:key="perkembangan-item-{{ $p->id }}" class="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-xs hover:border-emerald-300 transition space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
@@ -147,7 +147,8 @@
                         <button type="button"
                                 wire:click="deleteObservasi({{ $p->id }})"
                                 wire:confirm="Apakah Anda yakin ingin menghapus catatan observasi ini?"
-                                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition cursor-pointer">
+                                wire:loading.attr="disabled"
+                                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition cursor-pointer disabled:opacity-50">
                             Hapus
                         </button>
                     </div>
@@ -193,7 +194,7 @@
                             <select wire:model="modal_siswa_id" class="w-full text-xs rounded-xl border border-slate-300 p-2.5">
                                 <option value="">-- Pilih Santri --</option>
                                 @foreach($siswas as $s)
-                                    <option value="{{ $s->id }}">{{ $s->nama_lengkap }} ({{ $s->kelasModel->nama_kelas ?? $s->kelas }})</option>
+                                    <option wire:key="perkembangan-modal-siswa-{{ $s->id }}" value="{{ $s->id }}">{{ $s->nama_lengkap }} ({{ $s->kelasModel->nama_kelas ?? $s->kelas }})</option>
                                 @endforeach
                             </select>
                             @error('modal_siswa_id') <span class="text-rose-500 text-[10px]">{{ $message }}</span> @enderror
@@ -215,7 +216,7 @@
                             </label>
                             <select wire:model="modal_aspek" class="w-full text-xs rounded-xl border border-slate-300 p-2.5">
                                 @foreach($aspekList as $asp)
-                                    <option value="{{ $asp }}">{{ $asp }}</option>
+                                    <option wire:key="perkembangan-modal-aspek-{{ Str::slug($asp) }}" value="{{ $asp }}">{{ $asp }}</option>
                                 @endforeach
                             </select>
                         </div>

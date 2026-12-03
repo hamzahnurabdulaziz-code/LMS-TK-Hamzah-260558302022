@@ -27,8 +27,18 @@ class PerkembanganSiswa extends Model
 
     protected $table = 'perkembangan_siswas';
 
+    public const ASPEK_LIST = [
+        'Nilai Agama & Moral',
+        'Fisik & Motorik',
+        'Kognitif & Logika',
+        'Bahasa & Literasi',
+        'Sosial Emosional & Kemandirian',
+        'Seni & Kreativitas',
+    ];
+
     protected $fillable = [
         'siswa_id',
+        'siswa_kelas_id',
         'guru_id',
         'tanggal',
         'aspek_perkembangan',
@@ -36,6 +46,23 @@ class PerkembanganSiswa extends Model
         'rekomendasi',
         'status_bagikan',
     ];
+
+    public static function authorizeClassAccess(?User $user, ?Siswa $siswa): void
+    {
+        if (!$user || (!$user->isAdmin() && !$user->isGuru())) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        if ($user->isAdmin() || !$siswa) {
+            return;
+        }
+
+        $siswa->loadMissing('kelasModel');
+        $waliKelasId = $siswa->kelasModel?->wali_kelas_id;
+        if ($waliKelasId !== null && (int) $waliKelasId !== (int) ($user->guru?->id ?? 0)) {
+            abort(403, 'Anda hanya berwenang mengelola catatan perkembangan santri pada kelas yang Anda ampu.');
+        }
+    }
 
     protected function casts(): array
     {

@@ -28,11 +28,18 @@ class AttendanceService
             });
         }
 
+        $row = $query->selectRaw("
+            SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as total_hadir,
+            SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as total_sakit,
+            SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as total_izin,
+            SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as total_alpa
+        ")->first();
+
         return [
-            'total_hadir' => (clone $query)->where('status_hadir', 'hadir')->count(),
-            'total_sakit' => (clone $query)->where('status_hadir', 'sakit')->count(),
-            'total_izin' => (clone $query)->where('status_hadir', 'izin')->count(),
-            'total_alpa' => (clone $query)->whereIn('status_hadir', ['alpa', 'alpha'])->count(),
+            'total_hadir' => (int) ($row->total_hadir ?? 0),
+            'total_sakit' => (int) ($row->total_sakit ?? 0),
+            'total_izin' => (int) ($row->total_izin ?? 0),
+            'total_alpa' => (int) ($row->total_alpa ?? 0),
         ];
     }
 
@@ -41,24 +48,43 @@ class AttendanceService
      *
      * @param int $siswaId
      * @param int|null $tahunAjaranId
+     * @param string|null $semester
      * @return array<string, int>
      */
-    public function hitungPresensiSemester(int $siswaId, ?int $tahunAjaranId = null): array
+    public function hitungPresensiSemester(int $siswaId, ?int $tahunAjaranId = null, ?string $semester = null): array
     {
         $query = Absensi::where('siswa_id', $siswaId);
 
         if ($tahunAjaranId) {
             $ta = TahunAjaran::find($tahunAjaranId);
             if ($ta && $ta->tanggal_mulai && $ta->tanggal_selesai) {
-                $query->whereBetween('tanggal', [$ta->tanggal_mulai, $ta->tanggal_selesai]);
+                $start = $ta->tanggal_mulai->copy()->startOfDay();
+                $end = $ta->tanggal_selesai->copy()->endOfDay();
+                if ($semester !== null) {
+                    $midPoint = $start->copy()->addDays((int) floor($start->diffInDays($end) / 2));
+                    if (\App\Models\RaporSiswa::normalizeSemester($semester) === '1') {
+                        $query->whereBetween('tanggal', [$start->toDateString(), $midPoint->toDateString()]);
+                    } else {
+                        $query->whereBetween('tanggal', [$midPoint->copy()->addDay()->toDateString(), $end->toDateString()]);
+                    }
+                } else {
+                    $query->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()]);
+                }
             }
         }
 
+        $row = $query->selectRaw("
+            SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir,
+            SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit,
+            SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin,
+            SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa
+        ")->first();
+
         return [
-            'hadir' => (clone $query)->where('status_hadir', 'hadir')->count(),
-            'sakit' => (clone $query)->where('status_hadir', 'sakit')->count(),
-            'izin' => (clone $query)->where('status_hadir', 'izin')->count(),
-            'alpa' => (clone $query)->whereIn('status_hadir', ['alpa', 'alpha'])->count(),
+            'hadir' => (int) ($row->hadir ?? 0),
+            'sakit' => (int) ($row->sakit ?? 0),
+            'izin' => (int) ($row->izin ?? 0),
+            'alpa' => (int) ($row->alpa ?? 0),
         ];
     }
 

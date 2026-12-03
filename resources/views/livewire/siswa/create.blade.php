@@ -77,7 +77,7 @@
                         <select wire:model="kelas_id" name="kelas_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                             <option value="">-- Pilih Kelas --</option>
                             @foreach($kelasList as $kelas)
-                                <option value="{{ $kelas->id }}">
+                                <option wire:key="siswa-create-kelas-{{ $kelas->id }}" value="{{ $kelas->id }}">
                                     {{ $kelas->nama_kelas }} ({{ $kelas->tahun_ajaran }})
                                 </option>
                             @endforeach

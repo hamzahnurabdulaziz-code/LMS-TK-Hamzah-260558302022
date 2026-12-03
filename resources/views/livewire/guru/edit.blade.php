@@ -114,7 +114,7 @@
                             <select id="editWaliKelas" wire:model="waliKelasId" name="wali_kelas_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                                 <option value="">-- Tidak Mengubah / Tanpa Kelas --</option>
                                 @foreach($kelasOptions as $kls)
-                                    <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
+                                    <option wire:key="guru-edit-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -123,7 +123,7 @@
                             <label for="editTa" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tahun Ajaran Penugasan</label>
                             <select id="editTa" wire:model="tahunAjaranId" name="tahun_ajaran_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                                 @foreach($tahunAjaranOptions as $ta)
-                                    <option value="{{ $ta->id }}">{{ $ta->nama }}</option>
+                                    <option wire:key="guru-edit-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                                 @endforeach
                             </select>
                         </div>

@@ -167,6 +167,8 @@ class Create extends Component
 
     public function saveNewKelas(): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
+
         $this->validate([
             'newKelasNama' => 'required|string|max:100',
             'newKelasTingkat' => 'required|string|in:TK-A,TK-B',
@@ -225,6 +227,8 @@ class Create extends Component
 
     public function useOldKelas(int $oldKelasId): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
+
         $oldKelas = Kelas::findOrFail($oldKelasId);
         $currentTa = TahunAjaran::find($this->tahun_ajaran_id) ?? TahunAjaran::active();
 

@@ -90,7 +90,7 @@ class PengumumanAction
         return redirect()->route('pengumuman.index')->with('success', 'Pengumuman sekolah berhasil dipublikasikan dan dinotifikasikan ke wali santri!');
     }
 
-    public function update(Request $request, Pengumuman $pengumuman)
+    public function update(Request $request, Pengumuman $pengumuman, \App\Services\PengumumanService $service)
     {
         $user = Auth::user();
         if (!$user->isAdmin() && $pengumuman->user_id !== $user->id) {
@@ -109,9 +109,25 @@ class PengumumanAction
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
             'kelas_id' => 'nullable|exists:kelas,id',
             'selected_kelas_ids' => 'nullable|array',
+            'selected_kelas_ids.*' => 'integer|exists:kelas,id',
             'status' => 'nullable|string|in:draft,published',
             'lampiran' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
+
+        $effectiveTarget = $validated['target'] ?? $pengumuman->target;
+        $normalizedTarget = strtolower(trim((string) $effectiveTarget));
+        if ($normalizedTarget === 'kelas' && !$user->isAdmin()) {
+            $idsToCheck = array_filter(array_unique(array_merge(
+                !empty($validated['kelas_id']) ? [(int) $validated['kelas_id']] : ($pengumuman->kelas_id ? [(int) $pengumuman->kelas_id] : []),
+                array_map('intval', (array) $request->input('selected_kelas_ids', []))
+            )));
+
+            foreach ($idsToCheck as $checkId) {
+                if (!$service->canTargetClass((int) $checkId, $user)) {
+                    abort(403, 'Anda tidak berwenang mengirimkan pengumuman ke kelas tersebut.');
+                }
+            }
+        }
 
         $lampiranPath = $pengumuman->lampiran;
         if ($request->hasFile('lampiran')) {

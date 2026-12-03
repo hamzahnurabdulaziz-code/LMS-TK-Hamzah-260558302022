@@ -53,29 +53,36 @@ class Index extends Component
         $this->loadData();
     }
 
+    protected ?\Illuminate\Support\Collection $cachedSiswas = null;
+
     public function loadData()
     {
-        $query = Siswa::query()->where('status', 'aktif');
+        $query = Siswa::with('kelasModel')->where('status', 'aktif');
 
         if (!empty($this->kelas_id)) {
             $query->where('kelas_id', $this->kelas_id);
         }
 
-        $siswas = $query->get();
+        $siswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+        $this->cachedSiswas = $siswas;
+        $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
 
-        $absensiMap = Absensi::where('tanggal', $this->tanggal)
-            ->whereIn('siswa_id', $siswas->pluck('id'))
-            ->get()
-            ->keyBy('siswa_id');
+        $absensiMap = $siswas->isEmpty()
+            ? collect()
+            : Absensi::where('tanggal', $tanggalStr)
+                ->whereIn('siswa_id', $siswas->pluck('id'))
+                ->get()
+                ->keyBy('siswa_id');
 
         $this->kehadiran = [];
         foreach ($siswas as $s) {
             $record = $absensiMap->get($s->id);
-            $rawStatus = $record ? strtolower($record->status_hadir) : 'hadir';
+            $rawStatus = $record ? strtolower($record->status_hadir) : 'belum_diabsen';
             $status = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
 
             $this->kehadiran[$s->id] = [
                 'status' => $status,
+                'recorded' => (bool) $record,
                 'keterangan' => $record ? ($record->keterangan ?? '') : '',
             ];
         }
@@ -119,18 +126,37 @@ class Index extends Component
         }
 
         $this->kehadiran[$siswaId]['status'] = $finalStatus;
+        $this->kehadiran[$siswaId]['recorded'] = true;
         $this->lastSavedAt = Carbon::now()->format('H:i:s');
         $this->toastMessage = "Presensi santri berhasil disimpan ({$finalStatus})";
     }
 
     public function saveKeterangan(int $siswaId, string $keterangan)
     {
+        $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
         $existing = Absensi::where('siswa_id', $siswaId)
-            ->where('tanggal', $this->tanggal)
+            ->where('tanggal', $tanggalStr)
             ->first();
 
         if ($existing) {
             $existing->update(['keterangan' => $keterangan]);
+        } else {
+            $currentStatus = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
+            if (!in_array($currentStatus, ['hadir', 'sakit', 'izin', 'alpa'], true)) {
+                $currentStatus = 'hadir';
+            }
+            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+            Absensi::updateOrCreate(
+                ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
+                [
+                    'siswa_kelas_id' => $sk?->id,
+                    'guru_id' => Auth::user()?->guru?->id,
+                    'status_hadir' => $currentStatus,
+                    'keterangan' => $keterangan,
+                ]
+            );
+            $this->kehadiran[$siswaId]['status'] = $currentStatus;
+            $this->kehadiran[$siswaId]['recorded'] = true;
         }
 
         $this->kehadiran[$siswaId]['keterangan'] = $keterangan;
@@ -247,11 +273,15 @@ class Index extends Component
             });
         }
 
-        $allSiswas = $query->orderBy('nama_lengkap')->get();
+        if ($this->cachedSiswas !== null && empty($this->search)) {
+            $allSiswas = $this->cachedSiswas;
+        } else {
+            $allSiswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+        }
 
         if (!empty($this->status_filter)) {
             $siswas = $allSiswas->filter(function ($s) {
-                $st = $this->kehadiran[$s->id]['status'] ?? 'hadir';
+                $st = $this->kehadiran[$s->id]['status'] ?? 'belum_diabsen';
                 return $st === $this->status_filter;
             });
         } else {

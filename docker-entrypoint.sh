@@ -16,5 +16,10 @@ if [ -n "$APP_KEY" ]; then
     php artisan view:cache
 fi
 
-# Jalankan supervisord (Nginx + PHP-FPM)
+# Pastikan symlink public/storage tersedia secara idempoten agar foto/PDF tidak 404
+if [ ! -e /var/www/html/public/storage ]; then
+    php artisan storage:link --no-interaction || true
+fi
+
+# Jalankan supervisord (Nginx + PHP-FPM + Scheduler)
 exec /usr/bin/supervisord -n -c /etc/supervisord.conf

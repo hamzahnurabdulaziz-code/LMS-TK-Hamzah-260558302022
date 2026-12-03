@@ -38,22 +38,58 @@ class AbsensiReport extends Component
 
     public function render()
     {
-        $query = Absensi::with('siswa.kelasModel')
-            ->whereMonth('tanggal', $this->bulan)
-            ->whereYear('tanggal', $this->tahun);
+        $bulan = max(1, min(12, (int) $this->bulan));
+        $tahun = max(2000, min(2100, (int) $this->tahun));
+        $startDate = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
+        $endDate = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
+        $namaBulan = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->translatedFormat('F');
 
+        $siswasQuery = \App\Models\Siswa::with('kelasModel');
         if (!empty($this->kelas_id)) {
-            $query->whereHas('siswa', function ($q) {
-                $q->where('kelas_id', $this->kelas_id);
-            });
+            $siswasQuery->where('kelas_id', $this->kelas_id);
+        }
+        $siswas = $siswasQuery->orderBy('nama_lengkap')->get();
+
+        $rekapBySiswa = $siswas->isEmpty()
+            ? collect()
+            : Absensi::whereIn('siswa_id', $siswas->pluck('id'))
+                ->whereBetween('tanggal', [$startDate, $endDate])
+                ->selectRaw(
+                    "siswa_id, "
+                    . "SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir, "
+                    . "SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit, "
+                    . "SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin, "
+                    . "SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa"
+                )
+                ->groupBy('siswa_id')
+                ->get()
+                ->keyBy('siswa_id');
+
+        $absensiData = [];
+        foreach ($siswas as $siswa) {
+            $row = $rekapBySiswa->get($siswa->id);
+            $hadir = (int) ($row->hadir ?? 0);
+            $sakit = (int) ($row->sakit ?? 0);
+            $izin = (int) ($row->izin ?? 0);
+            $alpa = (int) ($row->alpa ?? 0);
+            $total = $hadir + $sakit + $izin + $alpa;
+            $persentase = $total > 0 ? (int) round(($hadir / $total) * 100) : 0;
+
+            $absensiData[] = [
+                'siswa' => $siswa,
+                'hadir' => $hadir,
+                'sakit' => $sakit,
+                'izin' => $izin,
+                'alpa' => $alpa,
+                'total' => $total,
+                'persentase' => $persentase,
+                'belum_ada_data' => $total === 0,
+            ];
         }
 
-        $absensiData = $query->orderBy('tanggal')->get();
         $kelas = Kelas::orderBy('nama_kelas')->get();
         $selectedKelas = $this->kelas_id ? Kelas::find($this->kelas_id) : null;
-        $bulan = $this->bulan;
-        $tahun = $this->tahun;
 
-        return view('laporan.absensi', compact('absensiData', 'kelas', 'bulan', 'tahun', 'selectedKelas'));
+        return view('laporan.absensi', compact('absensiData', 'kelas', 'bulan', 'tahun', 'namaBulan', 'selectedKelas'));
     }
 }

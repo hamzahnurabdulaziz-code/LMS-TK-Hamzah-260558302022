@@ -54,7 +54,7 @@
     @if($activeTab === 'ringkasan')
         <div class="space-y-6">
             @forelse($anaks as $anak)
-                <div class="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5">
+                <div wire:key="wali-portal-anak-{{ $anak->id }}" class="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5">
                     
                     <!-- Child Header -->
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
@@ -94,7 +94,7 @@
                             <div class="space-y-1.5">
                                 @forelse($anak->absensis as $ab)
                                     @php $st = strtolower($ab->status_hadir); @endphp
-                                    <div class="p-2 rounded-xl bg-white border border-slate-200/80 text-xs flex items-center justify-between">
+                                    <div wire:key="wali-portal-ab-{{ $ab->id }}" class="p-2 rounded-xl bg-white border border-slate-200/80 text-xs flex items-center justify-between">
                                         <span class="text-slate-600 font-medium">
                                             {{ \Carbon\Carbon::parse($ab->tanggal)->translatedFormat('D, d M Y') }}
                                         </span>
@@ -186,7 +186,7 @@
                     <select wire:model="izin_siswa_id" class="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:ring-2 focus:ring-emerald-500">
                         <option value="">-- Pilih Ananda --</option>
                         @foreach($anaks as $a)
-                            <option value="{{ $a->id }}">{{ $a->nama_lengkap }} ({{ $a->kelasModel->nama_kelas ?? $a->kelas }})</option>
+                            <option wire:key="wali-portal-izin-anak-{{ $a->id }}" value="{{ $a->id }}">{{ $a->nama_lengkap }} ({{ $a->kelasModel->nama_kelas ?? $a->kelas }})</option>
                         @endforeach
                     </select>
                     @error('izin_siswa_id') <span class="text-rose-500 text-[10px]">{{ $message }}</span> @enderror
@@ -249,7 +249,8 @@
                 @if($unreadCount > 0)
                     <button type="button"
                             wire:click="markAllNotifRead"
-                            class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+                            wire:loading.attr="disabled"
+                            class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition disabled:opacity-50">
                         Tandai Semua Dibaca
                     </button>
                 @endif
@@ -257,7 +258,7 @@
 
             <div class="divide-y divide-slate-100">
                 @forelse($notifikasis as $ntf)
-                    <div class="py-3.5 flex items-start justify-between gap-3 {{ is_null($ntf->dibaca_pada) ? 'bg-emerald-50/40 px-3 rounded-2xl' : '' }}">
+                    <div wire:key="wali-portal-ntf-{{ $ntf->id }}" class="py-3.5 flex items-start justify-between gap-3 {{ is_null($ntf->dibaca_pada) ? 'bg-emerald-50/40 px-3 rounded-2xl' : '' }}">
                         <div class="flex items-start gap-3 min-w-0">
                             <span class="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 {{ is_null($ntf->dibaca_pada) ? 'bg-rose-500 animate-pulse' : 'bg-slate-300' }}"></span>
                             <div>
@@ -270,7 +271,8 @@
                         @if(is_null($ntf->dibaca_pada))
                             <button type="button"
                                     wire:click="markNotifRead({{ $ntf->id }})"
-                                    class="text-[11px] font-bold text-emerald-600 hover:underline flex-shrink-0">
+                                    wire:loading.attr="disabled"
+                                    class="text-[11px] font-bold text-emerald-600 hover:underline flex-shrink-0 disabled:opacity-50">
                                 Tandai Dibaca
                             </button>
                         @endif

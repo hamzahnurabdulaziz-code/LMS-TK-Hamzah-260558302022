@@ -134,21 +134,33 @@ class Siswa extends Model
     // Presensi & Sikap Accessors
     public function getHadirCountAttribute(): int
     {
+        if ($this->relationLoaded('absensis')) {
+            return $this->absensis->where('status_hadir', 'hadir')->count();
+        }
         return $this->absensis()->where('status_hadir', 'hadir')->count();
     }
 
     public function getIzinCountAttribute(): int
     {
+        if ($this->relationLoaded('absensis')) {
+            return $this->absensis->where('status_hadir', 'izin')->count();
+        }
         return $this->absensis()->where('status_hadir', 'izin')->count();
     }
 
     public function getSakitCountAttribute(): int
     {
+        if ($this->relationLoaded('absensis')) {
+            return $this->absensis->where('status_hadir', 'sakit')->count();
+        }
         return $this->absensis()->where('status_hadir', 'sakit')->count();
     }
 
     public function getAlpaCountAttribute(): int
     {
+        if ($this->relationLoaded('absensis')) {
+            return $this->absensis->whereIn('status_hadir', ['alpa', 'alpha'])->count();
+        }
         return $this->absensis()->whereIn('status_hadir', ['alpa', 'alpha'])->count();
     }
 
@@ -160,13 +172,16 @@ class Siswa extends Model
     public function getPersentaseKehadiranAttribute(): float
     {
         if ($this->total_presensi === 0) {
-            return 100.0;
+            return 0.0;
         }
         return round(($this->hadir_count / $this->total_presensi) * 100, 1);
     }
 
     public function getPredikatSikapAttribute(): string
     {
+        if ($this->total_presensi === 0) {
+            return 'Belum Ada Data';
+        }
         $pct = $this->persentase_kehadiran;
         if ($pct >= 90) {
             return 'Sangat Baik (Mumtaz)';
@@ -176,6 +191,31 @@ class Siswa extends Model
             return 'Cukup (Jayyid)';
         }
         return 'Perlu Perhatian (Maqbul)';
+    }
+
+    /**
+     * Validasi ketat keamanan penghapusan permanen data santri.
+     *
+     * @return array{can_delete: bool, reason: string}
+     */
+    public function checkSafeDeletion(): array
+    {
+        if (
+            $this->raporSiswas()->exists()
+            || $this->absensis()->exists()
+            || $this->penilaians()->exists()
+            || $this->perkembangans()->exists()
+        ) {
+            return [
+                'can_delete' => false,
+                'reason' => "Santri {$this->nama_lengkap} memiliki riwayat rapor, presensi, penilaian, atau perkembangan sehingga tidak boleh dihapus permanen. Ubah status menjadi Lulus/Pindah/Keluar.",
+            ];
+        }
+
+        return [
+            'can_delete' => true,
+            'reason' => 'Data santri tidak memiliki riwayat akademik dan aman dihapus.',
+        ];
     }
 
     public function kelasModel()

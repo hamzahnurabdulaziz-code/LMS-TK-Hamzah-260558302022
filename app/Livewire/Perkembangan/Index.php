@@ -11,8 +11,8 @@ class Index extends PerkembanganRealtime
 {
     public function render()
     {
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
-        $siswasFilter = Siswa::orderBy('nama_lengkap')->get();
+        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
+        $siswasFilter = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
 
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
 
@@ -41,14 +41,7 @@ class Index extends PerkembanganRealtime
 
         $perkembangans = $query->latest('tanggal')->paginate(10);
 
-        $aspekList = [
-            'Nilai Agama & Moral',
-            'Fisik & Motorik',
-            'Kognitif & Logika',
-            'Bahasa & Literasi',
-            'Sosial Emosional & Kemandirian',
-            'Seni & Kreativitas',
-        ];
+        $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
         return view('livewire.perkembangan.index', [
             'perkembangans' => $perkembangans,

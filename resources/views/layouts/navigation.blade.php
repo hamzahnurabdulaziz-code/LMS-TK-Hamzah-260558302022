@@ -31,6 +31,7 @@
         <!-- Mobile Close Button -->
         <button type="button"
                 onclick="toggleSidebar()"
+                aria-label="Tutup menu navigasi"
                 class="lg:hidden p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>

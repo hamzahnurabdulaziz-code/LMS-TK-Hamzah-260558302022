@@ -33,7 +33,7 @@
                 <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Rombel Kelas</label>
                 <select wire:model.live="selectedKelasId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
+                        <option wire:key="rekap-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                     @endforeach
                 </select>
             </div>
@@ -42,7 +42,7 @@
                 <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tahun Ajaran</label>
                 <select wire:model.live="selectedTahunAjaranId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     @foreach($tahunAjarans as $ta)
-                        <option value="{{ $ta->id }}">{{ $ta->nama }}</option>
+                        <option wire:key="rekap-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                     @endforeach
                 </select>
             </div>
@@ -60,7 +60,7 @@
                 <select wire:model.live="selectedKategoriId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     <option value="">Semua Kategori</option>
                     @foreach($kategoris as $kat)
-                        <option value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>
+                        <option wire:key="rekap-kat-{{ $kat->id }}" value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>
                     @endforeach
                 </select>
             </div>
@@ -101,7 +101,7 @@
                             <th class="py-3 px-3 w-10 text-center">No</th>
                             <th class="py-3 px-4 min-w-[160px] sticky left-0 bg-slate-100/95 z-10 shadow-xs">Nama Santri</th>
                             @foreach($kegiatans as $kg)
-                                <th class="py-3 px-3 text-center min-w-[120px]" title="{{ $kg->nama_kegiatan }}">
+                                <th wire:key="rekap-th-kegiatan-{{ $kg->id }}" class="py-3 px-3 text-center min-w-[120px]" title="{{ $kg->nama_kegiatan }}">
                                     <div class="truncate max-w-[130px] font-bold text-slate-800">{{ $kg->nama_kegiatan }}</div>
                                     <div class="text-[9px] text-emerald-700 font-semibold truncate">{{ $kg->kategori?->nama_kategori }}</div>
                                 </th>
@@ -110,7 +110,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($siswas as $idx => $s)
-                            <tr class="hover:bg-slate-50/70 transition">
+                            <tr wire:key="rekap-siswa-{{ $s->id }}" class="hover:bg-slate-50/70 transition">
                                 <td class="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">{{ $idx + 1 }}</td>
                                 <td class="py-2.5 px-4 font-bold text-slate-800 sticky left-0 bg-white/95 z-10 shadow-xs whitespace-nowrap">
                                     {{ $s->nama_lengkap }}
@@ -120,7 +120,7 @@
                                     @php
                                         $val = $matrix[$s->id][$kg->id] ?? 'Belum Dinilai';
                                     @endphp
-                                    <td class="py-2.5 px-3 text-center align-middle">
+                                    <td wire:key="rekap-cell-{{ $s->id }}-{{ $kg->id }}" class="py-2.5 px-3 text-center align-middle">
                                         @if($val === 'Belum Dinilai')
                                             <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-50 text-gray-400 border border-gray-200/60">
                                                 -

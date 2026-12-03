@@ -3,10 +3,12 @@
 namespace App\Livewire\Siswa;
 
 use App\Models\Siswa;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class Show extends Component
 {
+    #[Locked]
     public int $siswaId;
 
     public function mount(Siswa $siswa)
@@ -16,7 +18,7 @@ class Show extends Component
 
     public function render()
     {
-        $siswa = Siswa::with(['kelasModel', 'walis', 'absensis', 'perkembangans.guru'])->findOrFail($this->siswaId);
+        $siswa = Siswa::with(['kelasModel.waliKelas'])->findOrFail($this->siswaId);
         return view('livewire.siswa.show', [
             'siswa' => $siswa,
         ]);

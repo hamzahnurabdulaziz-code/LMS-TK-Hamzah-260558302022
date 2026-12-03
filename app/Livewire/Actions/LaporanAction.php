@@ -94,7 +94,7 @@ class LaporanAction
             $query->where('aspek_perkembangan', $request->aspek);
         }
 
-        $perkembangans = $query->latest('tanggal')->get();
+        $perkembangans = $query->latest('tanggal')->limit(500)->get();
         $selectedSiswa = $request->filled('siswa_id') ? Siswa::find($request->siswa_id) : null;
         $selectedKelas = $request->filled('kelas_id') ? Kelas::find($request->kelas_id) : null;
 
@@ -103,8 +103,10 @@ class LaporanAction
 
     public function absensi(Request $request)
     {
-        $bulanVal = $request->input('bulan', Carbon::now()->month);
-        $tahunVal = $request->input('tahun', Carbon::now()->year);
+        $rawBulan = $request->input('bulan');
+        $rawTahun = $request->input('tahun');
+        $bulanVal = is_numeric($rawBulan) ? max(1, min(12, (int) $rawBulan)) : Carbon::now()->month;
+        $tahunVal = is_numeric($rawTahun) ? max(2000, min(2100, (int) $rawTahun)) : Carbon::now()->year;
 
         if (Auth::check()) {
             LaporanAktivitas::create([

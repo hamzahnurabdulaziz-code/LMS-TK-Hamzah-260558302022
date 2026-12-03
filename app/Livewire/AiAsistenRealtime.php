@@ -207,12 +207,14 @@ class AiAsistenRealtime extends Component
 
     public function simpanKeDatabase(): void
     {
-        if (empty($this->outCatatan)) {
-            $this->errorMessage = 'Belum ada catatan yang dirapikan.';
-            return;
-        }
+        $this->validate([
+            'siswa_id' => 'required|exists:siswas,id',
+            'aspek' => 'required|string|max:120',
+            'outCatatan' => 'required|string|max:5000',
+            'outRekomendasi' => 'nullable|string|max:5000',
+        ]);
 
-        $siswa = Siswa::find($this->siswa_id);
+        $siswa = Siswa::with(['kelasModel', 'walis'])->find($this->siswa_id);
         if (!$siswa) {
             $this->errorMessage = 'Santri tidak valid.';
             return;
@@ -220,6 +222,8 @@ class AiAsistenRealtime extends Component
 
         /** @var User|null $user */
         $user = Auth::user();
+        PerkembanganSiswa::authorizeClassAccess($user, $siswa);
+
         $guruId = null;
         if ($user && $user->isGuru()) {
             $guru = Guru::where('user_id', $user->id)->first();
@@ -244,10 +248,12 @@ class AiAsistenRealtime extends Component
         if ($siswa->walis->isNotEmpty()) {
             foreach ($siswa->walis as $wali) {
                 Notifikasi::create([
-                    'user_id' => $actorUserId,
+                    'user_id' => $wali->user_id ?? $actorUserId,
                     'wali_murid_id' => $wali->id,
                     'judul' => "Observasi Baru: Ananda {$siswa->nama_lengkap}",
                     'isi' => "Ustadz/ah telah menambahkan catatan perkembangan aspek {$this->aspek} untuk {$siswa->nama_lengkap}. Silakan lihat di portal Perkembangan Anak.",
+                    'tipe' => 'perkembangan',
+                    'link_url' => route('wali.perkembangan', ['id' => $siswa->id]),
                     'dibaca_pada' => null,
                 ]);
             }
@@ -332,6 +338,13 @@ class AiAsistenRealtime extends Component
             return;
         }
 
+        $this->validate([
+            'outPengumumanJudul' => 'required|string|max:255',
+            'outPengumumanIsi' => 'required|string|max:10000',
+            'pengumumanKategori' => 'required|string|max:60',
+            'pengumumanTarget' => 'required|in:Semua,Wali Murid,Guru',
+        ]);
+
         $actorUserId = Auth::id() ?? User::where('role', 'admin')->value('id');
         if (!$actorUserId) {
             $this->errorMessage = 'Akun pengguna tidak teridentifikasi.';
@@ -349,6 +362,7 @@ class AiAsistenRealtime extends Component
             'is_active' => true,
         ]);
 
+        app(\App\Services\PengumumanService::class)->publishAndNotify($pengumuman);
         AuditLog::log('create', 'pengumumans', $pengumuman->id, "Penerbitan pengumuman via AI Asisten: {$pengumuman->judul}");
 
         $this->successAlert = "Alhamdulillah! Pengumuman '{$pengumuman->judul}' berhasil diterbitkan dan siap dibaca oleh sasaran penerima ({$this->pengumumanTarget}).";
@@ -435,15 +449,11 @@ class AiAsistenRealtime extends Component
 
     public function render()
     {
-        $siswas = Siswa::with('kelasModel')->orderBy('nama_lengkap')->get();
-        $aspekList = [
-            'Nilai Agama & Moral',
-            'Fisik & Motorik',
-            'Kognitif & Logika',
-            'Bahasa & Literasi',
-            'Sosial Emosional & Kemandirian',
-            'Seni & Kreativitas',
-        ];
+        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+            ->with('kelasModel:id,nama_kelas')
+            ->orderBy('nama_lengkap')
+            ->get();
+        $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
         $hasGemini = !empty(GeminiAiService::getActiveKey($this->custom_api_key));
 

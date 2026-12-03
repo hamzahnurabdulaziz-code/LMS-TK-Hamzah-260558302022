@@ -56,11 +56,11 @@ class Riwayat extends Component
 
     public function render()
     {
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
-        $siswas = Siswa::orderBy('nama_lengkap')->get();
-        $kegiatans = Kegiatan::orderBy('nama_kegiatan')->get();
+        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
+        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
+        $kegiatans = Kegiatan::select(['id', 'nama_kegiatan', 'kelas_id'])->orderBy('nama_kegiatan')->get();
 
-        $query = PenilaianSiswa::with(['siswa', 'kegiatan.kategori', 'guru', 'siswa.kelasModel']);
+        $query = PenilaianSiswa::with(['siswa.kelasModel', 'kegiatan.kategori', 'guru']);
 
         if (!empty($this->selectedSiswaId)) {
             $query->where('siswa_id', $this->selectedSiswaId);
@@ -74,7 +74,7 @@ class Riwayat extends Component
             });
         }
         if (!empty($this->selectedTanggal)) {
-            $query->whereDate('tanggal_penilaian', $this->selectedTanggal);
+            $query->where('tanggal_penilaian', \Carbon\Carbon::parse($this->selectedTanggal)->toDateString());
         }
 
         $penilaians = $query->orderByDesc('tanggal_penilaian')->paginate($this->perPage);

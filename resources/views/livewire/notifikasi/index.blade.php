@@ -17,7 +17,7 @@
     <!-- LIST NOTIFIKASI -->
     <div class="space-y-3">
         @forelse($notifikasis as $item)
-            <div class="rounded-2xl border transition p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 {{ is_null($item->dibaca_pada) ? 'bg-emerald-50/70 border-emerald-300 shadow-xs' : 'bg-white border-slate-200/90' }}">
+            <div wire:key="notifikasi-item-{{ $item->id }}" class="rounded-2xl border transition p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 {{ is_null($item->dibaca_pada) ? 'bg-emerald-50/70 border-emerald-300 shadow-xs' : 'bg-white border-slate-200/90' }}">
                 <div class="flex items-start gap-3.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0 mt-0.5 {{ is_null($item->dibaca_pada) ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-500' }}">
                         {{ is_null($item->dibaca_pada) ? '✉️' : '📩' }}

@@ -17,7 +17,7 @@ Audit komprehensif ini dilakukan untuk memastikan bahwa sistem informasi sekolah
 ## 2. Arsitektur dan Stack Teknologi
 
 Sistem dibangun di atas fondasi teknologi modern:
-- **Framework Backend:** Laravel 13.x (PHP 8.3 / 8.4 / 8.5)
+- **Framework Backend:** Laravel 13.x (PHP 8.4 / 8.5)
 - **Komponen Reaktif:** Livewire 4.x
 - **Frontend & Styling:** Tailwind CSS 3.x, Alpine.js / Livewire Native Script, Vite Bundler
 - **Mesin Basis Data:** MySQL 8.x / MariaDB (Produksi) & SQLite (Testing / Dev)

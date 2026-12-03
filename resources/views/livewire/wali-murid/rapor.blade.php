@@ -3,7 +3,7 @@
         <!-- Multi-Child Tab Selector -->
         <div class="flex items-center gap-2 overflow-x-auto pb-1">
             @foreach($anakList as $anak)
-                <a href="{{ route('wali.rapor', ['id' => $anak->id]) }}"
+                <a wire:key="wali-murid-rapor-anak-{{ $anak->id }}" href="{{ route('wali.rapor', ['id' => $anak->id]) }}"
                    class="px-4 py-2 rounded-2xl text-xs font-bold transition flex items-center gap-2 {{ $selectedAnak && $selectedAnak->id === $anak->id ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' }}">
                     <img src="{{ $anak->foto_url }}" alt="{{ $anak->nama_lengkap }}" class="w-5 h-5 rounded-full object-cover">
                     <span>{{ $anak->nama_lengkap }}</span>
@@ -31,7 +31,7 @@
         <!-- DAFTAR RAPOR RESMI -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             @forelse($rapors as $r)
-                <div class="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs hover:border-emerald-300 transition flex flex-col justify-between">
+                <div wire:key="wali-murid-rapor-card-{{ $r->id }}" class="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs hover:border-emerald-300 transition flex flex-col justify-between">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-3">
                             <div>

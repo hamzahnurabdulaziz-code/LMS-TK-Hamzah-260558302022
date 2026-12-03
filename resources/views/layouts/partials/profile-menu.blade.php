@@ -2,6 +2,7 @@
 <div class="relative">
     <button type="button"
             onclick="toggleUserDropdown()"
+            aria-label="Buka menu profil pengguna"
             class="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition">
         <img src="{{ Auth::user()->foto_url }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-lg object-cover shadow-xs border border-emerald-500/30">
         <span class="hidden md:inline text-xs font-bold text-slate-700">

@@ -65,7 +65,8 @@
                 @endif
             </div>
 
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
+            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full bg-slate-50 text-slate-500 cursor-not-allowed" :value="old('email', $user->email)" readonly aria-readonly="true" autocomplete="username" />
+            <p class="mt-1 text-xs text-slate-500">Untuk mengganti alamat email akun, silakan gunakan bagian <strong>Ubah Alamat Email</strong> di bawah.</p>
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())

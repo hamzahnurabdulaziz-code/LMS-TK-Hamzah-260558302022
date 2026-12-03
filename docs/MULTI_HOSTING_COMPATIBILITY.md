@@ -15,9 +15,9 @@
 | **3** | **Render** | **CONFIGURED** | Docker Web Service + Managed DB | Siap via `render.yaml` dan multi-stage `Dockerfile`. Mendukung auto-healing via endpoint `/up`. |
 | **4** | **Railway** | **CONFIGURED** | Docker Service + MySQL Private Network | Siap via `railway.json` dan `Dockerfile`. Dilengkapi persistent volume untuk foto santri dan rapor. |
 | **5** | **VPS Linux (Ubuntu/Debian)** | **VERIFIED (LOCAL/DOCKER READY)** | Nginx + PHP-FPM + MariaDB/MySQL | Arsitektur utama dengan performa tertinggi, kontrol penuh, Let's Encrypt SSL, dan cron scheduler. |
-| **6** | **DirectAdmin** | **CONFIGURED** | Apache/LiteSpeed Shared Hosting | Siap via file `.htaccess` root + `public/.htaccess`. Mendukung PHP Selector 8.2/8.3. |
+| **6** | **DirectAdmin** | **CONFIGURED** | Apache/LiteSpeed Shared Hosting | Siap via file `.htaccess` root + `public/.htaccess`. Mendukung PHP Selector 8.4+. |
 | **7** | **cPanel** | **CONFIGURED** | Apache/LiteSpeed Shared Hosting | Siap via struktur aman terpisah di luar `public_html` atau redirect `.htaccess`. |
-| **8** | **Paid Laravel Hosting (Niagahoster, DomaiNesia, Biznet, dll)** | **CONFIGURED** | Cloud VPS / Managed Laravel | Kompatibel penuh selama mendukung PHP 8.2+, ekstensi `pdo_mysql`, `mbstring`, `gd`, `zip`, serta akses SSH/Terminal. |
+| **8** | **Paid Laravel Hosting (Niagahoster, DomaiNesia, Biznet, dll)** | **CONFIGURED** | Cloud VPS / Managed Laravel | Kompatibel penuh selama mendukung PHP 8.4+, ekstensi `pdo_mysql`, `mbstring`, `gd`, `zip`, serta akses SSH/Terminal. |
 
 ---
 
@@ -35,7 +35,7 @@
 
 ### C. Render & Railway (Kontainer Modern)
 - **File:** [`Dockerfile`](file:///d:/ProjectTKIT/sistem-informasi-tkit/Dockerfile), [`render.yaml`](file:///d:/ProjectTKIT/sistem-informasi-tkit/render.yaml), [`railway.json`](file:///d:/ProjectTKIT/sistem-informasi-tkit/railway.json)
-- **Karakteristik:** Multi-stage build (Node 20 Alpine untuk Vite build, dilanjutkan PHP 8.3-FPM + Nginx di Alpine). Port dinamis diinjeksikan secara otomatis melalui `docker-entrypoint.sh`.
+- **Karakteristik:** Multi-stage build (Node 20 Alpine untuk Vite build, dilanjutkan PHP 8.4-FPM + Nginx di Alpine). Port dinamis diinjeksikan secara otomatis melalui `docker-entrypoint.sh` dengan `storage:link` otomatis dan Laravel Scheduler aktif di `supervisord.conf`.
 
 ### D. VPS Linux & Shared Hosting (cPanel / DirectAdmin)
 - **File:** [`nginx.conf`](file:///d:/ProjectTKIT/sistem-informasi-tkit/nginx.conf), [`.htaccess`](file:///d:/ProjectTKIT/sistem-informasi-tkit/.htaccess), [`public/.htaccess`](file:///d:/ProjectTKIT/sistem-informasi-tkit/public/.htaccess)

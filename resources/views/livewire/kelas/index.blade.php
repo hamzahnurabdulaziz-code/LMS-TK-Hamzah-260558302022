@@ -15,23 +15,25 @@
             <p class="text-xs text-slate-500 mt-0.5">Pengelompokan santri berdasarkan kelompok usia (TK-A & TK-B), kapasitas rombel, dan penugasan wali kelas</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button"
-                    wire:click="openGunakanKelasLamaModal"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 hover:border-slate-300 shadow-xs transition">
-                <span>🔄</span>
-                <span>Gunakan Kelas Lama</span>
-            </button>
+        @can('create', \App\Models\Kelas::class)
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button"
+                        wire:click="openGunakanKelasLamaModal"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 hover:border-slate-300 shadow-xs transition">
+                    <span>🔄</span>
+                    <span>Gunakan Kelas Lama</span>
+                </button>
 
-            <button type="button"
-                    wire:click="openTambahModal"
-                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>+ Tambah Kelas Baru</span>
-            </button>
-        </div>
+                <button type="button"
+                        wire:click="openTambahModal"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>+ Tambah Kelas Baru</span>
+                </button>
+            </div>
+        @endcan
     </div>
 
     <!-- Alert Notifications -->
@@ -75,7 +77,7 @@
     <!-- GRID DAFTAR KELAS -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         @forelse($kelasList as $k)
-            <div class="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs hover:border-emerald-300 hover:shadow-md transition flex flex-col justify-between">
+            <div wire:key="kelas-card-{{ $k->id }}" class="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs hover:border-emerald-300 hover:shadow-md transition flex flex-col justify-between">
                 <div>
                     <div class="flex items-start justify-between gap-3 mb-4">
                         <div class="flex items-center gap-3">
@@ -142,15 +144,19 @@
                             Presensi
                         </a>
 
-                        <button type="button"
-                                wire:click="delete({{ $k->id }})"
-                                wire:confirm="Apakah Anda yakin ingin menghapus kelas {{ $k->nama_kelas }}? Kelas yang memiliki data santri atau riwayat pembelajaran tidak dapat dihapus."
-                                class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                                title="Hapus Kelas">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                            </svg>
-                        </button>
+                        @can('delete', $k)
+                            <button type="button"
+                                    wire:click="delete({{ $k->id }})"
+                                    wire:confirm="Apakah Anda yakin ingin menghapus kelas {{ $k->nama_kelas }}? Kelas yang memiliki data santri atau riwayat pembelajaran tidak dapat dihapus."
+                                    wire:loading.attr="disabled"
+                                    aria-label="Hapus kelas {{ $k->nama_kelas }}"
+                                    class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
+                                    title="Hapus Kelas">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        @endcan
                     </div>
                 </div>
             </div>
@@ -218,7 +224,7 @@
                             <select wire:model="newKelasWaliId" class="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:ring-2 focus:ring-emerald-500">
                                 <option value="">-- Pilih Guru Wali Kelas (Opsional) --</option>
                                 @foreach($gurus as $g)
-                                    <option value="{{ $g->id }}">{{ $g->nama_lengkap }} ({{ $g->jabatan ?? 'Guru' }})</option>
+                                    <option wire:key="kelas-wali-guru-{{ $g->id }}" value="{{ $g->id }}">{{ $g->nama_lengkap }} ({{ $g->jabatan ?? 'Guru' }})</option>
                                 @endforeach
                             </select>
                             @error('newKelasWaliId') <p class="text-[11px] text-rose-500 mt-1 font-semibold">{{ $message }}</p> @enderror
@@ -235,7 +241,7 @@
                         <button type="button" wire:click="closeTambahModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
                             Batal
                         </button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition">
+                        <button type="submit" wire:loading.attr="disabled" wire:target="saveKelas" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition disabled:opacity-50">
                             Simpan Kelas Baru
                         </button>
                     </div>
@@ -275,7 +281,7 @@
                     @else
                         <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
                             @foreach($historicalClasses as $hc)
-                                <div class="p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition flex items-center justify-between gap-3">
+                                <div wire:key="kelas-hist-{{ $hc->id }}" class="p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition flex items-center justify-between gap-3">
                                     <div>
                                         <p class="text-xs font-bold text-slate-800">{{ $hc->nama_kelas }}</p>
                                         <p class="text-[10px] text-slate-400">Periode Terakhir: {{ $hc->tahun_ajaran }} • {{ $hc->tingkat ?? 'TK-A' }}</p>
@@ -283,7 +289,8 @@
 
                                     <button type="button"
                                             wire:click="useOldKelas({{ $hc->id }})"
-                                            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-xs transition">
+                                            wire:loading.attr="disabled"
+                                            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-xs transition disabled:opacity-50">
                                         Aktifkan
                                     </button>
                                 </div>

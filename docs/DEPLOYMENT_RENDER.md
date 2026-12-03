@@ -10,7 +10,7 @@
 ## 1. Keunggulan Render untuk Laravel
 
 Render adalah cloud platform modern berbasis kontainer yang ideal untuk aplikasi Laravel monolitik:
-1. Menjalankan Dockerfile multi-stage dengan PHP 8.3/8.4, Nginx, dan Composer.
+1. Menjalankan Dockerfile multi-stage dengan PHP 8.4, Nginx, dan Composer.
 2. Mendukung health check otomatis bawaan Laravel pada endpoint `/up`.
 3. Menyediakan database MySQL dan PostgreSQL terkelola dengan automated daily backups.
 4. Otomatisasi sertifikat SSL Let's Encrypt gratis dan custom domain.

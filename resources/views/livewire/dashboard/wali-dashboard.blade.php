@@ -32,6 +32,7 @@
                         </a>
                         <button type="button"
                                 onclick="document.getElementById('waliAlertNotif').remove()"
+                                aria-label="Tutup pemberitahuan"
                                 class="p-1.5 rounded-xl bg-black/20 hover:bg-black/40 text-white transition text-xs"
                                 title="Tutup">
                             ✕
@@ -69,6 +70,7 @@
                         </a>
                         <button type="button"
                                 onclick="document.getElementById('waliAlertPengumuman').remove()"
+                                aria-label="Tutup pengumuman"
                                 class="p-1.5 rounded-xl bg-black/20 hover:bg-black/40 text-slate-300 hover:text-white transition text-xs"
                                 title="Tutup">
                             ✕
@@ -162,7 +164,7 @@
 
                     <div class="space-y-3">
                         @forelse($recentPerkembangan as $p)
-                            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+                            <div wire:key="wali-dash-perkembangan-{{ $p->id }}" class="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
                                 <div class="flex items-center justify-between mb-1.5">
                                     <span class="px-2 py-0.5 rounded font-bold text-[10px] bg-teal-100 text-teal-800">
                                         {{ $p->aspek_perkembangan }}
@@ -201,7 +203,7 @@
 
                         <div class="space-y-2.5">
                             @forelse($jadwals as $j)
-                                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between gap-3">
+                                <div wire:key="wali-dash-jadwal-{{ $j->id }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between gap-3">
                                     <div>
                                         <h4 class="font-bold text-slate-800">{{ $j->kegiatan }}</h4>
                                         <p class="text-[11px] text-slate-400">{{ $j->lokasi }} • {{ $j->waktu }}</p>
@@ -230,7 +232,7 @@
 
                         <div class="space-y-2.5">
                             @forelse($pengumumans as $p)
-                                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+                                <div wire:key="wali-dash-pengumuman-{{ $p->id }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
                                     <h4 class="font-bold text-slate-800 line-clamp-1">{{ $p->judul }}</h4>
                                     <p class="text-slate-500 line-clamp-2 mt-0.5 text-[11px]">{{ $p->isi }}</p>
                                 </div>

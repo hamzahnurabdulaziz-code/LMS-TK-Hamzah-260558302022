@@ -39,12 +39,29 @@ class Index extends Component
 
     public function delete(int $siswaId)
     {
+        abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya Administrator yang dapat menghapus data santri.');
+
         $siswa = Siswa::findOrFail($siswaId);
+        $safety = $siswa->checkSafeDeletion();
+        if (!$safety['can_delete']) {
+            session()->flash('error', $safety['reason']);
+            return;
+        }
+
         $nama = $siswa->nama_lengkap;
         $nis = $siswa->nis;
         $fotoPath = $siswa->foto_profil ?: $siswa->foto;
 
-        $siswa->delete();
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
+                $siswa->siswaKelas()->delete();
+                $siswa->walis()->detach();
+                $siswa->delete();
+            });
+        } catch (\Throwable $e) {
+            session()->flash('error', "Data santri {$nama} tidak dapat dihapus karena masih terhubung dengan data akademik.");
+            return;
+        }
 
         if ($fotoPath && !\Illuminate\Support\Str::startsWith($fotoPath, ['http://', 'https://']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($fotoPath)) {
             \Illuminate\Support\Facades\Storage::disk('public')->delete($fotoPath);
@@ -77,20 +94,19 @@ class Index extends Component
         $siswas = $query->orderBy('nama_lengkap')->paginate($this->perPage);
         $kelasList = Kelas::orderBy('nama_kelas')->get();
 
-        $totalSiswa = Siswa::count();
-        $totalAktif = Siswa::where('status', 'aktif')->count();
-        $totalTKA = Siswa::where(function ($q) {
-            $q->where('kelas', 'like', '%TK-A%')
-              ->orWhereHas('kelasModel', function ($qk) {
-                  $qk->where('nama_kelas', 'like', '%TK-A%');
-              });
-        })->count();
-        $totalTKB = Siswa::where(function ($q) {
-            $q->where('kelas', 'like', '%TK-B%')
-              ->orWhereHas('kelasModel', function ($qk) {
-                  $qk->where('nama_kelas', 'like', '%TK-B%');
-              });
-        })->count();
+        $stats = Siswa::leftJoin('kelas', 'siswas.kelas_id', '=', 'kelas.id')
+            ->selectRaw("
+                COUNT(siswas.id) as total_siswa,
+                SUM(CASE WHEN siswas.status = 'aktif' THEN 1 ELSE 0 END) as total_aktif,
+                SUM(CASE WHEN kelas.tingkat = 'TK-A' OR kelas.nama_kelas LIKE '%TK-A%' OR siswas.kelas LIKE '%TK-A%' THEN 1 ELSE 0 END) as total_tka,
+                SUM(CASE WHEN kelas.tingkat = 'TK-B' OR kelas.nama_kelas LIKE '%TK-B%' OR siswas.kelas LIKE '%TK-B%' THEN 1 ELSE 0 END) as total_tkb
+            ")
+            ->first();
+
+        $totalSiswa = (int) ($stats->total_siswa ?? 0);
+        $totalAktif = (int) ($stats->total_aktif ?? 0);
+        $totalTKA = (int) ($stats->total_tka ?? 0);
+        $totalTKB = (int) ($stats->total_tkb ?? 0);
 
         return view('livewire.siswa.index', [
             'siswas' => $siswas,

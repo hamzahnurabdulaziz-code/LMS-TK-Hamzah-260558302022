@@ -11,7 +11,9 @@
             </div>
 
             @php
-                $unreadCount = auth()->user()?->wali?->notifikasis()->whereNull('dibaca_pada')->count() ?? 0;
+                $unreadCount = isset($unreadNotifCount)
+                    ? (int) $unreadNotifCount
+                    : (auth()->user()?->wali?->notifikasis()->whereNull('dibaca_pada')->count() ?? 0);
             @endphp
             @if($unreadCount > 0)
                 <a href="{{ route('wali.notifikasi') }}"

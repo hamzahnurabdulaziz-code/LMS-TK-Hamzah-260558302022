@@ -20,7 +20,7 @@
         <a href="{{ route('laporan.index') }}" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition">
             ← Kembali ke Menu Laporan
         </a>
-        <button onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition flex items-center gap-2">
+        <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
             <span>Cetak Dokumen (Print / PDF)</span>
         </button>
@@ -31,10 +31,10 @@
         
         <!-- KOP SURAT RESMI TKIT AL-KAUTSAR -->
         <div class="text-center pb-4 border-b-2 border-slate-900 mb-6">
-            <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">YAYASAN PENDIDIKAN ISLAM AL-KAUTSAR</h3>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-wide mt-0.5">TAMAN KANAK-KANAK ISLAM TERPADU (TKIT) AL-KAUTSAR</h1>
+            <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">{{ \App\Models\SchoolSetting::getValue('school_foundation', config('school.yayasan')) }}</h3>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-wide mt-0.5">{{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama_lengkap', config('school.nama'))) }}</h1>
             <p class="text-xs text-slate-600 mt-1">
-                Kompleks Perumahan Al-Kautsar, Kabupaten Bekasi, Jawa Barat | Telp: (021) 8983-4567 | Email: info@tkit-alkautsar.sch.id
+                {{ \App\Models\SchoolSetting::getValue('school_address', config('school.alamat')) }} | Telp: {{ \App\Models\SchoolSetting::getValue('school_phone', config('school.telepon')) }} | Email: {{ \App\Models\SchoolSetting::getValue('school_email', config('school.email')) }}
             </p>
         </div>
 
@@ -42,7 +42,7 @@
             <h2 class="text-base font-extrabold text-slate-900 uppercase underline decoration-2 underline-offset-4">
                 REKAPITULASI DATA TENAGA PENDIDIK (GURU)
             </h2>
-            <p class="text-xs text-slate-500 mt-1">Tahun Ajaran 2026/2027 • Tanggal Cetak: {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
+            <p class="text-xs text-slate-500 mt-1">Tahun Ajaran {{ \App\Models\TahunAjaran::active()?->nama ?? config('school.tahun_ajaran_default', '2026/2027') }} • Tanggal Cetak: {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
         </div>
 
         <table class="w-full text-left text-xs border border-slate-300">
@@ -84,10 +84,10 @@
             </div>
             <div class="text-right">
                 <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
-                <p class="font-bold">Kepala Sekolah TKIT Al-Kautsar</p>
+                <p class="font-bold">Kepala Sekolah {{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama')) }}</p>
                 <div class="h-16"></div>
-                <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', config('school.kepala_sekolah')) }}</p>
-                <p class="text-[11px] text-slate-500">NIP. 198204122008012001</p>
+                <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', \App\Models\SchoolSetting::getValue('school_principal', config('school.kepala_sekolah'))) }}</p>
+                <p class="text-[11px] text-slate-500">NIP. {{ \App\Models\SchoolSetting::getValue('principal_nip', config('school.nip_kepala_sekolah')) }}</p>
             </div>
         </div>
 

@@ -21,6 +21,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | MySQL Client Binary Directory
+    |--------------------------------------------------------------------------
+    |
+    | Lokasi folder mysqldump/mysql untuk perintah backup:database dan
+    | restore:database. Kosongkan jika binary sudah ada di PATH.
+    |
+    */
+
+    'mysql_bin_dir' => env('MYSQL_BIN_DIR'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Database Connections
     |--------------------------------------------------------------------------
     |

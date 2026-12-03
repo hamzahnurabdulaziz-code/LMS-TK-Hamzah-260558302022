@@ -117,7 +117,7 @@
                             class="w-full text-xs rounded-xl border-slate-300 shadow-xs focus:border-emerald-500 focus:ring-emerald-500">
                         <option value="">-- Pilih Santri --</option>
                         @foreach($siswas as $s)
-                            <option value="{{ $s->id }}">
+                            <option wire:key="ai-idx-siswa-{{ $s->id }}" value="{{ $s->id }}">
                                 {{ $s->nis }} - {{ $s->nama_lengkap }} ({{ $s->kelasModel?->nama_kelas ?? 'Kelas -' }})
                             </option>
                         @endforeach
@@ -140,7 +140,7 @@
                     <select wire:model.live="aspek"
                             class="w-full text-xs rounded-xl border-slate-300 shadow-xs focus:border-emerald-500 focus:ring-emerald-500">
                         @foreach($aspekList as $asp)
-                            <option value="{{ $asp }}">{{ $asp }}</option>
+                            <option wire:key="ai-idx-aspek-{{ Str::slug($asp) }}" value="{{ $asp }}">{{ $asp }}</option>
                         @endforeach
                     </select>
                     @error('aspek') <span class="text-[11px] text-rose-500 mt-1 block">{{ $message }}</span> @enderror

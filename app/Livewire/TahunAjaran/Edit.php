@@ -8,6 +8,7 @@ use Livewire\Component;
 
 class Edit extends Component
 {
+    #[\Livewire\Attributes\Locked]
     public TahunAjaran $tahunAjaran;
     public string $nama = '';
     public string $tanggalMulai = '';
@@ -16,6 +17,8 @@ class Edit extends Component
 
     public function mount(TahunAjaran $tahunAjaran): void
     {
+        \Illuminate\Support\Facades\Gate::authorize('update', $tahunAjaran);
+
         $this->tahunAjaran = $tahunAjaran;
         $this->nama = $tahunAjaran->nama;
         $this->tanggalMulai = $tahunAjaran->tanggal_mulai ? $tahunAjaran->tanggal_mulai->format('Y-m-d') : '';
@@ -25,6 +28,8 @@ class Edit extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize('update', $this->tahunAjaran);
+
         $this->validate([
             'nama' => 'required|string|max:60|unique:tahun_ajarans,nama,' . $this->tahunAjaran->id,
             'status' => 'required|in:aktif,arsip,mendatang',
@@ -32,17 +37,32 @@ class Edit extends Component
             'tanggalSelesai' => 'nullable|date|after_or_equal:tanggalMulai',
         ]);
 
-        if ($this->status === 'aktif' && $this->tahunAjaran->status !== 'aktif') {
-            TahunAjaran::where('status', 'aktif')->update(['status' => 'arsip']);
+        if ($this->tahunAjaran->status === 'aktif' && $this->status !== 'aktif') {
+            $otherActiveExists = TahunAjaran::where('status', 'aktif')
+                ->where('id', '!=', $this->tahunAjaran->id)
+                ->exists();
+            if (!$otherActiveExists) {
+                $this->addError('status', 'Tidak dapat menonaktifkan satu-satunya Tahun Ajaran aktif. Aktifkan Tahun Ajaran lain terlebih dahulu.');
+                return;
+            }
         }
 
-        $this->tahunAjaran->update([
-            'nama' => $this->nama,
-            'status' => $this->status,
-            'tanggal_mulai' => $this->tanggalMulai ?: null,
-            'tanggal_selesai' => $this->tanggalSelesai ?: null,
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            $locked = TahunAjaran::lockForUpdate()->findOrFail($this->tahunAjaran->id);
+            if ($this->status === 'aktif' && $locked->status !== 'aktif') {
+                TahunAjaran::where('status', 'aktif')->where('id', '!=', $locked->id)->update(['status' => 'arsip']);
+            }
 
+            $locked->update([
+                'nama' => $this->nama,
+                'status' => $this->status,
+                'tanggal_mulai' => $this->tanggalMulai ?: null,
+                'tanggal_selesai' => $this->tanggalSelesai ?: null,
+            ]);
+            $this->tahunAjaran = $locked;
+        });
+
+        \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
         AuditLog::log('update', 'tahun_ajarans', $this->tahunAjaran->id, "Memperbarui tahun ajaran: {$this->nama}");
 
         session()->flash('success', "Tahun ajaran {$this->nama} berhasil diperbarui!");

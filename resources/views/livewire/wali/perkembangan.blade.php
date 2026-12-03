@@ -4,7 +4,8 @@
         <div class="p-3 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-2 overflow-x-auto">
             <span class="text-xs font-bold text-slate-500 px-2 flex-shrink-0">Pilih Ananda:</span>
             @foreach($anakList as $anak)
-                <a href="{{ route('wali.perkembangan', ['id' => $anak->id]) }}"
+                <a wire:key="wali-perkembangan-anak-{{ $anak->id }}"
+                   href="{{ route('wali.perkembangan', ['id' => $anak->id]) }}"
                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-shrink-0 {{ $selectedAnak && $selectedAnak->id === $anak->id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
                     <span>👶</span>
                     <span>{{ $anak->nama_lengkap }}</span>
@@ -41,7 +42,7 @@
         <!-- DAFTAR CATATAN OBSERVASI PERKEMBANGAN -->
         <div class="space-y-4">
             @forelse($perkembangans as $p)
-                <div class="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-xs hover:border-emerald-300 transition">
+                <div wire:key="wali-perkembangan-item-{{ $p->id }}" class="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-xs hover:border-emerald-300 transition">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100 mb-3">
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
                             <span>🌿</span> {{ $p->aspek_perkembangan }}

@@ -24,7 +24,7 @@
                     <label for="riwayatTaSelect" class="block font-bold text-slate-700 mb-1">Tahun Ajaran</label>
                     <select id="riwayatTaSelect" wire:model="tahunAjaranId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         @foreach($tahunAjaranOptions as $ta)
-                            <option value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
+                            <option wire:key="riwayat-guru-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -33,7 +33,7 @@
                     <select id="riwayatKelasSelect" wire:model="kelasId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         <option value="">-- Pilih Kelas --</option>
                         @foreach($kelasOptions as $kls)
-                            <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
+                            <option wire:key="riwayat-guru-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
                         @endforeach
                     </select>
                     @error('kelasId') <span class="text-rose-600 font-semibold">{{ $message }}</span> @enderror
@@ -43,7 +43,7 @@
                     <input id="riwayatCatatan" type="text" wire:model="catatan" placeholder="Opsional..." class="w-full rounded-xl border border-slate-300 p-2.5">
                 </div>
                 <div>
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="assignKelas" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50">
                         Simpan Penugasan
                     </button>
                 </div>
@@ -66,7 +66,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($riwayats as $rw)
-                        <tr>
+                        <tr wire:key="riwayat-mengajar-{{ $rw->id }}">
                             <td class="py-3.5 px-4 font-bold text-slate-800">{{ $rw->tahun_ajaran }}</td>
                             <td class="py-3.5 px-4 font-semibold text-emerald-700">{{ $rw->nama_kelas }}</td>
                             <td class="py-3.5 px-4">{{ $rw->jabatan }}</td>
@@ -83,7 +83,7 @@
                             @if($canManage)
                                 <td class="py-3.5 px-4 text-right">
                                     @if($rw->status === 'aktif')
-                                        <button type="button" wire:click="markCompleted({{ $rw->id }})" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+                                        <button type="button" wire:click="markCompleted({{ $rw->id }})" wire:loading.attr="disabled" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer disabled:opacity-50">
                                             Tandai Selesai
                                         </button>
                                     @else

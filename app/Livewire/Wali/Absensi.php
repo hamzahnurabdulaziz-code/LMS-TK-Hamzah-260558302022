@@ -57,13 +57,24 @@ class Absensi extends Component
 
         if ($selectedAnak) {
             $absensis = AbsensiModel::where('siswa_id', $selectedAnak->id)->latest('tanggal')->paginate(15);
+            $rekap = AbsensiModel::where('siswa_id', $selectedAnak->id)
+                ->selectRaw("
+                    SUM(CASE WHEN status_hadir = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                    SUM(CASE WHEN status_hadir = 'izin' THEN 1 ELSE 0 END) as izin,
+                    SUM(CASE WHEN status_hadir IN ('alpa', 'alpha') THEN 1 ELSE 0 END) as alpa,
+                    SUM(CASE WHEN status_hadir = 'sakit' THEN 1 ELSE 0 END) as sakit
+                ")
+                ->first();
+
             $stats = [
-                'hadir' => AbsensiModel::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'hadir')->count(),
-                'izin' => AbsensiModel::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'izin')->count(),
-                'alpa' => AbsensiModel::where('siswa_id', $selectedAnak->id)->whereIn('status_hadir', ['alpa', 'alpha'])->count(),
-                'sakit' => AbsensiModel::where('siswa_id', $selectedAnak->id)->where('status_hadir', 'sakit')->count(),
+                'hadir' => (int) ($rekap->hadir ?? 0),
+                'izin' => (int) ($rekap->izin ?? 0),
+                'alpa' => (int) ($rekap->alpa ?? 0),
+                'sakit' => (int) ($rekap->sakit ?? 0),
             ];
-            $todayAbsensi = AbsensiModel::where('siswa_id', $selectedAnak->id)->whereDate('tanggal', Carbon::today())->first();
+            $todayAbsensi = AbsensiModel::where('siswa_id', $selectedAnak->id)
+                ->where('tanggal', Carbon::today()->toDateString())
+                ->first();
         }
 
         return view('livewire.wali.absensi', [

@@ -16,7 +16,7 @@
                             required
                             class="w-full text-xs rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                         @foreach($siswas as $s)
-                            <option value="{{ $s->id }}" {{ old('siswa_id', $siswaId) == $s->id ? 'selected' : '' }}>
+                            <option wire:key="perkembangan-edit-siswa-{{ $s->id }}" value="{{ $s->id }}" {{ old('siswa_id', $siswaId) == $s->id ? 'selected' : '' }}>
                                 {{ $s->nama_lengkap }} (NIS: {{ $s->nis }})
                             </option>
                         @endforeach
@@ -50,7 +50,7 @@
                             required
                             class="w-full text-xs rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                         @foreach($aspekList as $asp)
-                            <option value="{{ $asp }}" {{ old('aspek_perkembangan', $aspekPerkembangan) == $asp ? 'selected' : '' }}>
+                            <option wire:key="perkembangan-edit-aspek-{{ Str::slug($asp) }}" value="{{ $asp }}" {{ old('aspek_perkembangan', $aspekPerkembangan) == $asp ? 'selected' : '' }}>
                                 {{ $asp }}
                             </option>
                         @endforeach
@@ -69,7 +69,7 @@
                             class="w-full text-xs rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                         <option value="">-- Otomatis Guru Login --</option>
                         @foreach($gurus as $g)
-                            <option value="{{ $g->id }}" {{ old('guru_id', $guruId) == $g->id ? 'selected' : '' }}>
+                            <option wire:key="perkembangan-edit-guru-{{ $g->id }}" value="{{ $g->id }}" {{ old('guru_id', $guruId) == $g->id ? 'selected' : '' }}>
                                 {{ $g->nama_lengkap }} ({{ $g->jabatan }})
                             </option>
                         @endforeach

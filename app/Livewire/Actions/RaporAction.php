@@ -30,26 +30,47 @@ class RaporAction
         ]);
 
         $siswa = Siswa::findOrFail($validated['siswa_id']);
-        $kelasId = $validated['kelas_id'];
-        $taId = $validated['tahun_ajaran_id'];
+        $kelasId = (int) $validated['kelas_id'];
+        $taId = (int) $validated['tahun_ajaran_id'];
         $semester = RaporSiswa::normalizeSemester($validated['semester']);
 
-        $rapor = RaporSiswa::firstOrNew([
-            'siswa_id' => $siswa->id,
-            'kelas_id' => $kelasId,
-            'tahun_ajaran_id' => $taId,
-            'semester' => $semester,
-        ]);
-
-        if (!$rapor->exists) {
-            $rapor->status = RaporSiswa::STATUS_DRAFT;
-            $rapor->versi = 1;
-            $rapor->total_hadir = 0;
-            $rapor->total_sakit = 0;
-            $rapor->total_izin = 0;
-            $rapor->total_alpa = 0;
-            $rapor->save();
+        $inClass = ((int) $siswa->kelas_id === $kelasId)
+            || SiswaKelas::where('siswa_id', $siswa->id)
+                ->where('kelas_id', $kelasId)
+                ->exists();
+        if (!$inClass) {
+            abort(422, 'Santri tidak terdaftar pada rombel/kelas yang dipilih.');
         }
+
+        $rapor = DB::transaction(function () use ($siswa, $kelasId, $taId, $semester) {
+            $existing = RaporSiswa::lockForUpdate()
+                ->where('siswa_id', $siswa->id)
+                ->where('kelas_id', $kelasId)
+                ->where('tahun_ajaran_id', $taId)
+                ->whereIn('semester', RaporSiswa::semesterVariants($semester))
+                ->first();
+
+            if ($existing) {
+                if ($existing->semester !== $semester) {
+                    $existing->semester = $semester;
+                    $existing->save();
+                }
+                return $existing;
+            }
+
+            return RaporSiswa::create([
+                'siswa_id' => $siswa->id,
+                'kelas_id' => $kelasId,
+                'tahun_ajaran_id' => $taId,
+                'semester' => $semester,
+                'status' => RaporSiswa::STATUS_DRAFT,
+                'versi' => 1,
+                'total_hadir' => 0,
+                'total_sakit' => 0,
+                'total_izin' => 0,
+                'total_alpa' => 0,
+            ]);
+        });
 
         $rapor->load('tahunAjaran');
         $rapor->recalculatePresensi();
@@ -84,17 +105,30 @@ class RaporAction
         $user = Auth::user();
 
         DB::transaction(function () use ($rapor, $validated, $user) {
+            $rapor = RaporSiswa::lockForUpdate()->findOrFail($rapor->id);
+            $rapor->loadMissing(['kelas', 'tahunAjaran', 'siswa']);
+
             if (!empty($validated['penilaians'])) {
+                $allowedKegiatanIds = Kegiatan::where('kelas_id', $rapor->kelas_id)
+                    ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
+                    ->pluck('id')
+                    ->flip();
+                $defaultGuruId = $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::value('id');
+                $todayStr = Carbon::today()->toDateString();
+
                 foreach ($validated['penilaians'] as $kegiatanId => $pData) {
+                    if (!$allowedKegiatanIds->has((int) $kegiatanId)) {
+                        continue;
+                    }
                     if (!empty($pData['skala_capaian'])) {
                         PenilaianSiswa::updateOrCreate(
                             [
                                 'siswa_id' => $rapor->siswa_id,
-                                'kegiatan_id' => $kegiatanId,
+                                'kegiatan_id' => (int) $kegiatanId,
                             ],
                             [
-                                'guru_id' => $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id,
-                                'tanggal_penilaian' => Carbon::today()->toDateString(),
+                                'guru_id' => $defaultGuruId,
+                                'tanggal_penilaian' => $todayStr,
                                 'skala_capaian' => $pData['skala_capaian'],
                                 'catatan_guru' => $pData['catatan_guru'] ?? null,
                                 'status' => 'final',
@@ -116,8 +150,9 @@ class RaporAction
             if ($actionType === 'publish') {
                 Gate::authorize('publish', $rapor);
 
+                $hadPublishedHistory = $rapor->tanggal_terbit !== null || !empty($rapor->riwayat_revisi);
                 $rapor->status = RaporSiswa::STATUS_PUBLISHED;
-                $rapor->versi = $rapor->versi + 1;
+                $rapor->versi = $hadPublishedHistory ? ($rapor->versi + 1) : max(1, (int) $rapor->versi);
                 $rapor->tanggal_terbit = now();
                 $rapor->published_by = $user->id;
                 $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
@@ -237,6 +272,7 @@ class RaporAction
 
         $absensis = Absensi::where('siswa_id', $rapor->siswa_id)
             ->orderByDesc('tanggal')
+            ->limit(250)
             ->get()
             ->map(fn($a) => [
                 'id' => $a->id,
@@ -340,10 +376,13 @@ class RaporAction
 
             $snapshot = $lockedRapor->buildDataSnapshot($user);
 
+            $hadPublishedHistory = $lockedRapor->tanggal_terbit !== null || !empty($lockedRapor->riwayat_revisi);
+            $nextVersi = $hadPublishedHistory ? ($lockedRapor->versi + 1) : max(1, (int) $lockedRapor->versi);
+
             $lockedRapor->update([
                 'status' => RaporSiswa::STATUS_PUBLISHED,
                 'tanggal_terbit' => now(),
-                'versi' => $lockedRapor->versi + 1,
+                'versi' => $nextVersi,
                 'published_by' => $user?->id,
                 'data_snapshot' => $snapshot,
                 'catatan_wali_kelas' => $catatanWali,

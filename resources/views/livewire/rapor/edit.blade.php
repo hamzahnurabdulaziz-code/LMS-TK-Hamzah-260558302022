@@ -31,8 +31,8 @@
     @if($errors->any())
         <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
             <ul class="list-disc pl-4 space-y-1">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
+                @foreach($errors->all() as $errIdx => $err)
+                    <li wire:key="rapor-edit-err-{{ $errIdx }}">{{ $err }}</li>
                 @endforeach
             </ul>
         </div>
@@ -136,7 +136,7 @@
             </div>
 
             @forelse($kategoriHasil as $kategoriNama => $items)
-                <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                <div wire:key="rapor-edit-kat-{{ Str::slug($kategoriNama) }}" class="rounded-2xl border border-slate-200 overflow-hidden">
                     <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-slate-200 flex items-center justify-between">
                         <span class="text-xs font-extrabold text-emerald-900">{{ $kategoriNama }}</span>
                         <span class="text-[10px] text-emerald-700 font-bold">{{ count($items) }} Kegiatan</span>
@@ -146,7 +146,7 @@
                             @php
                                 $kegId = $it['kegiatan']->id;
                             @endphp
-                            <div class="p-3.5 space-y-3 rounded-xl hover:bg-slate-50/70 transition">
+                            <div wire:key="rapor-edit-item-{{ $kegId }}" class="p-3.5 space-y-3 rounded-xl hover:bg-slate-50/70 transition">
                                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
                                         <h5 class="text-xs font-bold text-slate-800">{{ $it['kegiatan']->nama_kegiatan }}</h5>
@@ -298,6 +298,7 @@
                         <div class="max-h-36 overflow-y-auto space-y-1.5 custom-scroll pr-1">
                             @foreach($absensis->take(15) as $ab)
                                 <button type="button"
+                                        wire:key="rapor-edit-ab-{{ $ab->id }}"
                                         @click="selectedDate = '{{ $ab->tanggal->toDateString() }}'; selectedStatus = '{{ strtolower($ab->status_hadir) }}'"
                                         class="w-full text-left p-2 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/50 transition flex items-center justify-between text-xs">
                                     <span class="font-bold text-slate-700">{{ $ab->tanggal->translatedFormat('d M Y') }}</span>

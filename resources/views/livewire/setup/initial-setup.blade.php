@@ -24,7 +24,9 @@
     <nav aria-label="Tahapan Setup Awal Sekolah" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
         @foreach($steps as $num => $st)
             <button type="button"
+                    wire:key="setup-step-{{ $num }}"
                     wire:click="goToStep({{ $num }})"
+                    wire:loading.attr="disabled"
                     @if($currentStep === $num) aria-current="step" @endif
                     class="p-2.5 rounded-xl border text-left transition cursor-pointer {{ $currentStep === $num ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : ($st['done'] ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50') }}">
                 <div class="flex items-center justify-between text-[10px] font-extrabold">
@@ -66,7 +68,7 @@
                     <input id="setupAddress" type="text" wire:model="schoolAddress" required class="w-full rounded-xl border border-slate-300 p-2.5">
                 </div>
                 <div class="md:col-span-2 flex justify-end gap-2 pt-2">
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="saveIdentity" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50">
                         Simpan &amp; Lanjut ke Tahun Ajaran →
                     </button>
                 </div>
@@ -87,8 +89,8 @@
                     <input id="setupTaSelesai" type="date" wire:model="taSelesai" required class="w-full rounded-xl border border-slate-300 p-2.5">
                 </div>
                 <div class="md:col-span-3 flex justify-between pt-2">
-                    <button type="button" wire:click="goToStep(1)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">← Sebelumnya</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">Simpan &amp; Lanjut →</button>
+                    <button type="button" wire:click="goToStep(1)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold">← Sebelumnya</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="saveTahunAjaran" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50">Simpan &amp; Lanjut →</button>
                 </div>
             </form>
         @elseif($currentStep === 3)
@@ -123,7 +125,7 @@
                     <label for="setupKlsKap" class="block font-bold text-slate-700 mb-1">Kapasitas</label>
                     <input id="setupKlsKap" type="number" wire:model="newKelasKapasitas" min="1" max="60" class="w-full rounded-xl border border-slate-300 p-2.5">
                 </div>
-                <button type="submit" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">+ Tambah Kelas</button>
+                <button type="submit" wire:loading.attr="disabled" wire:target="quickAddKelas" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50">+ Tambah Kelas</button>
             </form>
             <div class="flex justify-between">
                 <button type="button" wire:click="goToStep(3)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
@@ -138,7 +140,7 @@
                     <select id="setupAssignKelas" wire:model="assignKelasId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         <option value="">-- Pilih Kelas --</option>
                         @foreach($kelasList as $kls)
-                            <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->waliKelas?->nama_lengkap ?? 'Belum ada wali' }})</option>
+                            <option wire:key="setup-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->waliKelas?->nama_lengkap ?? 'Belum ada wali' }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -147,11 +149,11 @@
                     <select id="setupAssignGuru" wire:model="assignGuruId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         <option value="">-- Pilih Guru Aktif --</option>
                         @foreach($gurusAktif as $g)
-                            <option value="{{ $g->id }}">{{ $g->nama_lengkap }}</option>
+                            <option wire:key="setup-guru-{{ $g->id }}" value="{{ $g->id }}">{{ $g->nama_lengkap }}</option>
                         @endforeach
                     </select>
                 </div>
-                <button type="submit" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">Tetapkan Wali Kelas</button>
+                <button type="submit" wire:loading.attr="disabled" wire:target="quickAssignWali" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50">Tetapkan Wali Kelas</button>
             </form>
             <div class="flex justify-between">
                 <button type="button" wire:click="goToStep(4)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
@@ -184,7 +186,7 @@
             <div class="space-y-2 text-xs mb-6">
                 <p class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>Driver Database Aktif:</span> <strong class="text-emerald-700">{{ config('database.default') }} ({{ $dbConnected ? 'Terhubung' : 'Gagal' }} — {{ $activeDbName }})</strong></p>
                 <p class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>Mailer Aktif:</span> <strong>{{ config('mail.default') }}</strong></p>
-                <p class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>Status Gemini AI:</span> <strong>{{ config('services.gemini.key') || env('GEMINI_API_KEY') ? 'Terkonfigurasi' : 'Mode Fallback Aman' }}</strong></p>
+                <p class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>Status Gemini AI:</span> <strong>{{ config('services.gemini.key') ? 'Terkonfigurasi' : 'Mode Fallback Aman' }}</strong></p>
             </div>
             <div class="flex justify-between">
                 <button type="button" wire:click="goToStep(7)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
@@ -199,7 +201,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <button type="button" wire:click="goToStep(8)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
                 <div class="flex items-center gap-2">
-                    <button type="button" wire:click="completeSetup" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md cursor-pointer">
+                    <button type="button" wire:click="completeSetup" wire:loading.attr="disabled" wire:target="completeSetup" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-50">
                         ✓ Tandai Pengaturan Awal Selesai
                     </button>
                     <a href="{{ route('dashboard') }}" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Ke Dashboard</a>

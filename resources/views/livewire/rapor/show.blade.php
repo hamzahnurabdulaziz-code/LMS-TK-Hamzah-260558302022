@@ -9,8 +9,8 @@
     @if($errors->any())
         <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
             <ul class="list-disc pl-4 space-y-1">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
+                @foreach($errors->all() as $errIdx => $err)
+                    <li wire:key="rapor-show-err-{{ $errIdx }}">{{ $err }}</li>
                 @endforeach
             </ul>
         </div>
@@ -116,14 +116,14 @@
         </div>
 
         @forelse($kategoriHasil as $kategoriNama => $items)
-            <div class="rounded-2xl border border-slate-200 overflow-hidden">
+            <div wire:key="rapor-show-kat-{{ Str::slug($kategoriNama) }}" class="rounded-2xl border border-slate-200 overflow-hidden">
                 <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-slate-200 flex items-center justify-between">
                     <span class="text-xs font-extrabold text-emerald-900">{{ $kategoriNama }}</span>
                     <span class="text-[10px] text-emerald-700 font-bold">{{ count($items) }} Kegiatan</span>
                 </div>
                 <div class="divide-y divide-slate-100">
-                    @foreach($items as $it)
-                        <div class="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-slate-50/50">
+                    @foreach($items as $itemIdx => $it)
+                        <div wire:key="rapor-show-item-{{ Str::slug($kategoriNama) }}-{{ $it['kegiatan']->id ?? $itemIdx }}" class="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-slate-50/50">
                             <div class="flex-1">
                                 <h5 class="text-xs font-bold text-slate-800">{{ $it['kegiatan']->nama_kegiatan }}</h5>
                                 @if($it['kegiatan']->indikator_penilaian)
@@ -173,8 +173,8 @@
             <div class="pt-4 border-t border-slate-100">
                 <h5 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">Riwayat Revisi & Publikasi Rapor</h5>
                 <div class="space-y-2">
-                    @foreach(array_reverse($rapor->riwayat_revisi) as $rev)
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    @foreach(array_reverse($rapor->riwayat_revisi) as $revIdx => $rev)
+                        <div wire:key="rapor-show-rev-{{ $revIdx }}" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                                 <span class="font-bold text-slate-800">Versi {{ $rev['versi'] ?? '-' }}</span>
                                 <span class="text-slate-400 mx-1.5">•</span>
@@ -271,6 +271,7 @@
                             <div class="max-h-36 overflow-y-auto space-y-1.5 custom-scroll pr-1">
                                 @foreach($absensis->take(15) as $ab)
                                     <button type="button"
+                                            wire:key="rapor-show-ab-{{ $ab->id }}"
                                             @click="selectedDate = '{{ $ab->tanggal->toDateString() }}'; selectedStatus = '{{ strtolower($ab->status_hadir) }}'"
                                             class="w-full text-left p-2 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-emerald-50/50 transition flex items-center justify-between text-xs">
                                         <span class="font-bold text-slate-700">{{ $ab->tanggal->translatedFormat('d M Y') }}</span>

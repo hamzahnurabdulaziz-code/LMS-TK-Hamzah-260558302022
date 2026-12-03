@@ -52,7 +52,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" wire:loading.attr="disabled" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer">
+                <button type="submit" wire:loading.attr="disabled" wire:target="previewUpload,file" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                     🔍 Preview &amp; Validasi Data
                 </button>
                 @if($previewResult)
@@ -81,7 +81,7 @@
                             <input type="checkbox" wire:model="sendInvitations" class="rounded text-emerald-600">
                             <span>Kirim email undangan akun</span>
                         </label>
-                        <button type="button" wire:click="confirmImport" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                        <button type="button" wire:click="confirmImport" wire:loading.attr="disabled" wire:target="confirmImport" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50">
                             ✓ Konfirmasi &amp; Import ({{ count($previewResult['valid_rows']) }} Guru)
                         </button>
                     </div>
@@ -102,7 +102,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($previewResult['all_rows'] as $row)
-                            <tr class="{{ $row['is_valid'] ? 'bg-white' : 'bg-rose-50/70' }}">
+                            <tr wire:key="import-row-{{ $row['row_number'] }}" class="{{ $row['is_valid'] ? 'bg-white' : 'bg-rose-50/70' }}">
                                 <td class="py-3 px-4 font-mono">#{{ $row['row_number'] }}</td>
                                 <td class="py-3 px-4 font-bold text-slate-800">{{ $row['nama_lengkap'] }}</td>
                                 <td class="py-3 px-4 font-mono">{{ $row['nip'] ?? '-' }}</td>
@@ -113,8 +113,8 @@
                                         <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">✓ Valid</span>
                                     @else
                                         <ul class="text-rose-700 font-semibold space-y-0.5">
-                                            @foreach($row['errors'] as $err)
-                                                <li>• {{ $err }}</li>
+                                            @foreach($row['errors'] as $errIdx => $err)
+                                                <li wire:key="import-row-{{ $row['row_number'] }}-err-{{ $errIdx }}">• {{ $err }}</li>
                                             @endforeach
                                         </ul>
                                     @endif

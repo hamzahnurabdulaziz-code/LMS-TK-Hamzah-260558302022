@@ -38,10 +38,7 @@ class Show extends Component
         $guru = Guru::with([
             'user',
             'kelasAmpuan.tahunAjaran',
-            'riwayatMengajars.tahunAjaran',
-            'riwayatMengajars.kelas',
             'latestInvitation',
-            'perkembangans.siswa',
         ])
             ->withCount(['penilaians', 'perkembangans', 'kegiatans', 'absensis'])
             ->findOrFail($this->guruId);

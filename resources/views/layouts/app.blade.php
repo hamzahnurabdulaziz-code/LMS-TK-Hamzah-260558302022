@@ -15,35 +15,8 @@
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <!-- Tailwind CDN with fallback configuration -->
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script>
-            tailwind.config = {
-                theme: {
-                    extend: {
-                        fontFamily: {
-                            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-                            arabic: ['"Amiri"', 'serif'],
-                        },
-                        colors: {
-                            emerald: {
-                                50: '#ecfdf5',
-                                100: '#d1fae5',
-                                200: '#a7f3d0',
-                                300: '#6ee7b7',
-                                400: '#34d399',
-                                500: '#10b981',
-                                600: '#059669',
-                                700: '#047857',
-                                800: '#065f46',
-                                900: '#064e3b',
-                                950: '#022c22',
-                            }
-                        }
-                    }
-                }
-            }
-        </script>
+        <!-- Local CSS fallback (CSP-safe, tanpa script eksternal) -->
+        <link rel="stylesheet" href="{{ asset('build/assets/app.css') }}">
     @endif
 
     <style>

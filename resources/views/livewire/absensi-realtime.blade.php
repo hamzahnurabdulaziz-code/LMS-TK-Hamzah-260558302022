@@ -22,7 +22,7 @@
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
                     <option value="">Semua Rombel (TK-A & TK-B)</option>
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">
+                        <option wire:key="absensi-rt-kelas-{{ $k->id }}" value="{{ $k->id }}">
                             {{ $k->nama_kelas }} ({{ $k->tahun_ajaran }})
                         </option>
                     @endforeach
@@ -162,7 +162,7 @@
                     $currentStatus = $kehadiran[$s->id]['status'] ?? 'hadir';
                     $currentKet = $kehadiran[$s->id]['keterangan'] ?? '';
                 @endphp
-                <div class="p-4 sm:px-6 hover:bg-slate-50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $currentStatus === 'alpa' ? 'bg-rose-50/30' : '' }}">
+                <div wire:key="absensi-rt-siswa-{{ $s->id }}" class="p-4 sm:px-6 hover:bg-slate-50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $currentStatus === 'alpa' ? 'bg-rose-50/30' : '' }}">
                     
                     <!-- Student Info -->
                     <div class="flex items-center gap-3 min-w-0 lg:w-1/3">

@@ -92,7 +92,7 @@
                             class="w-full text-xs rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 bg-white">
                         <option value="">-- Pilih Tahun Ajaran --</option>
                         @foreach($tahunAjaranList as $ta)
-                            <option value="{{ $ta->id }}">
+                            <option wire:key="pengumuman-create-ta-{{ $ta->id }}" value="{{ $ta->id }}">
                                 {{ $ta->nama }} {{ $ta->status === 'aktif' ? '(Aktif)' : '' }}
                             </option>
                         @endforeach
@@ -179,20 +179,22 @@
                                     Pilih rombel sasaran pengumuman atau tambahkan rombel baru:
                                 </p>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button"
-                                        wire:click="openTambahKelasModal"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition cursor-pointer">
-                                    <span>+</span>
-                                    <span>Tambah Kelas Baru</span>
-                                </button>
-                                <button type="button"
-                                        wire:click="openGunakanKelasLamaModal"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition cursor-pointer">
-                                    <span>🔄</span>
-                                    <span>Gunakan Kelas Lama</span>
-                                </button>
-                            </div>
+                            @can('create', \App\Models\Kelas::class)
+                                <div class="flex items-center gap-2">
+                                    <button type="button"
+                                            wire:click="openTambahKelasModal"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 transition cursor-pointer">
+                                        <span>+</span>
+                                        <span>Tambah Kelas Baru</span>
+                                    </button>
+                                    <button type="button"
+                                            wire:click="openGunakanKelasLamaModal"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition cursor-pointer">
+                                        <span>🔄</span>
+                                        <span>Gunakan Kelas Lama</span>
+                                    </button>
+                                </div>
+                            @endcan
                         </div>
 
                         @if($authorizedClasses->isEmpty())
@@ -202,7 +204,7 @@
                         @else
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                 @foreach($authorizedClasses as $cls)
-                                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-white cursor-pointer hover:border-emerald-400 transition {{ in_array($cls->id, $selected_kelas_ids) ? 'border-emerald-500 bg-emerald-50/50 text-emerald-900 font-bold' : 'border-slate-200 text-slate-700' }}">
+                                    <label wire:key="pengumuman-create-cls-{{ $cls->id }}" class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-white cursor-pointer hover:border-emerald-400 transition {{ in_array($cls->id, $selected_kelas_ids) ? 'border-emerald-500 bg-emerald-50/50 text-emerald-900 font-bold' : 'border-slate-200 text-slate-700' }}">
                                         <input type="checkbox"
                                                wire:model="selected_kelas_ids"
                                                value="{{ $cls->id }}"
@@ -405,7 +407,7 @@
                         <select wire:model="newKelasWaliId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                             <option value="">-- Tetapkan Wali Kelas --</option>
                             @foreach($activeGurus as $g)
-                                <option value="{{ $g->id }}">{{ $g->nama_lengkap }} ({{ $g->jabatan ?? 'Guru' }})</option>
+                                <option wire:key="pengumuman-create-guru-{{ $g->id }}" value="{{ $g->id }}">{{ $g->nama_lengkap }} ({{ $g->jabatan ?? 'Guru' }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -429,7 +431,9 @@
                     </button>
                     <button type="button"
                             wire:click="saveNewKelas"
-                            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                            wire:loading.attr="disabled"
+                            wire:target="saveNewKelas"
+                            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50">
                         Simpan Kelas Baru
                     </button>
                 </div>
@@ -455,14 +459,15 @@
 
                 <div class="space-y-3 max-h-64 overflow-y-auto pr-1">
                     @forelse($historicalClasses as $hk)
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
+                        <div wire:key="pengumuman-create-hist-{{ $hk->id }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
                             <div>
                                 <p class="font-bold text-slate-800">{{ $hk->nama_kelas }}</p>
                                 <p class="text-[10px] text-slate-400">Periode Terakhir: {{ $hk->tahun_ajaran ?? 'Historis' }} • Wali: {{ $hk->waliKelas->nama_lengkap ?? 'Tidak Ada' }}</p>
                             </div>
                             <button type="button"
                                     wire:click="useOldKelas({{ $hk->id }})"
-                                    class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+                                    wire:loading.attr="disabled"
+                                    class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer disabled:opacity-50">
                                 Gunakan di Tahun Ini
                             </button>
                         </div>

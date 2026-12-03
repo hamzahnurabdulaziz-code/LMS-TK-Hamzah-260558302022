@@ -109,17 +109,17 @@
 <body>
 
     <div class="no-print" style="margin-bottom: 20px; text-align: right;">
-        <button onclick="window.print()" style="padding: 8px 16px; background-color: #059669; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
+        <button type="button" onclick="window.print()" style="padding: 8px 16px; background-color: #059669; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">
             🖨️ Cetak Dokumen / Simpan PDF
         </button>
     </div>
 
     <!-- KOP SURAT RESMI -->
     <div class="header">
-        <h1>YAYASAN AL-KAUTSAR KABUPATEN BEKASI</h1>
-        <h2>TAMAN KANAK-KANAK ISLAM TERPADU (TKIT) AL-KAUTSAR</h2>
+        <h1>{{ \App\Models\SchoolSetting::getValue('school_foundation', config('school.yayasan')) }}</h1>
+        <h2>{{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama_lengkap', config('school.nama'))) }}</h2>
         <p>Izin Operasional No: 421.1/045-Disdik/2018 | NSS: 002022201045 | NPSN: 69987654</p>
-        <p>Alamat: Jl. Raya Cikarang - Cibarusah, Kabupaten Bekasi, Jawa Barat | Email: tkit.alkautsar.bekasi@gmail.com</p>
+        <p>Alamat: {{ \App\Models\SchoolSetting::getValue('school_address', config('school.alamat')) }} | Telp: {{ \App\Models\SchoolSetting::getValue('school_phone', config('school.telepon')) }} | Email: {{ \App\Models\SchoolSetting::getValue('school_email', config('school.email')) }}</p>
     </div>
 
     <div style="text-align: center; margin-bottom: 16px;">
@@ -255,7 +255,7 @@
             <td>
                 Menyetujui,<br>
                 Kepala Sekolah {{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama')) }}<br><br><br><br>
-                <strong>{{ \App\Models\SchoolSetting::getValue('principal_name', config('school.kepala_sekolah')) }}</strong><br>
+                <strong>{{ \App\Models\SchoolSetting::getValue('principal_name', \App\Models\SchoolSetting::getValue('school_principal', config('school.kepala_sekolah'))) }}</strong><br>
                 <small>NIP. {{ \App\Models\SchoolSetting::getValue('principal_nip', config('school.nip_kepala_sekolah')) }}</small>
             </td>
         </tr>

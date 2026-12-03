@@ -33,7 +33,7 @@
                 <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Rombel Kelas</label>
                 <select wire:model.live="kelasId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
+                        <option wire:key="rapor-filter-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                     @endforeach
                 </select>
             </div>
@@ -42,7 +42,7 @@
                 <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tahun Ajaran</label>
                 <select wire:model.live="tahunAjaranId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     @foreach($tahunAjarans as $ta)
-                        <option value="{{ $ta->id }}">{{ $ta->nama }}</option>
+                        <option wire:key="rapor-filter-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                     @endforeach
                 </select>
             </div>
@@ -92,7 +92,7 @@
                         @php
                             $rapor = $rapors->get($s->id);
                         @endphp
-                        <tr class="hover:bg-slate-50/70 transition">
+                        <tr wire:key="rapor-siswa-{{ $s->id }}" class="hover:bg-slate-50/70 transition">
                             <td class="p-3.5 font-bold text-slate-800">
                                 <div class="flex items-center gap-2.5">
                                     <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs flex-shrink-0">

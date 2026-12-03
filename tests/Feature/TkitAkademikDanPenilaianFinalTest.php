@@ -723,14 +723,24 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
         );
         $versiAwal = $rapor->versi;
 
-        // Publikasikan rapor
+        // Publikasi pertama: rapor resmi berversi v1
+        $this->actingAs($guruUser)->post(route('rapor.publish', $rapor), [
+            'catatan_wali_kelas' => 'Catatan publikasi pertama',
+        ]);
+
+        $rapor->refresh();
+        $this->assertEquals('sudah_dibagikan', $rapor->status);
+        $this->assertEquals(max(1, $versiAwal), $rapor->versi, 'Publikasi pertama wajib berversi v1');
+
+        // Revisi setelah publikasi: versi wajib bertambah & tercatat di riwayat
         $this->actingAs($guruUser)->post(route('rapor.publish', $rapor), [
             'catatan_wali_kelas' => 'Catatan revisi pertama',
         ]);
 
         $rapor->refresh();
         $this->assertEquals('sudah_dibagikan', $rapor->status);
-        $this->assertEquals($versiAwal + 1, $rapor->versi, 'Versi rapor harus bertambah setelah revisi publikasi');
+        $this->assertEquals(max(1, $versiAwal) + 1, $rapor->versi, 'Versi rapor harus bertambah setelah revisi publikasi');
+        $this->assertSame('Catatan revisi pertama', $rapor->catatan_wali_kelas);
         $this->assertNotNull($rapor->data_snapshot, 'Snapshot data rapor wajib dibekukan saat dipublikasikan');
     }
 

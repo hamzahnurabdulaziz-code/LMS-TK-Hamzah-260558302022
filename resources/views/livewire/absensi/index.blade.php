@@ -48,7 +48,7 @@
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
                     <option value="">Semua Rombel (TK-A & TK-B)</option>
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">
+                        <option wire:key="absensi-kelas-{{ $k->id }}" value="{{ $k->id }}">
                             {{ $k->nama_kelas }} ({{ $k->tahun_ajaran }})
                         </option>
                     @endforeach
@@ -186,10 +186,10 @@
         <div class="divide-y divide-slate-100">
             @forelse($siswas as $s)
                 @php
-                    $currentStatus = $kehadiran[$s->id]['status'] ?? 'hadir';
+                    $currentStatus = $kehadiran[$s->id]['status'] ?? 'belum_diabsen';
                     $currentKet = $kehadiran[$s->id]['keterangan'] ?? '';
                 @endphp
-                <div class="p-4 sm:px-6 hover:bg-slate-50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $currentStatus === 'alpa' ? 'bg-rose-50/30' : '' }}">
+                <div wire:key="absensi-siswa-{{ $s->id }}" class="p-4 sm:px-6 hover:bg-slate-50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $currentStatus === 'alpa' ? 'bg-rose-50/30' : '' }}">
                     
                     <!-- Student Info -->
                     <div class="flex items-center gap-3 min-w-0 lg:w-1/3">
@@ -205,6 +205,8 @@
                                     <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-blue-100 text-blue-700 border border-blue-200">Izin</span>
                                 @elseif($currentStatus === 'sakit')
                                     <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-amber-100 text-amber-700 border border-amber-200">Sakit</span>
+                                @elseif($currentStatus === 'belum_diabsen')
+                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">Belum Diabsen</span>
                                 @endif
                             </div>
                             <p class="text-[11px] text-slate-400">

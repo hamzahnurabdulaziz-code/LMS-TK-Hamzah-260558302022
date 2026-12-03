@@ -123,10 +123,12 @@ class PerkembanganRealtime extends Component
     {
         $this->validate();
 
-        $siswa = Siswa::find($this->modal_siswa_id);
+        $siswa = Siswa::with(['kelasModel', 'walis'])->find($this->modal_siswa_id);
         if (!$siswa) {
             return;
         }
+
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
 
         $guruId = null;
         if (Auth::user()->isGuru()) {
@@ -137,7 +139,7 @@ class PerkembanganRealtime extends Component
             $guruId = Guru::first()?->id;
         }
 
-        PerkembanganSiswa::create([
+        $perkembangan = PerkembanganSiswa::create([
             'siswa_id' => $siswa->id,
             'guru_id' => $guruId,
             'tanggal' => $this->modal_tanggal,
@@ -146,14 +148,18 @@ class PerkembanganRealtime extends Component
             'rekomendasi' => $this->modal_rekomendasi,
         ]);
 
+        \App\Models\AuditLog::log('create', 'perkembangan_siswas', $perkembangan->id, "Mencatat observasi perkembangan santri: {$siswa->nama_lengkap}");
+
         // Kirim Notifikasi otomatis ke Akun Wali Murid
         if ($siswa->walis->isNotEmpty()) {
             foreach ($siswa->walis as $wali) {
                 Notifikasi::create([
-                    'user_id' => Auth::id(),
+                    'user_id' => $wali->user_id ?? Auth::id(),
                     'wali_murid_id' => $wali->id,
                     'judul' => "Catatan Observasi Baru: {$siswa->nama_lengkap}",
                     'isi' => "Ustadz/ah telah mendokumentasikan observasi aspek {$this->modal_aspek} untuk ananda {$siswa->nama_lengkap}.",
+                    'tipe' => 'perkembangan',
+                    'link_url' => route('wali.perkembangan', ['id' => $siswa->id]),
                     'dibaca_pada' => null,
                 ]);
             }
@@ -165,10 +171,13 @@ class PerkembanganRealtime extends Component
 
     public function deleteObservasi(int $id)
     {
-        $p = PerkembanganSiswa::find($id);
+        $p = PerkembanganSiswa::with('siswa.kelasModel')->find($id);
         if ($p) {
+            PerkembanganSiswa::authorizeClassAccess(Auth::user(), $p->siswa);
             $nama = $p->siswa->nama_lengkap ?? 'Santri';
+            $pid = $p->id;
             $p->delete();
+            \App\Models\AuditLog::log('delete', 'perkembangan_siswas', $pid, "Menghapus observasi perkembangan santri: {$nama}");
             $this->toastMessage = "Catatan perkembangan santri {$nama} berhasil dihapus.";
         }
     }
@@ -212,17 +221,10 @@ class PerkembanganRealtime extends Component
         }
 
         $perkembangans = $query->orderBy('tanggal', 'desc')->paginate(10);
-        $siswas = Siswa::orderBy('nama_lengkap')->get();
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
+        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
 
-        $aspekList = [
-            'Nilai Agama & Moral',
-            'Fisik & Motorik',
-            'Kognitif & Logika',
-            'Bahasa & Literasi',
-            'Sosial Emosional & Kemandirian',
-            'Seni & Kreativitas',
-        ];
+        $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
         return view('livewire.perkembangan-realtime', [
             'perkembangans' => $perkembangans,

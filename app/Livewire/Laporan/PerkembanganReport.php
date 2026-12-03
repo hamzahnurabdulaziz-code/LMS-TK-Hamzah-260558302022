@@ -47,7 +47,7 @@ class PerkembanganReport extends Component
             $query->where('aspek_perkembangan', $this->aspek);
         }
 
-        $perkembangans = $query->latest('tanggal')->get();
+        $perkembangans = $query->latest('tanggal')->limit(500)->get();
         $kelas = Kelas::orderBy('nama_kelas')->get();
         $selectedKelas = $this->kelas_id ? Kelas::find($this->kelas_id) : null;
         $selectedAspek = $this->aspek;

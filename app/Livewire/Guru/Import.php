@@ -7,6 +7,7 @@ use App\Services\GuruExcelService;
 use App\Services\GuruManagementService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -16,7 +17,11 @@ class Import extends Component
 
     public $file;
     public bool $sendInvitations = false;
+
+    #[Locked]
     public ?array $previewResult = null;
+
+    #[Locked]
     public ?array $importSummary = null;
     public string $errorMessage = '';
 

@@ -25,6 +25,7 @@ class SuratIzinAi extends Component
     public string $pesan_ke_guru = '';
     public string $balasan_ke_wali = '';
     public bool $isAiGenerated = false;
+    public bool $usedFallback = false;
     public bool $isLoadingAi = false;
     public bool $isSubmitting = false;
     public string $successMessage = '';
@@ -119,6 +120,7 @@ class SuratIzinAi extends Component
             $this->balasan_ke_wali = $aiResult['balasan_ke_wali'] ?? '';
             $this->draf_surat = $this->pesan_ke_guru ?: $this->alasan;
             $this->isAiGenerated = true;
+            $this->usedFallback = ($aiResult['source'] ?? '') !== 'gemini-ai';
         } catch (ValidationException $e) {
             throw $e;
         } catch (Throwable $e) {
@@ -130,7 +132,8 @@ class SuratIzinAi extends Component
                 . "pada {$tglFormat} berhalangan hadir ke sekolah dikarenakan {$label}: '{$this->alasan}'. "
                 . "Mohon izin dan doanya agar ananda lekas sehat/dilancarkan. Jazakumullahu khairan katsiran.";
             $this->catatan_resmi = "{$label}: " . ucfirst(rtrim($this->alasan, '.')) . " (Surat Wali).";
-            $this->isAiGenerated = true;
+            $this->isAiGenerated = false;
+            $this->usedFallback = true;
         } finally {
             $this->isLoadingAi = false;
         }
@@ -184,70 +187,96 @@ class SuratIzinAi extends Component
                 ? $this->draf_surat
                 : "Wali santri memberitahukan surat {$label} ananda {$siswa->nama_lengkap} pada {$tglFormat}.";
 
-            // 1. Simpan rekapan presensi ke tabel absensis (format tanggal Y-m-d konsisten)
+            // 1. Simpan rekapan presensi & notifikasi secara atomik (hanya ke Wali Kelas + Admin, bukan semua guru)
             $tanggalParsed = Carbon::parse($this->tanggal)
                 ->timezone(config('app.timezone', 'Asia/Jakarta'))
                 ->toDateString();
-            Absensi::updateOrCreate(
-                [
-                    'siswa_id' => $siswa->id,
-                    'tanggal' => $tanggalParsed,
-                ],
-                [
-                    'status_hadir' => $this->status_hadir,
-                    'keterangan' => $catatan,
-                ]
-            );
 
-            // 2. Kirim notifikasi ke Wali Kelas
-            $namaKelas = $siswa->kelasModel?->nama_kelas ?? ($siswa->kelas ?? 'TKIT');
-            $notifLink = route('absensi.index', [
-                'tanggal' => $this->tanggal,
-                'kelas_id' => $siswa->kelas_id,
-            ]);
-
-            $notifiedUserIds = [];
-            if ($siswa->kelasModel && $siswa->kelasModel->waliKelas) {
-                $waliKelas = $siswa->kelasModel->waliKelas;
-                Notifikasi::create([
-                    'user_id' => $waliKelas->user_id,
-                    'guru_id' => $waliKelas->id,
-                    'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanKirim,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                ]);
-                if ($waliKelas->user_id) {
-                    $notifiedUserIds[] = $waliKelas->user_id;
-                }
-            }
-
-            // 3. Notifikasi ke Guru Aktif Lainnya
-            $otherGurus = Guru::where('is_active', true)
-                ->whereNotNull('user_id')
-                ->whereNotIn('user_id', $notifiedUserIds)
-                ->get();
-
-            foreach ($otherGurus as $g) {
-                Notifikasi::create([
-                    'user_id' => $g->user_id,
-                    'guru_id' => $g->id,
-                    'judul' => "Surat {$label} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanKirim,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                ]);
-            }
-
-            // 4. Catat notifikasi konfirmasi di akun Wali Murid
             $balasan = $this->balasan_ke_wali;
             if (empty($balasan)) {
                 $balasan = ($this->status_hadir === 'sakit')
                     ? "Jazakumullahu khairan. Semoga ananda {$siswa->nama_lengkap} lekas sembuh."
                     : "Jazakumullahu khairan. Surat izin ananda {$siswa->nama_lengkap} telah diterima.";
             }
+
+            \Illuminate\Support\Facades\DB::transaction(function () use (
+                $siswa,
+                $tanggalParsed,
+                $catatan,
+                $label,
+                $pesanKirim,
+                $balasan,
+                $wali,
+                $user
+            ) {
+                $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
+
+                Absensi::updateOrCreate(
+                    [
+                        'siswa_id' => $siswa->id,
+                        'tanggal' => $tanggalParsed,
+                    ],
+                    [
+                        'siswa_kelas_id' => $sk?->id,
+                        'guru_id' => $siswa->kelasModel?->wali_kelas_id,
+                        'status_hadir' => $this->status_hadir,
+                        'keterangan' => $catatan,
+                    ]
+                );
+
+                $namaKelas = $siswa->kelasModel?->nama_kelas ?? ($siswa->kelas ?? 'TKIT');
+                $notifLink = route('absensi.index', [
+                    'tanggal' => $tanggalParsed,
+                    'kelas_id' => $siswa->kelas_id,
+                ]);
+
+                $now = now();
+                $notifRows = [];
+                $notifiedUserIds = [];
+
+                if ($siswa->kelasModel && $siswa->kelasModel->waliKelas) {
+                    $waliKelas = $siswa->kelasModel->waliKelas;
+                    $notifRows[] = [
+                        'user_id' => $waliKelas->user_id ?? $user?->id,
+                        'guru_id' => $waliKelas->id,
+                        'wali_murid_id' => null,
+                        'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
+                        'isi' => $pesanKirim,
+                        'tipe' => 'izin_sakit',
+                        'link_url' => $notifLink,
+                        'dibaca_pada' => null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                    if ($waliKelas->user_id) {
+                        $notifiedUserIds[] = $waliKelas->user_id;
+                    }
+                }
+
+                $adminIds = \App\Models\User::where('role', 'admin')
+                    ->where('account_status', 'active')
+                    ->when(!empty($notifiedUserIds), fn ($q) => $q->whereNotIn('id', $notifiedUserIds))
+                    ->pluck('id');
+
+                foreach ($adminIds as $adminId) {
+                    $notifRows[] = [
+                        'user_id' => $adminId,
+                        'guru_id' => null,
+                        'wali_murid_id' => null,
+                        'judul' => "Surat {$label} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
+                        'isi' => $pesanKirim,
+                        'tipe' => 'izin_sakit',
+                        'link_url' => $notifLink,
+                        'dibaca_pada' => null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                if (!empty($notifRows)) {
+                    Notifikasi::insert($notifRows);
+                }
+            });
 
             if ($user) {
                 Notifikasi::create([

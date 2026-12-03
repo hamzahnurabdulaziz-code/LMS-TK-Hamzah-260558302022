@@ -53,7 +53,7 @@ php artisan optimize:clear
 php artisan optimize
 
 # Restart PHP-FPM dan Nginx
-sudo systemctl restart php8.3-fpm
+sudo systemctl restart php8.4-fpm
 sudo systemctl reload nginx
 ```
 

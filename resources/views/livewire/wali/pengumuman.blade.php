@@ -21,7 +21,7 @@
             @php
                 $isUnread = in_array($p->id, $unreadPengumumanIds);
             @endphp
-            <div class="p-6 rounded-3xl bg-white border {{ $isUnread ? 'border-emerald-400 ring-2 ring-emerald-200/50 bg-emerald-50/20' : 'border-slate-200/90' }} shadow-xs hover:border-emerald-300 transition space-y-3">
+            <div wire:key="wali-pengumuman-{{ $p->id }}" class="p-6 rounded-3xl bg-white border {{ $isUnread ? 'border-emerald-400 ring-2 ring-emerald-200/50 bg-emerald-50/20' : 'border-slate-200/90' }} shadow-xs hover:border-emerald-300 transition space-y-3">
                 
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
                     <div class="flex items-center gap-2">

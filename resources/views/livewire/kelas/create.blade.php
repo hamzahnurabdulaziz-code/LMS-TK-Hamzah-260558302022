@@ -27,7 +27,7 @@
                         <select wire:model="tahun_ajaran_id" name="tahun_ajaran_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                             <option value="">-- Pilih Tahun Ajaran --</option>
                             @foreach($tahunAjarans as $ta)
-                                <option value="{{ $ta->id }}">
+                                <option wire:key="kelas-create-ta-{{ $ta->id }}" value="{{ $ta->id }}">
                                     {{ $ta->nama }} ({{ ucfirst($ta->status) }})
                                 </option>
                             @endforeach
@@ -42,7 +42,7 @@
                         <select wire:model="wali_kelas_id" name="wali_kelas_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                             <option value="">-- Belum Ditugaskan --</option>
                             @foreach($gurus as $guru)
-                                <option value="{{ $guru->id }}">
+                                <option wire:key="kelas-create-guru-{{ $guru->id }}" value="{{ $guru->id }}">
                                     {{ $guru->nama_lengkap }} ({{ $guru->nip ?? 'Tanpa NIP' }})
                                 </option>
                             @endforeach

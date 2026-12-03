@@ -27,11 +27,12 @@ Saat Vercel mendeteksi `package.json`, Vercel mengasumsikan proyek ini adalah St
    Menghindari Vercel menebak-nebak tipe proyek sebagai static frontend.
 2. **Gunakan Serverless Bridge `api/index.php`:**
    Mengarahkan seluruh permintaan dinamis ke handler PHP serverless.
-3. **Alihkan Seluruh Path Cache ke `/tmp`:**
-   Mengatur environment variables berikut agar Laravel tidak mencoba menulis ke `bootstrap/cache` atau `storage/framework/views` yang read-only:
+3. **Alihkan Seluruh Path Cache & Storage ke `/tmp`:**
+   Handler `api/index.php` dan `vercel.json` mengarahkan `LARAVEL_STORAGE_PATH` ke `/tmp/storage` serta cache Laravel ke `/tmp` agar Laravel tidak menulis ke direktori read-only:
    ```json
    "env": {
-     "VIEW_COMPILED_PATH": "/tmp/views",
+     "LARAVEL_STORAGE_PATH": "/tmp/storage",
+     "VIEW_COMPILED_PATH": "/tmp/storage/framework/views",
      "APP_CONFIG_CACHE": "/tmp/config.php",
      "APP_EVENTS_CACHE": "/tmp/events.php",
      "APP_PACKAGES_CACHE": "/tmp/packages.php",
@@ -42,6 +43,7 @@ Saat Vercel mendeteksi `package.json`, Vercel mengasumsikan proyek ini adalah St
      "LOG_CHANNEL": "stderr"
    }
    ```
+   > **Catatan Storage & SSL Database:** `/tmp` pada Vercel bersifat sementara per instance serverless. Untuk produksi penuh (upload foto profil, santri, PDF pengumuman, backup), konfigurasikan object storage eksternal (`FILESYSTEM_DISK=s3` atau Cloudflare R2) serta set `MYSQL_ATTR_SSL_CA` apabila MySQL cloud mewajibkan TLS.
 
 ---
 
@@ -103,7 +105,9 @@ Masuk ke menu **Project Settings > Environment Variables** di Vercel dan tambahk
 - `DB_DATABASE`: `[nama-db]`
 - `DB_USERNAME`: `[user-db]`
 - `DB_PASSWORD`: `[password-db]`
-- `SESSION_DRIVER`: `cookie` *(atau `database`)*
+- `MYSQL_ATTR_SSL_CA`: `/etc/ssl/certs/ca-certificates.crt` *(opsional bila MySQL cloud mewajibkan koneksi TLS)*
+- `FILESYSTEM_DISK`: `s3` *(direkomendasikan untuk persistensi upload foto & lampiran PDF)*
+- `SESSION_DRIVER`: `database` *(atau `cookie`)*
 - `GEMINI_API_KEY`: *[Kunci API Google Gemini Anda]*
 - `GEMINI_MODEL`: `gemini-3.5-flash-lite`
 

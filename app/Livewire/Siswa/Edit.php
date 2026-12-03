@@ -107,48 +107,63 @@ class Edit extends Component
             $fotoPath = $newPath;
         }
 
-        $namaKelas = $siswa->kelas;
+        $namaKelas = null;
         $tahunAjaran = $siswa->tahun_ajaran;
-        if (!empty($this->kelas_id)) {
-            $kls = Kelas::find($this->kelas_id);
-            if ($kls) {
-                $namaKelas = $kls->nama_kelas;
-                $tahunAjaran = $kls->tahun_ajaran ?: $tahunAjaran;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($siswa, $fotoPath, &$namaKelas, &$tahunAjaran) {
+            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
+
+            if (!empty($this->kelas_id)) {
+                $kls = Kelas::find($this->kelas_id);
+                if ($kls) {
+                    $namaKelas = $kls->nama_kelas;
+                    $tahunAjaran = $kls->tahun_ajaran ?: $tahunAjaran;
+                }
+
+                SiswaKelas::where('siswa_id', $siswa->id)
+                    ->where('status', 'aktif')
+                    ->where('kelas_id', '!=', (int) $this->kelas_id)
+                    ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
+                    ->update(['status' => 'pindah']);
+
+                SiswaKelas::updateOrCreate([
+                    'siswa_id' => $siswa->id,
+                    'kelas_id' => (int) $this->kelas_id,
+                    'tahun_ajaran_id' => $ta?->id,
+                ], [
+                    'status' => 'aktif',
+                ]);
+            } else {
+                SiswaKelas::where('siswa_id', $siswa->id)
+                    ->where('status', 'aktif')
+                    ->when($ta, fn ($q) => $q->where('tahun_ajaran_id', $ta->id))
+                    ->update(['status' => 'pindah']);
             }
 
-            $ta = TahunAjaran::active() ?? TahunAjaran::latest()->first();
-            SiswaKelas::firstOrCreate([
-                'siswa_id' => $siswa->id,
-                'kelas_id' => $this->kelas_id,
-                'tahun_ajaran_id' => $ta?->id,
-            ], [
-                'status' => 'aktif',
+            $siswa->update([
+                'nis' => $this->nis,
+                'nik' => $this->nik ?: null,
+                'nama_lengkap' => $this->nama_lengkap,
+                'nama_panggilan' => $this->nama_panggilan ?: null,
+                'jenis_kelamin' => $this->jenis_kelamin,
+                'tempat_lahir' => $this->tempat_lahir ?: null,
+                'tanggal_lahir' => $this->tanggal_lahir ?: null,
+                'agama' => $this->agama,
+                'alamat' => $this->alamat ?: null,
+                'nama_ayah' => $this->nama_ayah ?: null,
+                'nama_ibu' => $this->nama_ibu ?: null,
+                'nama_wali' => $this->nama_wali ?: null,
+                'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
+                'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: null,
+                'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
+                'kelas_id' => $this->kelas_id ?: null,
+                'kelas' => $namaKelas,
+                'tahun_ajaran' => $tahunAjaran,
+                'status' => $this->status,
+                'foto' => $fotoPath,
+                'foto_profil' => $fotoPath,
             ]);
-        }
-
-        $siswa->update([
-            'nis' => $this->nis,
-            'nik' => $this->nik ?: null,
-            'nama_lengkap' => $this->nama_lengkap,
-            'nama_panggilan' => $this->nama_panggilan ?: null,
-            'jenis_kelamin' => $this->jenis_kelamin,
-            'tempat_lahir' => $this->tempat_lahir ?: null,
-            'tanggal_lahir' => $this->tanggal_lahir ?: null,
-            'agama' => $this->agama,
-            'alamat' => $this->alamat ?: null,
-            'nama_ayah' => $this->nama_ayah ?: null,
-            'nama_ibu' => $this->nama_ibu ?: null,
-            'nama_wali' => $this->nama_wali ?: null,
-            'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
-            'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: null,
-            'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
-            'kelas_id' => $this->kelas_id ?: null,
-            'kelas' => $namaKelas,
-            'tahun_ajaran' => $tahunAjaran,
-            'status' => $this->status,
-            'foto' => $fotoPath,
-            'foto_profil' => $fotoPath,
-        ]);
+        });
 
         AuditLog::log('update', 'siswas', $siswa->id, "Perbarui data santri: {$siswa->nama_lengkap} (NIS: {$siswa->nis})");
 

@@ -85,7 +85,7 @@
                         </label>
                         <select wire:model.live="siswa_id" id="siswa_id" class="w-full rounded-2xl border-slate-200 text-sm focus:border-emerald-500 focus:ring-emerald-500 bg-slate-50/50 py-3 px-4 font-semibold text-slate-800">
                             @foreach($anakList as $anak)
-                                <option value="{{ $anak->id }}">
+                                <option wire:key="surat-izin-anak-{{ $anak->id }}" value="{{ $anak->id }}">
                                     {{ $anak->nama_lengkap }} ({{ $anak->kelasModel?->nama_kelas ?? ($anak->kelas ?? 'Kelas TK') }})
                                 </option>
                             @endforeach
@@ -165,12 +165,14 @@
                 </div>
 
                 {{-- Area Preview Draf Surat AI yang Dapat Diedit --}}
-                @if($isAiGenerated)
+                @if($isAiGenerated || $usedFallback || $draf_surat !== '')
                     <div class="mt-6 p-6 rounded-3xl bg-gradient-to-br from-purple-50/60 to-indigo-50/60 border border-purple-100 shadow-inner animate-in fade-in duration-300">
                         <div class="flex items-center justify-between pb-3 mb-3 border-b border-purple-100">
                             <div class="flex items-center gap-2">
                                 <span class="text-base">📄</span>
-                                <h4 class="font-extrabold text-xs text-purple-950 uppercase tracking-wider">Hasil Draf Surat Izin Gemini AI (Dapat Diedit Sebelum Kirim)</h4>
+                                <h4 class="font-extrabold text-xs text-purple-950 uppercase tracking-wider">
+                                    {{ $usedFallback ? 'Draf Surat Izin (Templat Otomatis - Dapat Diedit Sebelum Kirim)' : 'Hasil Draf Surat Izin Gemini AI (Dapat Diedit Sebelum Kirim)' }}
+                                </h4>
                             </div>
                             <button type="button" wire:click="batalDraf" class="text-xs text-slate-400 hover:text-rose-600 font-semibold">
                                 Batalkan Draf ✕
@@ -230,7 +232,7 @@
                     <select wire:model.live="filterAnakId" class="rounded-xl border-slate-200 text-xs py-2 px-3 focus:ring-emerald-500 focus:border-emerald-500 font-medium text-slate-700">
                         <option value="">Semua Ananda</option>
                         @foreach($anakList as $a)
-                            <option value="{{ $a->id }}">{{ $a->nama_lengkap }}</option>
+                            <option wire:key="surat-izin-filter-anak-{{ $a->id }}" value="{{ $a->id }}">{{ $a->nama_lengkap }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -259,7 +261,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-50 text-xs">
                         @foreach($riwayatIzin as $r)
-                            <tr class="hover:bg-slate-50/50 transition">
+                            <tr wire:key="surat-izin-row-{{ $r->id }}" class="hover:bg-slate-50/50 transition">
                                 <td class="py-3.5 px-4 font-bold text-slate-700 whitespace-nowrap">
                                     {{ \Carbon\Carbon::parse($r->tanggal)->translatedFormat('d M Y') }}
                                     <span class="block text-[10px] text-slate-400 font-normal">

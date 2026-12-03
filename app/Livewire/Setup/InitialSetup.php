@@ -51,7 +51,10 @@ class InitialSetup extends Component
         $this->schoolAddress = (string) SchoolSetting::getValue('school_address', 'Kabupaten Bekasi, Jawa Barat');
         $this->schoolPhone = (string) SchoolSetting::getValue('school_phone', '');
         $this->schoolEmail = (string) SchoolSetting::getValue('school_email', 'info@tkit-alkautsar.sch.id');
-        $this->principalName = (string) SchoolSetting::getValue('school_principal', '');
+        $this->principalName = (string) SchoolSetting::getValue(
+            'principal_name',
+            SchoolSetting::getValue('school_principal', '')
+        );
 
         $activeTa = TahunAjaran::active();
         if ($activeTa) {
@@ -100,6 +103,9 @@ class InitialSetup extends Component
         SchoolSetting::setValue('school_address', trim($this->schoolAddress), 'identity', $uid);
         SchoolSetting::setValue('school_phone', trim($this->schoolPhone), 'identity', $uid);
         SchoolSetting::setValue('school_email', trim($this->schoolEmail), 'identity', $uid);
+        // Kunci kanonik 'principal_name' dipakai oleh Pengaturan Sekolah & seluruh kop/TTD cetak;
+        // 'school_principal' tetap disinkronkan untuk kompatibilitas data lama.
+        SchoolSetting::setValue('principal_name', trim($this->principalName), 'identity', $uid);
         SchoolSetting::setValue('school_principal', trim($this->principalName), 'identity', $uid);
 
         AuditLog::log('setup_update', 'school_settings', null, "Memperbarui identitas sekolah: {$this->schoolName}", $uid);

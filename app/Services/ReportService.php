@@ -21,13 +21,14 @@ class ReportService
      */
     public function generateDraft(int $siswaId, int $kelasId, int $tahunAjaranId, string $semester): RaporSiswa
     {
-        $presensi = $this->attendanceService->hitungPresensiSemester($siswaId, $tahunAjaranId);
+        $normalizedSemester = RaporSiswa::normalizeSemester($semester);
+        $presensi = $this->attendanceService->hitungPresensiSemester($siswaId, $tahunAjaranId, $normalizedSemester);
 
         $rapor = RaporSiswa::firstOrNew([
             'siswa_id' => $siswaId,
             'kelas_id' => $kelasId,
             'tahun_ajaran_id' => $tahunAjaranId,
-            'semester' => RaporSiswa::normalizeSemester($semester),
+            'semester' => $normalizedSemester,
         ]);
 
         if (!$rapor->exists) {
@@ -81,17 +82,17 @@ class ReportService
     {
         return DB::transaction(function () use ($rapor, $presensi, $alasan, $user) {
             $lama = [
-                'hadir' => $rapor->hadir,
-                'sakit' => $rapor->sakit,
-                'izin' => $rapor->izin,
-                'alpa' => $rapor->alpa,
+                'total_hadir' => $rapor->total_hadir,
+                'total_sakit' => $rapor->total_sakit,
+                'total_izin' => $rapor->total_izin,
+                'total_alpa' => $rapor->total_alpa,
             ];
 
-            $rapor->hadir = $presensi['hadir'] ?? $rapor->hadir;
-            $rapor->sakit = $presensi['sakit'] ?? $rapor->sakit;
-            $rapor->izin = $presensi['izin'] ?? $rapor->izin;
-            $rapor->alpa = $presensi['alpa'] ?? $rapor->alpa;
-            $rapor->koreksi_presensi_alasan = $alasan;
+            $rapor->total_hadir = $presensi['total_hadir'] ?? ($presensi['hadir'] ?? $rapor->total_hadir);
+            $rapor->total_sakit = $presensi['total_sakit'] ?? ($presensi['sakit'] ?? $rapor->total_sakit);
+            $rapor->total_izin = $presensi['total_izin'] ?? ($presensi['izin'] ?? $rapor->total_izin);
+            $rapor->total_alpa = $presensi['total_alpa'] ?? ($presensi['alpa'] ?? $rapor->total_alpa);
+            $rapor->catatan_revisi = $alasan;
 
             // Catat ke riwayat revisi
             $riwayat = $rapor->riwayat_revisi ?? [];

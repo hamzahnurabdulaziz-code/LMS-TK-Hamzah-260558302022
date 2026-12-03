@@ -18,18 +18,15 @@ class Create extends Component
     public string $catatan = '';
     public string $rekomendasi = '';
 
-    public array $aspekList = [
-        'Nilai Agama dan Moral',
-        'Fisik Motorik',
-        'Kognitif',
-        'Bahasa',
-        'Sosial Emosional',
-        'Seni',
-    ];
+    public array $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
     public function mount(?string $selectedSiswaId = null): void
     {
         $this->siswaId = $selectedSiswaId ?? (string) request('siswa_id', '');
+        if ($this->siswaId !== '') {
+            $siswa = Siswa::with('kelasModel')->find($this->siswaId);
+            PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
+        }
         $this->tanggal = date('Y-m-d');
         $this->aspekPerkembangan = $this->aspekList[0] ?? '';
     }
@@ -39,13 +36,18 @@ class Create extends Component
         $this->validate([
             'siswaId' => 'required|exists:siswas,id',
             'tanggal' => 'required|date',
-            'aspekPerkembangan' => 'required|string',
+            'aspekPerkembangan' => 'required|string|max:120',
             'catatan' => 'required|string',
             'rekomendasi' => 'nullable|string',
             'guruId' => 'nullable|exists:gurus,id',
         ]);
 
-        $guruIdToSave = $this->guruId ?: (Auth::user()?->guru?->id ?? Guru::first()?->id);
+        $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
+
+        $guruIdToSave = Auth::user()?->isAdmin()
+            ? ($this->guruId ?: (Auth::user()?->guru?->id ?? Guru::first()?->id))
+            : (Auth::user()?->guru?->id ?? $this->guruId ?? Guru::first()?->id);
 
         $perkembangan = PerkembanganSiswa::create([
             'siswa_id' => $this->siswaId,
@@ -65,8 +67,8 @@ class Create extends Component
     public function render()
     {
         return view('livewire.perkembangan.create', [
-            'siswas' => Siswa::with('kelasModel')->orderBy('nama_lengkap')->get(),
-            'gurus' => Guru::orderBy('nama_lengkap')->get(),
+            'siswas' => Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas')->orderBy('nama_lengkap')->get(),
+            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip'])->orderBy('nama_lengkap')->get(),
         ]);
     }
 }

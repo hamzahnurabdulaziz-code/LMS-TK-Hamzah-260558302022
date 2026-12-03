@@ -4,7 +4,8 @@
         <div class="p-3 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-2 overflow-x-auto">
             <span class="text-xs font-bold text-slate-500 px-2 flex-shrink-0">Pilih Ananda:</span>
             @foreach($anakList as $anak)
-                <a href="{{ route('wali.absensi', ['id' => $anak->id]) }}"
+                <a wire:key="wali-absensi-anak-{{ $anak->id }}"
+                   href="{{ route('wali.absensi', ['id' => $anak->id]) }}"
                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-shrink-0 {{ $selectedAnak && $selectedAnak->id === $anak->id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
                     <span>👶</span>
                     <span>{{ $anak->nama_lengkap }}</span>
@@ -91,7 +92,7 @@
                         $isIzin = ($statLower === 'izin');
                         $isHadir = ($statLower === 'hadir');
                     @endphp
-                    <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition {{ $isAlpha ? 'bg-rose-50/30' : '' }}">
+                    <div wire:key="wali-absensi-row-{{ $a->id }}" class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50 transition {{ $isAlpha ? 'bg-rose-50/30' : '' }}">
                         <div class="flex items-center gap-3">
                             <span class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs {{ $isHadir ? 'bg-emerald-100 text-emerald-800' : ($isSakit ? 'bg-amber-100 text-amber-800' : ($isIzin ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800')) }}">
                                 @if($isHadir) ✓ @elseif($isSakit) 🩺 @elseif($isIzin) ℹ️ @else ⚠️ @endif
@@ -130,89 +131,6 @@
                     {{ $absensis->links() }}
                 </div>
             @endif
-        </div>
-
-        <!-- MODAL KIRIM IZIN / SAKIT -->
-        <div id="modalIzin" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                    <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        <span>📝</span> Form Pemberitahuan Izin / Sakit
-                    </h4>
-                    <button type="button"
-                            onclick="document.getElementById('modalIzin').classList.add('hidden')"
-                            class="text-slate-400 hover:text-slate-600 font-bold text-sm">
-                        ✕
-                    </button>
-                </div>
-
-                <form method="POST" action="{{ route('wali.kirim-izin') }}" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="siswa_id" value="{{ $selectedAnak->id }}">
-
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                            Ananda Santri
-                        </label>
-                        <input type="text"
-                               disabled
-                               value="{{ $selectedAnak->nama_lengkap }} ({{ $selectedAnak->kelasModel->nama_kelas ?? 'TKIT' }})"
-                               class="w-full text-xs rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-slate-600">
-                    </div>
-
-                    <div>
-                        <label for="tanggalIzin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                            Tanggal Berhalangan <span class="text-rose-500">*</span>
-                        </label>
-                        <input id="tanggalIzin"
-                               type="date"
-                               name="tanggal"
-                               required
-                               value="{{ date('Y-m-d') }}"
-                               class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-emerald-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                            Status Kehadiran <span class="text-rose-500">*</span>
-                        </label>
-                        <div class="grid grid-cols-2 gap-3">
-                            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-                                <input type="radio" name="status_hadir" value="sakit" required checked class="text-amber-600 focus:ring-amber-500">
-                                <span class="text-xs font-bold text-slate-700">🩺 Sakit</span>
-                            </label>
-                            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-                                <input type="radio" name="status_hadir" value="izin" required class="text-blue-600 focus:ring-blue-500">
-                                <span class="text-xs font-bold text-slate-700">ℹ️ Izin</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="keteranganIzin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                            Alasan / Keterangan Lengkap <span class="text-rose-500">*</span>
-                        </label>
-                        <textarea id="keteranganIzin"
-                                  name="keterangan"
-                                  rows="3"
-                                  required
-                                  placeholder="Misal: Ananda sedang demam dan istirahat dokter..."
-                                  class="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:ring-2 focus:ring-emerald-500"></textarea>
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-end gap-2">
-                        <button type="button"
-                                onclick="document.getElementById('modalIzin').classList.add('hidden')"
-                                class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
-                            Batal
-                        </button>
-                        <button type="submit"
-                                class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition">
-                            Kirim ke Sekolah
-                        </button>
-                    </div>
-                </form>
-            </div>
         </div>
     @else
         <div class="p-12 text-center rounded-3xl bg-white border border-slate-200/90 text-slate-400 text-xs">

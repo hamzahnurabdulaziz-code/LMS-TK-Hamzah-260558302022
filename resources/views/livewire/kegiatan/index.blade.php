@@ -49,7 +49,7 @@
                 <select wire:model.live="kelasId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     <option value="">Semua Kelas</option>
                     @foreach($kelasList as $k)
-                        <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
+                        <option wire:key="kegiatan-filter-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                     @endforeach
                 </select>
             </div>
@@ -59,7 +59,7 @@
                 <select wire:model.live="tahunAjaranId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     <option value="">Semua Tahun Ajaran</option>
                     @foreach($tahunAjarans as $ta)
-                        <option value="{{ $ta->id }}">{{ $ta->nama }}</option>
+                        <option wire:key="kegiatan-filter-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                     @endforeach
                 </select>
             </div>
@@ -78,7 +78,7 @@
                 <select wire:model.live="kategoriId" class="w-full text-xs rounded-xl border-slate-200 py-2 focus:border-emerald-500 bg-white">
                     <option value="">Semua Kategori</option>
                     @foreach($kategoris as $kat)
-                        <option value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>
+                        <option wire:key="kegiatan-filter-kat-{{ $kat->id }}" value="{{ $kat->id }}">{{ $kat->nama_kategori }}</option>
                     @endforeach
                 </select>
             </div>
@@ -88,7 +88,7 @@
     <!-- DAFTAR KEGIATAN -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         @forelse($kegiatans as $keg)
-            <div class="rounded-3xl bg-white border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:border-emerald-300 hover:shadow-md transition">
+            <div wire:key="kegiatan-card-{{ $keg->id }}" class="rounded-3xl bg-white border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:border-emerald-300 hover:shadow-md transition">
                 <div>
                     <div class="flex items-start justify-between gap-2 mb-3">
                         <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -96,7 +96,9 @@
                         </span>
                         <button type="button"
                                 wire:click="toggleStatus({{ $keg->id }})"
-                                class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $keg->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' }} cursor-pointer">
+                                wire:loading.attr="disabled"
+                                aria-label="Ubah status kegiatan {{ $keg->nama_kegiatan }}"
+                                class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $keg->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' }} cursor-pointer disabled:opacity-50">
                             {{ ucfirst($keg->status) }}
                         </button>
                     </div>
@@ -123,8 +125,8 @@
                     </a>
 
                     <div class="flex items-center gap-1.5">
-                        <a href="{{ route('kegiatan.edit', $keg) }}" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        <a href="{{ route('kegiatan.edit', $keg) }}" aria-label="Edit kegiatan {{ $keg->nama_kegiatan }}" title="Edit Kegiatan" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </a>
                     </div>
                 </div>

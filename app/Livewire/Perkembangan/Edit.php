@@ -6,10 +6,13 @@ use App\Models\Siswa;
 use App\Models\Guru;
 use App\Models\PerkembanganSiswa;
 use App\Models\AuditLog;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class Edit extends Component
 {
+    #[Locked]
     public PerkembanganSiswa $perkembangan;
     public string $siswaId = '';
     public string $tanggal = '';
@@ -18,17 +21,13 @@ class Edit extends Component
     public string $catatan = '';
     public string $rekomendasi = '';
 
-    public array $aspekList = [
-        'Nilai Agama dan Moral',
-        'Fisik Motorik',
-        'Kognitif',
-        'Bahasa',
-        'Sosial Emosional',
-        'Seni',
-    ];
+    public array $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
     public function mount(PerkembanganSiswa $perkembangan): void
     {
+        $perkembangan->loadMissing('siswa.kelasModel');
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $perkembangan->siswa);
+
         $this->perkembangan = $perkembangan;
         $this->siswaId = (string) $perkembangan->siswa_id;
         $this->tanggal = $perkembangan->tanggal ? $perkembangan->tanggal->format('Y-m-d') : date('Y-m-d');
@@ -40,18 +39,28 @@ class Edit extends Component
 
     public function save()
     {
+        $this->perkembangan->loadMissing('siswa.kelasModel');
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $this->perkembangan->siswa);
+
         $this->validate([
             'siswaId' => 'required|exists:siswas,id',
             'tanggal' => 'required|date',
-            'aspekPerkembangan' => 'required|string',
+            'aspekPerkembangan' => 'required|string|max:120',
             'catatan' => 'required|string',
             'rekomendasi' => 'nullable|string',
             'guruId' => 'nullable|exists:gurus,id',
         ]);
 
+        $targetSiswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $targetSiswa);
+
+        $guruIdToSave = Auth::user()?->isAdmin()
+            ? $this->guruId
+            : (Auth::user()?->guru?->id ?? $this->perkembangan->guru_id);
+
         $this->perkembangan->update([
             'siswa_id' => $this->siswaId,
-            'guru_id' => $this->guruId,
+            'guru_id' => $guruIdToSave,
             'tanggal' => $this->tanggal,
             'aspek_perkembangan' => $this->aspekPerkembangan,
             'catatan' => $this->catatan,
@@ -67,8 +76,8 @@ class Edit extends Component
     public function render()
     {
         return view('livewire.perkembangan.edit', [
-            'siswas' => Siswa::with('kelasModel')->orderBy('nama_lengkap')->get(),
-            'gurus' => Guru::orderBy('nama_lengkap')->get(),
+            'siswas' => Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas')->orderBy('nama_lengkap')->get(),
+            'gurus' => Guru::select(['id', 'nama_lengkap', 'nip'])->orderBy('nama_lengkap')->get(),
         ]);
     }
 }

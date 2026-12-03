@@ -37,19 +37,18 @@ return new class extends Migration
         if (!Schema::hasTable('wali_murids')) {
             Schema::create('wali_murids', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
-                $table->string('nama_lengkap');
-                $table->string('hubungan_dengan_siswa')->nullable();
-                $table->string('no_hp', 30)->nullable();
+                $table->foreignId('user_id')->nullable()->unique()->constrained('users')->nullOnDelete();
+                $table->string('nama', 120);
+                $table->string('no_hp', 25)->nullable();
                 $table->text('alamat')->nullable();
-                $table->string('pekerjaan')->nullable();
+                $table->string('pekerjaan', 100)->nullable();
                 $table->timestamps();
             });
         }
 
         if (Schema::hasTable('password_reset_tokens') && !Schema::hasColumn('password_reset_tokens', 'code')) {
             Schema::table('password_reset_tokens', function (Blueprint $table) {
-                $table->string('code', 10)->nullable()->after('token');
+                $table->string('code')->nullable()->after('token');
             });
         }
     }

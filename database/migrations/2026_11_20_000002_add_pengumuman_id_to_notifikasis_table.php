@@ -29,12 +29,9 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasTable('notifikasis')) {
+        if (Schema::hasTable('notifikasis') && Schema::hasColumn('notifikasis', 'pengumuman_id')) {
             Schema::table('notifikasis', function (Blueprint $table) {
-                if (Schema::hasColumn('notifikasis', 'pengumuman_id')) {
-                    $table->dropForeign(['pengumuman_id']);
-                    $table->dropColumn('pengumuman_id');
-                }
+                $table->dropConstrainedForeignId('pengumuman_id');
             });
         }
     }

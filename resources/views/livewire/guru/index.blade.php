@@ -86,8 +86,8 @@
                 <div>
                     <strong class="text-rose-700">Ditolak ({{ count($bulkResult['rejected']) }}):</strong>
                     <ul class="list-disc ml-5 mt-1 space-y-0.5 text-rose-800">
-                        @foreach($bulkResult['rejected'] as $rej)
-                            <li><strong>{{ $rej['nama'] }}</strong>: {{ $rej['reason'] }}</li>
+                        @foreach($bulkResult['rejected'] as $rejIdx => $rej)
+                            <li wire:key="bulk-rejected-{{ $rejIdx }}"><strong>{{ $rej['nama'] }}</strong>: {{ $rej['reason'] }}</li>
                         @endforeach
                     </ul>
                 </div>
@@ -213,21 +213,21 @@
                     <select wire:model.live="jabatanFilter" aria-label="Filter Jabatan" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:ring-2 focus:ring-emerald-500">
                         <option value="">Semua Jabatan</option>
                         @foreach($jabatanOptions as $jab)
-                            <option value="{{ $jab }}">{{ $jab }}</option>
+                            <option wire:key="guru-filter-jab-{{ Str::slug($jab) }}" value="{{ $jab }}">{{ $jab }}</option>
                         @endforeach
                     </select>
 
                     <select wire:model.live="kelasFilter" aria-label="Filter Kelas" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:ring-2 focus:ring-emerald-500">
                         <option value="">Semua Kelas</option>
                         @foreach($kelasOptions as $kls)
-                            <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
+                            <option wire:key="guru-filter-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
                         @endforeach
                     </select>
 
                     <select wire:model.live="tahunAjaranFilter" aria-label="Filter Tahun Ajaran" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:ring-2 focus:ring-emerald-500">
                         <option value="">Semua Tahun Ajaran</option>
                         @foreach($tahunAjaranOptions as $ta)
-                            <option value="{{ $ta->id }}">{{ $ta->nama }}</option>
+                            <option wire:key="guru-filter-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                         @endforeach
                     </select>
 
@@ -243,10 +243,10 @@
                 <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-emerald-50/60 px-3.5 py-2.5 rounded-xl border border-emerald-200">
                     <span class="text-xs font-bold text-emerald-900">{{ count($selectedIds) }} Guru terpilih</span>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" wire:click="bulkDeactivate" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">
+                        <button type="button" wire:click="bulkDeactivate" wire:loading.attr="disabled" wire:target="bulkDeactivate" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                             Nonaktifkan Terpilih
                         </button>
-                        <button type="button" wire:click="bulkArchive" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                        <button type="button" wire:click="bulkArchive" wire:loading.attr="disabled" wire:target="bulkArchive" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                             Arsipkan Terpilih
                         </button>
                         <a href="{{ route('gurus.export', ['ids' => implode(',', $selectedIds)]) }}"
@@ -293,7 +293,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse ($gurus as $guru)
-                        <tr class="hover:bg-slate-50/60 transition {{ !$guru->isActive() ? 'bg-slate-50/30' : '' }}">
+                        <tr wire:key="guru-row-{{ $guru->id }}" class="hover:bg-slate-50/60 transition {{ !$guru->isActive() ? 'bg-slate-50/30' : '' }}">
                             @if($canManage)
                                 <td class="py-3.5 pl-4 sm:pl-6">
                                     <input type="checkbox"
@@ -386,7 +386,7 @@
                                             </a>
 
                                             @if(!empty($guru->email) && (!$guru->user || ($guru->user->account_status ?? 'active') === 'pending_invitation' || $guru->user->email_verified_at === null))
-                                                <button type="button" wire:click="sendInvitation({{ $guru->id }})" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-blue-700 hover:bg-blue-50 font-semibold text-left cursor-pointer">
+                                                <button type="button" wire:click="sendInvitation({{ $guru->id }})" wire:loading.attr="disabled" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-blue-700 hover:bg-blue-50 font-semibold text-left cursor-pointer disabled:opacity-50">
                                                     <span>✉️</span><span>Kirim Undangan Akun</span>
                                                 </button>
                                             @endif
@@ -395,17 +395,17 @@
 
                                             @if($guru->isActive())
                                                 @can('deactivate', $guru)
-                                                    <button type="button" wire:click="confirmDeactivate({{ $guru->id }})" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-semibold text-left cursor-pointer">
+                                                    <button type="button" wire:click="confirmDeactivate({{ $guru->id }})" wire:loading.attr="disabled" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-semibold text-left cursor-pointer disabled:opacity-50">
                                                         <span>⏸️</span><span>Nonaktifkan Guru</span>
                                                     </button>
                                                 @endcan
                                                 @can('archive', $guru)
-                                                    <button type="button" wire:click="archiveGuru({{ $guru->id }})" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 font-semibold text-left cursor-pointer">
+                                                    <button type="button" wire:click="archiveGuru({{ $guru->id }})" wire:loading.attr="disabled" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 font-semibold text-left cursor-pointer disabled:opacity-50">
                                                         <span>📁</span><span>Arsipkan Guru</span>
                                                     </button>
                                                 @endcan
                                             @else
-                                                <button type="button" wire:click="restoreGuru({{ $guru->id }})" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 font-semibold text-left cursor-pointer">
+                                                <button type="button" wire:click="restoreGuru({{ $guru->id }})" wire:loading.attr="disabled" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 font-semibold text-left cursor-pointer disabled:opacity-50">
                                                     <span>▶️</span><span>Aktifkan Kembali</span>
                                                 </button>
                                             @endif
@@ -492,7 +492,7 @@
                         <select id="replacementWaliSelect" wire:model="replacementWaliId" class="w-full text-xs rounded-xl border border-slate-300 p-2 bg-white">
                             <option value="">-- Pilih Guru Pengganti --</option>
                             @foreach($availableReplacementGurus as $rg)
-                                <option value="{{ $rg->id }}">{{ $rg->nama_lengkap }}</option>
+                                <option wire:key="guru-replacement-{{ $rg->id }}" value="{{ $rg->id }}">{{ $rg->nama_lengkap }}</option>
                             @endforeach
                         </select>
                         <x-input-error :messages="$errors->get('replacementWaliId')" class="mt-1 text-xs text-rose-600" />
@@ -514,7 +514,7 @@
                 <button type="button" autofocus wire:click="closeDeactivateModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
                     Batal
                 </button>
-                <button type="button" wire:click="deactivateGuru" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                <button type="button" wire:click="deactivateGuru" wire:loading.attr="disabled" wire:target="deactivateGuru" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50">
                     Simpan &amp; Nonaktifkan
                 </button>
             </div>
@@ -553,7 +553,7 @@
                     Batal
                 </button>
                 @if($deleteSafetyCheck && $deleteSafetyCheck['can_delete'])
-                    <button type="button" wire:click="deletePermanently" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer">
+                    <button type="button" wire:click="deletePermanently" wire:loading.attr="disabled" wire:target="deletePermanently" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                         Ya, Hapus Permanen
                     </button>
                 @endif
@@ -582,7 +582,7 @@
                     <select id="assignTaSelect" wire:model="assignTahunAjaranId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         <option value="">-- Pilih Tahun Ajaran --</option>
                         @foreach($tahunAjaranOptions as $ta)
-                            <option value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
+                            <option wire:key="guru-wali-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }} ({{ ucfirst($ta->status) }})</option>
                         @endforeach
                     </select>
                     @error('assignTahunAjaranId') <span class="text-rose-600 font-semibold">{{ $message }}</span> @enderror
@@ -593,7 +593,7 @@
                     <select id="assignKelasSelect" wire:model="assignKelasId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                         <option value="">-- Pilih Kelas --</option>
                         @foreach($kelasOptions as $kls)
-                            <option value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
+                            <option wire:key="guru-wali-kelas-{{ $kls->id }}" value="{{ $kls->id }}">{{ $kls->nama_kelas }} ({{ $kls->tahunAjaran?->nama ?? $kls->tahun_ajaran }})</option>
                         @endforeach
                     </select>
                     @error('assignKelasId') <span class="text-rose-600 font-semibold">{{ $message }}</span> @enderror
@@ -609,7 +609,7 @@
                 <button type="button" autofocus wire:click="closeWaliModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
                     Batal
                 </button>
-                <button type="button" wire:click="saveWaliAssignment" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                <button type="button" wire:click="saveWaliAssignment" wire:loading.attr="disabled" wire:target="saveWaliAssignment" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                     Simpan Penugasan
                 </button>
             </div>

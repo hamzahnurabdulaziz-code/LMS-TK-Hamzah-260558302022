@@ -199,7 +199,7 @@ class RestoreDatabaseCommand extends Command
             }
 
             $searchRoots = array_filter([
-                env('MYSQL_BIN_DIR'),
+                config('database.mysql_bin_dir'),
                 'C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin',
                 'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin',
                 'C:\\xampp\\mysql\\bin',

@@ -212,13 +212,19 @@ class GuruManagementService
                 }
             }
 
+            $requiresPendingVerification = $lockedGuru->user
+                && $newEmail !== null
+                && $newEmail !== $lockedGuru->user->email
+                && $lockedGuru->user->email_verified_at !== null
+                && ($lockedGuru->user->account_status ?? 'active') === 'active';
+
             $attributes = [
                 'nip' => $nip,
                 'nama_lengkap' => trim((string) $data['nama_lengkap']),
                 'jenis_kelamin' => $data['jenis_kelamin'] ?? $lockedGuru->jenis_kelamin,
                 'tempat_lahir' => trim((string) ($data['tempat_lahir'] ?? '')) ?: null,
                 'tanggal_lahir' => !empty($data['tanggal_lahir']) ? $data['tanggal_lahir'] : null,
-                'email' => $newEmail,
+                'email' => $requiresPendingVerification ? $lockedGuru->email : $newEmail,
                 'no_telepon' => $noTelp,
                 'no_hp' => $noTelp,
                 'alamat' => trim((string) ($data['alamat'] ?? '')) ?: null,

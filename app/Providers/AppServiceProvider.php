@@ -113,17 +113,31 @@ class AppServiceProvider extends ServiceProvider
                 })
                 : [];
 
-            $headerPengumumans = Cache::remember(
-                'header_pengumuman_u_' . ($user?->id ?? 'guest') . '_' . ($user?->role ?? 'guest'),
-                60,
-                function () use ($user) {
+            $headerCacheKey = 'header_pengumuman_u_' . ($user?->id ?? 'guest') . '_' . ($user?->role ?? 'guest');
+            try {
+                $cachedHeaderRows = Cache::get($headerCacheKey);
+                if (is_array($cachedHeaderRows)) {
+                    $headerPengumumans = \App\Models\Pengumuman::hydrate($cachedHeaderRows);
+                } else {
                     $pengumumanQuery = \App\Models\Pengumuman::query();
                     $service = app(\App\Services\PengumumanService::class);
                     $service->filterForUser($pengumumanQuery, $user);
 
-                    return $pengumumanQuery->where('is_active', true)->latest('tanggal_publish')->take(4)->get();
+                    $headerPengumumans = $pengumumanQuery
+                        ->where('is_active', true)
+                        ->latest('tanggal_publish')
+                        ->take(4)
+                        ->get();
+
+                    Cache::put(
+                        $headerCacheKey,
+                        $headerPengumumans->map(fn ($item) => $item->getAttributes())->all(),
+                        60
+                    );
                 }
-            );
+            } catch (\Throwable) {
+                $headerPengumumans = collect();
+            }
 
             if ($user) {
                 if ($user->isWaliMurid() && $user->wali) {

@@ -57,12 +57,37 @@ class TahunAjaran extends Model
         static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active'));
     }
 
-    public static function active()
+    public static function active(): ?self
     {
-        return \Illuminate\Support\Facades\Cache::remember(
-            'tahun_ajaran_active',
-            3600,
-            fn () => static::where('status', 'aktif')->first()
-        );
+        try {
+            $cached = \Illuminate\Support\Facades\Cache::get('tahun_ajaran_active');
+
+            if ($cached instanceof self) {
+                return $cached;
+            }
+
+            if (is_int($cached) || (is_string($cached) && ctype_digit($cached))) {
+                $found = static::find((int) $cached);
+                if ($found !== null && $found->status === 'aktif') {
+                    return $found;
+                }
+            }
+
+            $active = static::where('status', 'aktif')->first();
+
+            if ($active !== null) {
+                \Illuminate\Support\Facades\Cache::put('tahun_ajaran_active', (int) $active->id, 3600);
+            } else {
+                \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+            }
+
+            return $active;
+        } catch (\Throwable) {
+            try {
+                return static::where('status', 'aktif')->first();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
     }
 }

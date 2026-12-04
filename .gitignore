@@ -25,5 +25,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 *.exe
+/*.zip
+/*.bundle
+/*.sql
 /scratch
 scratch/

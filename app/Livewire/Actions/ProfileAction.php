@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Actions;
 
-use App\Http\Requests\ProfileUpdateRequest;
+use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\EmailChangeRequestedNotification;
@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 class ProfileAction
 {
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(UpdateProfileRequest $request): RedirectResponse
     {
         $user = $request->user();
         // Perubahan email wajib melalui alur updateEmail() (current_password + signed URL)

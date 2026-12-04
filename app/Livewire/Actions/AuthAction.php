@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Actions;
 
-use App\Http\Requests\Auth\LoginRequest;
+use App\Services\Auth\CredentialAuthenticator;
 use App\Models\User;
 use App\Models\Guru;
 use App\Models\Wali;
@@ -63,19 +63,26 @@ class AuthAction
         return view('auth.login');
     }
 
-    public function login(LoginRequest $request): RedirectResponse
+    public function login(Request $request, CredentialAuthenticator $authenticator): RedirectResponse
     {
-        $request->authenticate();
-        $request->session()->regenerate();
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $authenticator->attempt(
+            $request,
+            (string) $validated['email'],
+            (string) $validated['password'],
+            $request->boolean('remember')
+        );
 
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, CredentialAuthenticator $authenticator): RedirectResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $authenticator->logout($request);
 
         return redirect('/');
     }

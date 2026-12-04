@@ -66,19 +66,30 @@ class TahunAjaran extends Model
                 return $cached;
             }
 
-            if (is_int($cached) || (is_string($cached) && ctype_digit($cached))) {
-                $found = static::find((int) $cached);
-                if ($found !== null && $found->status === 'aktif') {
-                    return $found;
+            if (is_array($cached)) {
+                if (! empty($cached['__none'])) {
+                    return null;
+                }
+
+                if (isset($cached['id']) && ($cached['status'] ?? null) === 'aktif') {
+                    return (new static())->newFromBuilder($cached);
                 }
             }
 
             $active = static::where('status', 'aktif')->first();
 
             if ($active !== null) {
-                \Illuminate\Support\Facades\Cache::put('tahun_ajaran_active', (int) $active->id, 3600);
+                \Illuminate\Support\Facades\Cache::put(
+                    'tahun_ajaran_active',
+                    $active->getAttributes(),
+                    3600
+                );
             } else {
-                \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+                \Illuminate\Support\Facades\Cache::put(
+                    'tahun_ajaran_active',
+                    ['__none' => true],
+                    3600
+                );
             }
 
             return $active;

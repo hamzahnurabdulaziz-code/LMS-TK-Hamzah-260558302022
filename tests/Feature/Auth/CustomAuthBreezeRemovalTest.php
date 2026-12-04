@@ -280,8 +280,14 @@ class CustomAuthBreezeRemovalTest extends TestCase
             \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
 
             $firstCall = \App\Models\TahunAjaran::active();
-            $secondCall = \App\Models\TahunAjaran::active();
 
+            \Illuminate\Support\Facades\DB::flushQueryLog();
+            \Illuminate\Support\Facades\DB::enableQueryLog();
+            $secondCall = \App\Models\TahunAjaran::active();
+            $queries = \Illuminate\Support\Facades\DB::getQueryLog();
+            \Illuminate\Support\Facades\DB::disableQueryLog();
+
+            $this->assertCount(0, $queries);
             $this->assertInstanceOf(\App\Models\TahunAjaran::class, $firstCall);
             $this->assertInstanceOf(\App\Models\TahunAjaran::class, $secondCall);
             $this->assertSame($ta->id, $secondCall->id);

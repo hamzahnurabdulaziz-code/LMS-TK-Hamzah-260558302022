@@ -574,29 +574,36 @@
                 </p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-2">
-                <div class="flex items-center gap-2 text-emerald-900 font-bold">
-                    <span>🟢</span>
-                    <span>Status Koneksi Aktif: Google Gemini 3.5 Flash-Lite</span>
+            <div class="p-4 rounded-2xl {{ $hasGemini ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200' }} border text-xs space-y-2">
+                <div class="flex items-center gap-2 {{ $hasGemini ? 'text-emerald-900' : 'text-amber-900' }} font-bold">
+                    <span>{{ $hasGemini ? '🟢' : '🟡' }}</span>
+                    <span>
+                        {{ $hasGemini ? 'Status Koneksi Aktif:' : 'Mode Fallback Offline (API Key Belum Diset):' }}
+                        {{ config('services.gemini.model', 'gemini-3.5-flash-lite') }}
+                    </span>
                 </div>
-                <p class="text-emerald-800 text-[11px] leading-relaxed">
-                    Sistem menggunakan model <strong>gemini-3.5-flash-lite</strong> berkecepatan tinggi (~1.5 detik per respons) dengan cadangan <strong>gemini-3.5-flash</strong> dan mesin cerdas <strong>Islamic Pedagogical NLP Engine</strong> yang tetap bekerja 100% offline bila koneksi internet sekolah terputus.
+                <p class="{{ $hasGemini ? 'text-emerald-800' : 'text-amber-800' }} text-[11px] leading-relaxed">
+                    Sistem menggunakan model utama <strong>{{ config('services.gemini.model', 'gemini-3.5-flash-lite') }}</strong> dengan cadangan <strong>{{ implode(', ', array_diff(\App\Services\GeminiAiService::getModelsList(), [config('services.gemini.model', 'gemini-3.5-flash-lite')])) ?: 'gemini-2.5-flash' }}</strong> serta mesin cerdas <strong>Islamic Pedagogical NLP Engine</strong> untuk tetap berjalan bila API key belum diatur atau koneksi terputus.
                 </p>
             </div>
 
             <div class="space-y-3">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="custom_api_key" class="block text-xs font-bold text-slate-700">
                     Kunci API Gemini Aktif
                 </label>
                 <div class="flex items-center gap-2">
-                    <input type="password"
+                    <input id="custom_api_key"
+                           type="password"
                            wire:model="custom_api_key"
                            placeholder="Masukkan Gemini API Key dari Google AI Studio..."
                            class="flex-1 text-xs rounded-xl border-slate-300 shadow-xs font-mono" />
                     <button type="button"
                             wire:click="saveApiKeyToSession"
-                            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition cursor-pointer">
-                        Simpan Sesi
+                            wire:loading.attr="disabled"
+                            wire:target="saveApiKeyToSession"
+                            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50">
+                        <span wire:loading.remove wire:target="saveApiKeyToSession">Simpan Sesi</span>
+                        <span wire:loading wire:target="saveApiKeyToSession">Menyimpan...</span>
                     </button>
                 </div>
                 <p class="text-[11px] text-slate-400">

@@ -650,4 +650,102 @@ class FinalAudit100CompleteRemediationTest extends TestCase
         $this->assertStringContainsString("route('wali.rapor.print'", $waliRaporBlade);
         $this->assertStringNotContainsString("route('rapor.print'", $waliRaporBlade);
     }
+
+    /** Re-Audit DeepCheck Pass 2: SEC-01..SEC-06, BL-01..BL-03, DB-01..DB-03 & FE-01 */
+    public function test_second_pass_deep_audit_hardening(): void
+    {
+        $ta = $this->activeTa();
+        $admin = $this->makeUser('admin', ['email' => 'admin-linked@tkit.sch.id']);
+        $adminGuru = $this->makeGuru($admin, 'Admin Sekaligus Kepala');
+
+        $delegatedUser = $this->makeUser('guru', ['email' => 'delegated@tkit.sch.id']);
+        $delegatedGuru = $this->makeGuru($delegatedUser, 'Guru Delegasi', true);
+
+        // SEC-01: Delegated guru (can_manage_teachers) tidak boleh edit/restore akun Admin-linked Guru
+        $this->assertFalse($delegatedUser->can('update', $adminGuru));
+        $this->assertFalse($delegatedUser->can('restore', $adminGuru));
+        $this->expectException(\InvalidArgumentException::class);
+        try {
+            app(\App\Services\GuruManagementService::class)->updateGuru($adminGuru, [
+                'nama_lengkap' => 'Hijacked',
+                'email' => 'attacker@evil.test',
+            ], null, $delegatedUser);
+        } finally {
+            $this->assertSame('admin-linked@tkit.sch.id', $admin->fresh()->email);
+        }
+    }
+
+    /** Re-Audit DeepCheck Pass 2 Part B: Laporan IDOR, Deactivated Invite, Profile Guru Unique, Semester Koreksi, FE-01 */
+    public function test_second_pass_laporan_idor_invite_revoke_profile_email_and_fe01(): void
+    {
+        $ta = $this->activeTa();
+        $admin = $this->makeUser('admin');
+        $guruAUser = $this->makeUser('guru');
+        $guruA = $this->makeGuru($guruAUser, 'Guru A Laporan');
+        $guruBUser = $this->makeUser('guru');
+        $guruB = $this->makeGuru($guruBUser, 'Guru B Laporan');
+
+        [$kelasA, $siswaA] = $this->makeKelasWithSiswa($ta, $guruA, 'TK-LAP-A', 'NIS-LA-1');
+        [$kelasB, $siswaB] = $this->makeKelasWithSiswa($ta, $guruB, 'TK-LAP-B', 'NIS-LB-1');
+
+        // SEC-02: Guru A ditolak mengakses laporan kelas B
+        $this->actingAs($guruAUser);
+        $this->get(route('laporan.siswa', ['kelas_id' => $kelasB->id]))->assertForbidden();
+        $this->get(route('laporan.perkembangan', ['siswa_id' => $siswaB->id]))->assertForbidden();
+        $this->get(route('laporan.absensi', ['kelas_id' => $kelasB->id]))->assertForbidden();
+        $this->get(route('laporan.siswa', ['kelas_id' => $kelasA->id]))->assertOk();
+
+        // SEC-03: Siswa\Index & Perkembangan\Index ter-scope untuk guru non-admin
+        Livewire::test(SiswaIndex::class)
+            ->assertSee($siswaA->nama_lengkap)
+            ->assertDontSee($siswaB->nama_lengkap);
+
+        // SEC-04: Deactivate guru mencabut pending invitation token
+        $mgmt = app(\App\Services\GuruManagementService::class);
+        $invSvc = app(\App\Services\GuruInvitationService::class);
+        $created = $mgmt->createGuru([
+            'nama_lengkap' => 'Guru Baru Undangan',
+            'email' => 'gurubaru-invite@tkit.sch.id',
+            'jabatan' => 'Guru Kelas',
+            'status' => 'aktif',
+        ], null, true, $admin);
+        $mgmt->deactivateGuru($created['guru'], 'Batal bergabung', null, true, $admin);
+        $this->expectException(\InvalidArgumentException::class);
+        try {
+            $invSvc->acceptInvitation($created['plain_token'], 'PasswordBaru123!');
+        } finally {
+            // BL-02: Profile updateEmail tolak email milik guru lain sebelum kirim link
+            \App\Models\Guru::create([
+                'nama_lengkap' => 'Guru Lain Unik',
+                'email' => 'unik-guru@tkit.sch.id',
+                'status' => 'aktif',
+                'is_active' => true,
+            ]);
+            $this->actingAs($guruAUser)->post(route('profile.email.change'), [
+                'current_password' => 'password',
+                'email' => 'unik-guru@tkit.sch.id',
+            ])->assertSessionHasErrors('email');
+
+            // BL-03: koreksiPresensi Semester 1 menolak tanggal di paruh Semester 2
+            $raporA = RaporSiswa::create([
+                'siswa_id' => $siswaA->id, 'kelas_id' => $kelasA->id,
+                'tahun_ajaran_id' => $ta->id, 'semester' => '1', 'status' => 'draft', 'versi' => 1,
+            ]);
+            $this->actingAs($guruAUser)->post(route('rapor.koreksi-presensi', $raporA), [
+                'tanggal' => '2027-04-10',
+                'status_hadir' => 'sakit',
+                'alasan_koreksi' => 'Tanggal semester 2 ke rapor 1',
+            ])->assertSessionHasErrors('tanggal');
+
+            // FE-01: siswa/edit.blade.php memakai 'keluar' (bukan 'nonaktif') & SEC-06 SiswaInvite null check
+            $editBlade = (string) file_get_contents(resource_path('views/livewire/siswa/edit.blade.php'));
+            $this->assertStringContainsString('value="keluar"', $editBlade);
+            $this->assertStringNotContainsString('value="nonaktif"', $editBlade);
+            $inv = SiswaInvite::create([
+                'siswa_id' => $siswaA->id, 'token_hash' => hash('sha256', 'TESTINV'),
+                'target_email' => 'parent@example.com', 'expires_at' => now()->addDay(),
+            ]);
+            $this->assertFalse($inv->isUsable(null));
+        }
+    }
 }

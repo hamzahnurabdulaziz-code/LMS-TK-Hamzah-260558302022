@@ -25,23 +25,37 @@ class ProfileAction
         // Perubahan email wajib melalui alur updateEmail() (current_password + signed URL)
         $user->fill($request->safe()->only(['name']));
 
+        $newFotoPath = null;
+        $oldFotoToDelete = null;
         if ($request->hasFile('foto_profil')) {
             $filename = Str::random(32) . '.jpg';
-            $newPath = $request->file('foto_profil')->storeAs('foto-profil/users/' . $user->id, $filename, 'public');
+            $newFotoPath = $request->file('foto_profil')->storeAs('foto-profil/users/' . $user->id, $filename, 'public');
 
-            $oldPath = $user->foto_profil;
-            if ($oldPath && !Str::startsWith($oldPath, ['http://', 'https://']) && Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
+            if ($user->foto_profil && !Str::startsWith($user->foto_profil, ['http://', 'https://'])) {
+                $oldFotoToDelete = $user->foto_profil;
             }
-
-            $user->foto_profil = $newPath;
-
-            if ($user->guru) {
-                $user->guru->update(['foto' => $newPath]);
-            }
+            $user->foto_profil = $newFotoPath;
         }
 
-        $user->save();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newFotoPath) {
+            $user->save();
+
+            if ($user->guru) {
+                $guruUpdate = ['nama_lengkap' => $user->name];
+                if ($newFotoPath !== null) {
+                    $guruUpdate['foto'] = $newFotoPath;
+                }
+                $user->guru->update($guruUpdate);
+            }
+
+            if ($user->wali) {
+                $user->wali->update(['nama' => $user->name]);
+            }
+        });
+
+        if ($oldFotoToDelete !== null && Storage::disk('public')->exists($oldFotoToDelete)) {
+            Storage::disk('public')->delete($oldFotoToDelete);
+        }
 
         AuditLog::log('update', 'users', $user->id, "Pembaruan profil/foto profil akun {$user->name}");
 
@@ -50,7 +64,9 @@ class ProfileAction
 
     public function updateEmail(Request $request): RedirectResponse
     {
-        $request->validate([
+        $user = $request->user();
+        $oldEmail = $user->email;
+        $rules = [
             'current_password' => ['required', 'current_password'],
             'email' => [
                 'required',
@@ -58,9 +74,14 @@ class ProfileAction
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(User::class)->ignore($request->user()->id),
+                Rule::unique(User::class)->ignore($user->id),
             ],
-        ], [
+        ];
+        if ($user->guru) {
+            $rules['email'][] = Rule::unique(\App\Models\Guru::class, 'email')->ignore($user->guru->id);
+        }
+
+        $request->validate($rules, [
             'current_password.current_password' => 'Kata sandi saat ini yang Anda masukkan tidak sesuai.',
             'current_password.required' => 'Kata sandi saat ini wajib diisi untuk verifikasi keamanan.',
             'email.required' => 'Alamat email baru wajib diisi.',
@@ -158,7 +179,12 @@ class ProfileAction
         $oldEmail = $user->email;
         $newEmail = strtolower(trim($user->pending_email));
 
-        if (User::where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
+        $conflictUser = User::where('email', $newEmail)->where('id', '!=', $user->id)->exists();
+        $conflictGuru = $user->guru
+            ? \App\Models\Guru::where('email', $newEmail)->where('id', '!=', $user->guru->id)->exists()
+            : false;
+
+        if ($conflictUser || $conflictGuru) {
             $user->pending_email = null;
             $user->save();
 
@@ -166,12 +192,13 @@ class ProfileAction
         }
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newEmail) {
-            $user->email = $newEmail;
-            $user->pending_email = null;
-            $user->forceFill(['email_verified_at' => now()])->save();
+            $lockedUser = User::lockForUpdate()->findOrFail($user->id);
+            $lockedUser->email = $newEmail;
+            $lockedUser->pending_email = null;
+            $lockedUser->forceFill(['email_verified_at' => now()])->save();
 
-            if ($user->guru) {
-                $user->guru->update(['email' => $newEmail]);
+            if ($lockedUser->guru) {
+                $lockedUser->guru->update(['email' => $newEmail]);
             }
         });
 
@@ -195,6 +222,12 @@ class ProfileAction
         if ($user->isAdmin() && User::where('role', 'admin')->count() <= 1) {
             return Redirect::route('profile.edit')->withErrors([
                 'password' => 'Administrator utama terakhir tidak boleh dihapus demi menjaga kendali sistem sekolah.',
+            ], 'userDeletion');
+        }
+
+        if ($user->guru && $user->guru->isActive()) {
+            return Redirect::route('profile.edit')->withErrors([
+                'password' => 'Akun guru berstatus Aktif tidak dapat dihapus mandiri. Hubungi Administrator untuk menonaktifkan tugas terlebih dahulu.',
             ], 'userDeletion');
         }
 

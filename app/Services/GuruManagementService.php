@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Guru;
+use App\Models\GuruInvitation;
 use App\Models\Kelas;
 use App\Models\RiwayatMengajarGuru;
 use App\Models\TahunAjaran;
@@ -171,6 +172,9 @@ class GuruManagementService
 
         $updatedGuru = DB::transaction(function () use ($guru, $data, $foto, $actor, &$pendingVerificationPayload) {
             $lockedGuru = Guru::with('user')->lockForUpdate()->findOrFail($guru->id);
+            if ($lockedGuru->user && $lockedGuru->user->isAdmin() && !($actor && $actor->isAdmin())) {
+                throw new InvalidArgumentException('Hanya Administrator utama yang berhak mengubah data akun Administrator.');
+            }
             $oldSnapshot = [
                 'nama_lengkap' => $lockedGuru->nama_lengkap,
                 'nip' => $lockedGuru->nip,
@@ -569,6 +573,11 @@ class GuruManagementService
                 $this->invalidateSessionsForUser($lockedGuru->user->id);
             }
 
+            GuruInvitation::where('guru_id', $lockedGuru->id)
+                ->whereNull('accepted_at')
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
             AuditLog::log(
                 'status_change',
                 'gurus',
@@ -593,6 +602,11 @@ class GuruManagementService
                 'is_active' => false,
                 'status' => 'arsip',
             ]);
+
+            GuruInvitation::where('guru_id', $lockedGuru->id)
+                ->whereNull('accepted_at')
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
 
             if ($lockedGuru->user && !$lockedGuru->user->isAdmin()) {
                 $lockedGuru->user->forceFill([

@@ -73,7 +73,11 @@ class Index extends Component
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(auth()->user());
         $query = Siswa::with('kelasModel');
+        if ($allowedKelasIds !== null) {
+            $query->whereIn('siswas.kelas_id', $allowedKelasIds);
+        }
 
         if (!empty($this->search)) {
             $query->where(function ($q) {
@@ -92,10 +96,17 @@ class Index extends Component
         }
 
         $siswas = $query->orderBy('nama_lengkap')->paginate($this->perPage);
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelasList = $kelasQuery->get();
 
-        $stats = Siswa::leftJoin('kelas', 'siswas.kelas_id', '=', 'kelas.id')
-            ->selectRaw("
+        $statsQuery = Siswa::leftJoin('kelas', 'siswas.kelas_id', '=', 'kelas.id');
+        if ($allowedKelasIds !== null) {
+            $statsQuery->whereIn('siswas.kelas_id', $allowedKelasIds);
+        }
+        $stats = $statsQuery->selectRaw("
                 COUNT(siswas.id) as total_siswa,
                 SUM(CASE WHEN siswas.status = 'aktif' THEN 1 ELSE 0 END) as total_aktif,
                 SUM(CASE WHEN kelas.tingkat = 'TK-A' OR kelas.nama_kelas LIKE '%TK-A%' OR siswas.kelas LIKE '%TK-A%' THEN 1 ELSE 0 END) as total_tka,

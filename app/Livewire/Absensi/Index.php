@@ -130,7 +130,8 @@ class Index extends Component
         $currentUser = Auth::user();
         $guruId = $currentUser?->guru?->id;
         $tanggalStr = $this->safeDateString();
-        $keterangan = $this->kehadiran[$siswaId]['keterangan'] ?? null;
+        $rawKeterangan = trim((string) ($this->kehadiran[$siswaId]['keterangan'] ?? ''));
+        $keterangan = $rawKeterangan !== '' ? mb_substr($rawKeterangan, 0, 255) : null;
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $tanggalStr, $finalStatus, $guruId, $keterangan) {
             $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();

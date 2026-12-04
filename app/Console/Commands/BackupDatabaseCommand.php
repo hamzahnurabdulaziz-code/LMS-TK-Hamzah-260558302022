@@ -185,14 +185,15 @@ class BackupDatabaseCommand extends Command
                 }
             }
 
+            $pdo = $connection->getPdo();
             foreach (DB::table($tableName)->cursor() as $row) {
                 $rowArray = (array) $row;
                 if (empty($rowArray)) {
                     continue;
                 }
                 $cols = implode('`, `', array_keys($rowArray));
-                $vals = implode(', ', array_map(function ($val) {
-                    return is_null($val) ? 'NULL' : "'" . addslashes((string) $val) . "'";
+                $vals = implode(', ', array_map(function ($val) use ($pdo) {
+                    return is_null($val) ? 'NULL' : $pdo->quote((string) $val);
                 }, array_values($rowArray)));
                 fwrite($handle, "INSERT INTO `{$tableName}` (`{$cols}`) VALUES ({$vals});\n");
             }

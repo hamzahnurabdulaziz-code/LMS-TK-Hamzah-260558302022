@@ -33,13 +33,25 @@ class SiswaReport extends Component
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !empty($this->kelas_id) && !in_array((int) $this->kelas_id, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan santri pada kelas yang Anda ampu.');
+        }
+
         $query = Siswa::with('kelasModel')->orderBy('nama_lengkap');
+        if ($allowedKelasIds !== null) {
+            $query->whereIn('kelas_id', $allowedKelasIds);
+        }
         if (!empty($this->kelas_id)) {
             $query->where('kelas_id', $this->kelas_id);
         }
 
-        $siswas = $query->get();
-        $kelas = Kelas::orderBy('nama_kelas')->get();
+        $siswas = $query->limit(500)->get();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelas = $kelasQuery->get();
         $selectedKelas = $this->kelas_id ? Kelas::find($this->kelas_id) : null;
 
         return view('laporan.siswa', compact('siswas', 'kelas', 'selectedKelas'));

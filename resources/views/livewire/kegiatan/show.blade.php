@@ -67,7 +67,7 @@
             <a href="{{ route('kegiatan.index') }}" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
                 &larr; Kembali ke Daftar Kegiatan
             </a>
-            <span class="text-xs text-slate-400">Total {{ $kegiatan->penilaians->count() }} penilaian tercatat</span>
+            <span class="text-xs text-slate-400">Total {{ $kegiatan->penilaians_count ?? $kegiatan->penilaians()->count() }} penilaian tercatat</span>
         </div>
     </div>
 </div>

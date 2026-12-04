@@ -41,7 +41,7 @@ class Edit extends Component
         $this->validate([
             'nama_kelas' => 'required|string|max:100',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
-            'wali_kelas_id' => 'nullable|exists:gurus,id',
+            'wali_kelas_id' => ['nullable', \Illuminate\Validation\Rule::exists('gurus', 'id')->where('is_active', true)],
             'deskripsi' => 'nullable|string',
         ]);
 

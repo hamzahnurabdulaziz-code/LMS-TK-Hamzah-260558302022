@@ -17,7 +17,7 @@
 | **5** | **VPS Linux** | Nginx virtual host meneruskan `/up` ke PHP-FPM | Dilindungi firewall dan secret token | Siap Produksi (`nginx.conf` aktif) |
 | **6** | **DirectAdmin** | Ditangani via Apache / LiteSpeed front controller | Terproteksi token dan rule `.htaccess` | Siap Deploy (`.htaccess` aktif) |
 | **7** | **cPanel** | Ditangani via Apache front controller | Terproteksi token dan role admin | Siap Deploy (`.htaccess` aktif) |
-| **8** | **Paid Laravel Hosting** | Sesuai konfigurasi runtime PHP 8.2+ provider | Terproteksi token monitoring | Siap Deploy |
+| **8** | **Paid Laravel Hosting** | Sesuai konfigurasi runtime PHP 8.4+ provider | Terproteksi token monitoring | Siap Deploy |
 
 ---
 
@@ -28,4 +28,4 @@
 - [x] Tidak ada kebocoran kredensial database, password SMTP, atau `APP_KEY`.
 - [x] Konfigurasi Docker multi-stage (`Dockerfile`) dan entrypoint dynamic port siap digunakan.
 - [x] CI/CD Pipeline GitHub Actions terpasang di `.github/workflows/ci.yml`.
-- [x] Seluruh 201 automated tests berhasil 100% tanpa kegagalan.
+- [x] Seluruh automated test PHPUnit, PHPCS, dan production Vite build lulus 100% pada MySQL 8.4.

@@ -29,9 +29,13 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', Profile\Edit::class)->name('profile.edit');
     Route::patch('/profile', [ProfileAction::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileAction::class, 'destroy'])->name('profile.destroy');
-    Route::post('/profile/email/change', [ProfileAction::class, 'updateEmail'])->name('profile.email.change');
+    Route::post('/profile/email/change', [ProfileAction::class, 'updateEmail'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.change');
     Route::post('/profile/email/cancel', [ProfileAction::class, 'cancelEmailChange'])->name('profile.email.cancel');
-    Route::post('/profile/email/resend', [ProfileAction::class, 'resendEmailChange'])->name('profile.email.resend');
+    Route::post('/profile/email/resend', [ProfileAction::class, 'resendEmailChange'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.resend');
 
     // NOTIFIKASI READ ACTIONS (AJAX / Form)
     Route::post('/notifikasi/{id}/read', [WaliMuridAction::class, 'markAsRead'])->name('notifikasi.read');

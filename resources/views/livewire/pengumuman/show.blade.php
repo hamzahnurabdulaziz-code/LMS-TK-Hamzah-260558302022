@@ -47,9 +47,12 @@
                     </a>
                     <button type="button"
                             wire:click="delete"
+                            wire:loading.attr="disabled"
+                            wire:target="delete"
                             wire:confirm="Apakah Anda yakin ingin menghapus pengumuman ini secara permanen?"
-                            class="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition">
-                        🗑️ Hapus
+                            class="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition disabled:opacity-50">
+                        <span wire:loading.remove wire:target="delete">🗑️ Hapus</span>
+                        <span wire:loading wire:target="delete">Menghapus...</span>
                     </button>
                 </div>
             @endif

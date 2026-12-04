@@ -44,7 +44,11 @@ class RestoreDatabaseCommand extends Command
         $this->line("SHA-256: {$checksum}");
 
         // Verifikasi ketat checksum terhadap backup_logs (cegah file korup dianggap valid)
-        $logByPath = BackupLog::where('file_path', $filePath)->latest('id')->first();
+        $resolvedPath = realpath($filePath) ?: $filePath;
+        $logByPath = BackupLog::where('file_path', $filePath)
+            ->orWhere('file_path', $resolvedPath)
+            ->latest('id')
+            ->first();
         if ($logByPath && !empty($logByPath->checksum)) {
             if (!hash_equals((string) $logByPath->checksum, (string) $checksum)) {
                 $this->error('VERIFIKASI CHECKSUM GAGAL: File backup telah berubah atau rusak dibanding catatan backup_logs.');
@@ -55,6 +59,13 @@ class RestoreDatabaseCommand extends Command
             $logByHash = BackupLog::where('checksum', $checksum)->latest('id')->first();
             if ($logByHash) {
                 $this->info("Catatan backup_logs terverifikasi: ID {$logByHash->id}, dibuat pada {$logByHash->created_at}");
+            } else {
+                $baseName = basename($resolvedPath);
+                $matchingNameLog = BackupLog::where('file_path', 'like', '%' . $baseName)->whereNotNull('checksum')->latest('id')->first();
+                if ($matchingNameLog && !hash_equals((string) $matchingNameLog->checksum, (string) $checksum)) {
+                    $this->error('VERIFIKASI CHECKSUM GAGAL: File backup tidak cocok dengan riwayat checksum pada backup_logs.');
+                    return Command::FAILURE;
+                }
             }
         }
 

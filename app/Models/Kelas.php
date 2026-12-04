@@ -170,4 +170,20 @@ class Kelas extends Model
             'reasons' => $reasons,
         ];
     }
+
+    /**
+     * Kembalikan daftar kelas_id yang diampu user jika non-admin Guru, atau null untuk Admin (akses penuh).
+     *
+     * @return array<int, int>|null
+     */
+    public static function authorizedIdsFor(?User $user): ?array
+    {
+        if (!$user || $user->isAdmin()) {
+            return null;
+        }
+
+        return $user->guru
+            ? $user->guru->kelasAmpuan()->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : [];
+    }
 }

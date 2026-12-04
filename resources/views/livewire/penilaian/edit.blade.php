@@ -1,13 +1,25 @@
 <div class="max-w-2xl mx-auto">
+    @if (session('error'))
+        <div class="mb-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+            {{ session('error') }}
+        </div>
+    @endif
+    @if (session('success'))
+        <div class="mb-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            {{ session('success') }}
+        </div>
+    @endif
     <div class="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
         <form wire:submit.prevent="save" method="POST" action="{{ route('penilaian.update', $penilaian) }}" class="space-y-5">
             @csrf
             @method('PUT')
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tanggal Penilaian <span class="text-rose-500">*</span></label>
-                <input type="date" wire:model="tanggalPenilaian" name="tanggal_penilaian" required
+                <label for="tanggal_penilaian" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tanggal Penilaian <span class="text-rose-500">*</span></label>
+                <input id="tanggal_penilaian" type="date" wire:model="tanggalPenilaian" name="tanggal_penilaian" required
                        class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
+                @error('tanggalPenilaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                @error('tanggal_penilaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
             </div>
 
             <div>
@@ -34,19 +46,24 @@
                         <span class="text-[10px] text-slate-500">Sangat Baik</span>
                     </label>
                 </div>
+                @error('skalaCapaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                @error('skala_capaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Catatan Observasi Guru</label>
-                <textarea wire:model="catatanGuru" name="catatan_guru" rows="3" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none"></textarea>
+                <label for="catatan_guru" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Catatan Observasi Guru</label>
+                <textarea id="catatan_guru" wire:model="catatanGuru" name="catatan_guru" rows="3" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none"></textarea>
+                @error('catatanGuru') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                @error('catatan_guru') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Status <span class="text-rose-500">*</span></label>
-                <select wire:model="status" name="status" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
+                <label for="status_penilaian" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Status <span class="text-rose-500">*</span></label>
+                <select id="status_penilaian" wire:model="status" name="status" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                     <option value="final">Final</option>
                     <option value="draft">Draft</option>
                 </select>
+                @error('status') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
             </div>
 
             <div class="pt-4 flex items-center justify-between border-t border-slate-100">

@@ -31,7 +31,7 @@
                             @if($foto || $foto_profil)
                                 <img src="{{ ($foto_profil ?? $foto)->temporaryUrl() }}" alt="Preview" class="w-full h-full object-cover">
                             @elseif($existingFoto)
-                                <img src="{{ asset('storage/' . $existingFoto) }}" alt="{{ $siswa->nama_lengkap }}" class="w-full h-full object-cover">
+                                <img src="{{ $siswa->foto_url }}" alt="{{ $siswa->nama_lengkap }}" class="w-full h-full object-cover">
                             @else
                                 <span class="text-2xl text-slate-400">🧒</span>
                             @endif
@@ -142,7 +142,7 @@
                             <option value="aktif">Aktif</option>
                             <option value="lulus">Lulus</option>
                             <option value="pindah">Pindah</option>
-                            <option value="nonaktif">Nonaktif</option>
+                            <option value="keluar">Keluar / Berhenti</option>
                         </select>
                         @error('status') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                     </div>

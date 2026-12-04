@@ -8,7 +8,7 @@
                 </svg>
                 <span>{{ session('success') }}</span>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-800 text-lg leading-none">&times;</button>
+            <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan" class="text-emerald-500 hover:text-emerald-800 text-lg leading-none">&times;</button>
         </div>
     @endif
 
@@ -20,7 +20,7 @@
                 </svg>
                 <span>{{ session('error') }}</span>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 text-lg leading-none">&times;</button>
+            <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan error" class="text-rose-500 hover:text-rose-800 text-lg leading-none">&times;</button>
         </div>
     @endif
 

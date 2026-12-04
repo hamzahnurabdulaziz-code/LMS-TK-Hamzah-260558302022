@@ -55,8 +55,8 @@ class SiswaInvite extends Model
             return false;
         }
 
-        if (!empty($this->target_email) && $email !== null) {
-            if (strtolower(trim($this->target_email)) !== strtolower(trim($email))) {
+        if (!empty($this->target_email)) {
+            if ($email === null || strtolower(trim($this->target_email)) !== strtolower(trim($email))) {
                 return false;
             }
         }

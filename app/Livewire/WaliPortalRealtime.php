@@ -151,6 +151,7 @@ class WaliPortalRealtime extends Component
                 ->first();
 
             $oldStatus = $existing?->status_hadir;
+            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
 
             // 2. Catat atomik ke Database Absensi (cegah duplikat tanggal)
             $absensi = Absensi::updateOrCreate(
@@ -159,6 +160,8 @@ class WaliPortalRealtime extends Component
                     'tanggal' => $tanggal,
                 ],
                 [
+                    'siswa_kelas_id' => $sk?->id ?? $existing?->siswa_kelas_id,
+                    'guru_id' => $siswa->kelasModel?->wali_kelas_id ?? $existing?->guru_id,
                     'status_hadir' => $this->izin_status,
                     'keterangan' => $catatanResmi,
                 ]
@@ -231,11 +234,17 @@ class WaliPortalRealtime extends Component
     {
         $user = Auth::user();
         $wali = $user ? $user->waliProfile : null;
-        $anaks = $wali ? $wali->siswas()->with(['kelasModel', 'absensis' => function ($q) {
-            $q->orderBy('tanggal', 'desc')->take(7);
-        }, 'perkembangans' => function ($q) {
-            $q->orderBy('tanggal', 'desc')->take(5);
-        }])->get() : collect();
+        $sinceDate = now()->subDays(30)->toDateString();
+        $anaks = $wali ? $wali->siswas()->with([
+            'kelasModel',
+            'absensis' => fn ($q) => $q->where('tanggal', '>=', $sinceDate)->orderBy('tanggal', 'desc'),
+            'perkembangans' => fn ($q) => $q->where('tanggal', '>=', $sinceDate)->orderBy('tanggal', 'desc'),
+        ])->get() : collect();
+
+        foreach ($anaks as $anak) {
+            $anak->setRelation('absensis', $anak->absensis->take(7));
+            $anak->setRelation('perkembangans', $anak->perkembangans->take(5));
+        }
 
         // Notifikasi wali
         $notifikasis = $wali ? Notifikasi::where('wali_murid_id', $wali->id)

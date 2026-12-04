@@ -43,8 +43,11 @@
             <span class="text-[11px] text-slate-400">Pengaturan ini diatur melalui environment (.env) server.</span>
             <button type="button"
                     wire:click="testConnection"
-                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
-                Uji Status Konfigurasi
+                    wire:loading.attr="disabled"
+                    wire:target="testConnection"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-50">
+                <span wire:loading.remove wire:target="testConnection">Uji Status Konfigurasi</span>
+                <span wire:loading wire:target="testConnection">Menguji...</span>
             </button>
         </div>
     </div>

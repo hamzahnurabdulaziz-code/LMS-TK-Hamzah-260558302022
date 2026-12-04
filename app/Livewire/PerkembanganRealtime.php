@@ -130,14 +130,7 @@ class PerkembanganRealtime extends Component
 
         PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
 
-        $guruId = null;
-        if (Auth::user()->isGuru()) {
-            $guru = Guru::where('user_id', Auth::id())->first();
-            $guruId = $guru?->id;
-        }
-        if (!$guruId) {
-            $guruId = Guru::first()?->id;
-        }
+        $guruId = Auth::user()?->guru?->id ?? $siswa->kelasModel?->wali_kelas_id;
 
         $perkembangan = PerkembanganSiswa::create([
             'siswa_id' => $siswa->id,
@@ -193,7 +186,11 @@ class PerkembanganRealtime extends Component
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
+        if ($allowedKelasIds !== null) {
+            $query->whereHas('siswa', fn ($sq) => $sq->whereIn('kelas_id', $allowedKelasIds));
+        }
 
         if (!empty($this->search)) {
             $query->where(function ($q) {
@@ -221,8 +218,16 @@ class PerkembanganRealtime extends Component
         }
 
         $perkembangans = $query->orderBy('tanggal', 'desc')->paginate(10);
-        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
-        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
+        $siswasQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id', 'kelas'])
+            ->with('kelasModel:id,nama_kelas')
+            ->orderBy('nama_lengkap');
+        $kelasQuery = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $siswas = $siswasQuery->limit(500)->get();
+        $kelasList = $kelasQuery->get();
 
         $aspekList = PerkembanganSiswa::ASPEK_LIST;
 

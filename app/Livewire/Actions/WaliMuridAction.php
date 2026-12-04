@@ -58,11 +58,12 @@ class WaliMuridAction
         $balasanWali = $aiResult['balasan_ke_wali'] ?? "Jazakumullahu khairan. Pemberitahuan {$label} ananda {$siswa->nama_lengkap} telah diterima dan tercatat di buku presensi sekolah.";
 
         $waliKelas = $siswa->kelasModel?->waliKelas;
-        $guruId = $waliKelas?->id ?? Guru::first()?->id;
+        $guruId = $waliKelas?->id;
         $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
 
         \Illuminate\Support\Facades\DB::transaction(function () use (
             $siswa,
+            $tglParsed,
             $validated,
             $sk,
             $guruId,
@@ -73,10 +74,15 @@ class WaliMuridAction
             $wali,
             $balasanWali
         ) {
+            Absensi::where('siswa_id', $siswa->id)
+                ->where('tanggal', $tglParsed)
+                ->lockForUpdate()
+                ->first();
+
             Absensi::updateOrCreate(
                 [
                     'siswa_id' => $siswa->id,
-                    'tanggal' => $validated['tanggal'],
+                    'tanggal' => $tglParsed,
                 ],
                 [
                     'siswa_kelas_id' => $sk?->id,
@@ -88,7 +94,7 @@ class WaliMuridAction
 
             $namaKelas = $siswa->kelasModel ? $siswa->kelasModel->nama_kelas : 'Kelas TKIT';
             $notifLink = route('absensi.index', [
-                'tanggal' => $validated['tanggal'],
+                'tanggal' => $tglParsed,
                 'kelas_id' => $siswa->kelas_id,
             ]);
 

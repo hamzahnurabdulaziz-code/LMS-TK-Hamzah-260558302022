@@ -96,11 +96,15 @@ class Index extends Component
         \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
 
         $oldKelas = Kelas::findOrFail($oldKelasId);
-        if (!empty($this->newKelasWaliId)) {
-            $guru = \App\Models\Guru::find($this->newKelasWaliId);
+        $effectiveWaliId = $waliKelasId ?: $oldKelas->wali_kelas_id;
+        if (!empty($effectiveWaliId)) {
+            $guru = \App\Models\Guru::find($effectiveWaliId);
             if (!$guru || !$guru->isActive()) {
-                $this->addError('newKelasWaliId', 'Wali kelas harus guru berstatus Aktif.');
-                return;
+                if ($waliKelasId !== null) {
+                    $this->addError('reuseWaliKelasId', 'Wali kelas harus guru berstatus Aktif.');
+                    return;
+                }
+                $effectiveWaliId = null;
             }
         }
 
@@ -124,7 +128,7 @@ class Index extends Component
             'status' => 'aktif',
             'tahun_ajaran' => $activeTa?->nama ?? '2026/2027',
             'tahun_ajaran_id' => $activeTa?->id,
-            'wali_kelas_id' => $waliKelasId ?: $oldKelas->wali_kelas_id,
+            'wali_kelas_id' => $effectiveWaliId,
             'deskripsi' => $oldKelas->deskripsi,
         ]);
 

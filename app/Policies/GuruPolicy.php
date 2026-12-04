@@ -40,8 +40,12 @@ class GuruPolicy
             return false;
         }
 
-        if ($user->canManageTeachers()) {
+        if ($user->isAdmin()) {
             return true;
+        }
+
+        if ($user->canManageTeachers()) {
+            return !$guru->user || !$guru->user->isAdmin();
         }
 
         // Guru biasa hanya dapat memperbarui profil miliknya sendiri selama berstatus aktif
@@ -68,7 +72,11 @@ class GuruPolicy
 
     public function restore(User $user, Guru $guru): bool
     {
-        return $user->canManageTeachers();
+        if (!$user->canManageTeachers()) {
+            return false;
+        }
+
+        return $user->isAdmin() || !$guru->user || !$guru->user->isAdmin();
     }
 
     public function delete(User $user, Guru $guru): bool

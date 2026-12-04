@@ -94,8 +94,9 @@
 
                     @if($canInvite && !empty($guru->email) && (!$guru->user || ($guru->user->account_status ?? 'active') !== 'active' || $guru->user->email_verified_at === null))
                         <div class="pt-2">
-                            <button type="button" wire:click="resendInvitation" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition cursor-pointer">
-                                ✉️ Kirim / Kirim Ulang Undangan Akun
+                            <button type="button" wire:click="resendInvitation" wire:loading.attr="disabled" wire:target="resendInvitation" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition cursor-pointer disabled:opacity-50">
+                                <span wire:loading.remove wire:target="resendInvitation">✉️ Kirim / Kirim Ulang Undangan Akun</span>
+                                <span wire:loading wire:target="resendInvitation">Mengirim Undangan...</span>
                             </button>
                         </div>
                     @endif

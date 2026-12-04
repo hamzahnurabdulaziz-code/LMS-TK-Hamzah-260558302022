@@ -100,7 +100,7 @@
                 <p class="font-bold underline">( ............................................ )</p>
             </div>
             <div class="text-right">
-                <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
+                <p>{{ \App\Models\SchoolSetting::getValue('school_city', config('school.kota', 'Bekasi')) }}, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
                 <p class="font-bold">Kepala Sekolah {{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama')) }}</p>
                 <div class="h-16"></div>
                 <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', \App\Models\SchoolSetting::getValue('school_principal', config('school.kepala_sekolah'))) }}</p>

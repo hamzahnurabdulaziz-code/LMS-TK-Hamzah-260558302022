@@ -35,7 +35,15 @@ class PerkembanganReport extends Component
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !empty($this->kelas_id) && !in_array((int) $this->kelas_id, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan perkembangan pada kelas yang Anda ampu.');
+        }
+
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
+        if ($allowedKelasIds !== null) {
+            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $allowedKelasIds));
+        }
 
         if (!empty($this->kelas_id)) {
             $query->whereHas('siswa', function ($q) {
@@ -48,7 +56,11 @@ class PerkembanganReport extends Component
         }
 
         $perkembangans = $query->latest('tanggal')->limit(500)->get();
-        $kelas = Kelas::orderBy('nama_kelas')->get();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelas = $kelasQuery->get();
         $selectedKelas = $this->kelas_id ? Kelas::find($this->kelas_id) : null;
         $selectedAspek = $this->aspek;
         $aspek = $this->aspek;

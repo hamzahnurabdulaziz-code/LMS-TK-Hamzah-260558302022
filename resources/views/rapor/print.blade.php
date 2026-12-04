@@ -118,7 +118,7 @@
     <div class="header">
         <h1>{{ \App\Models\SchoolSetting::getValue('school_foundation', config('school.yayasan')) }}</h1>
         <h2>{{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama_lengkap', config('school.nama'))) }}</h2>
-        <p>Izin Operasional No: 421.1/045-Disdik/2018 | NSS: 002022201045 | NPSN: 69987654</p>
+        <p>Izin Operasional No: {{ \App\Models\SchoolSetting::getValue('school_permit', '421.1/045-Disdik/2018') }} | NSS: {{ \App\Models\SchoolSetting::getValue('school_nss', config('school.nss', '-')) }} | NPSN: {{ \App\Models\SchoolSetting::getValue('school_npsn', config('school.npsn', '-')) }}</p>
         <p>Alamat: {{ \App\Models\SchoolSetting::getValue('school_address', config('school.alamat')) }} | Telp: {{ \App\Models\SchoolSetting::getValue('school_phone', config('school.telepon')) }} | Email: {{ \App\Models\SchoolSetting::getValue('school_email', config('school.email')) }}</p>
     </div>
 
@@ -248,7 +248,7 @@
                 ( ......................................... )
             </td>
             <td>
-                Bekasi, {{ $rapor->tanggal_terbit ? $rapor->tanggal_terbit->translatedFormat('d F Y') : now()->translatedFormat('d F Y') }}<br>
+                {{ \App\Models\SchoolSetting::getValue('school_city', config('school.kota', 'Bekasi')) }}, {{ $rapor->tanggal_terbit ? $rapor->tanggal_terbit->translatedFormat('d F Y') : now()->translatedFormat('d F Y') }}<br>
                 Wali Kelas<br><br><br><br>
                 <strong>{{ $rapor->kelas?->waliKelas?->nama_lengkap ?? 'Ustadzah Wali Kelas' }}</strong>
             </td>

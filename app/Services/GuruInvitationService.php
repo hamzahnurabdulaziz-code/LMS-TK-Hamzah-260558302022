@@ -185,6 +185,10 @@ class GuruInvitationService
             $user = User::lockForUpdate()->findOrFail($invitation->user_id);
             $guru = Guru::lockForUpdate()->findOrFail($invitation->guru_id);
 
+            if ($guru->isArchived() || (($guru->status ?? 'aktif') === 'tidak_aktif' && ($user->account_status ?? '') === 'inactive')) {
+                throw new InvalidArgumentException('Akun guru ini telah dinonaktifkan atau diarsipkan oleh Administrator.');
+            }
+
             // Pastikan undangan selalu menetapkan peran guru (tidak pernah escalate menjadi admin)
             $updateRole = $user->role === 'admin' ? 'admin' : 'guru';
 

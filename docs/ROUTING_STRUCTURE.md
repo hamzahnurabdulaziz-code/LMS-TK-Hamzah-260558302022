@@ -12,7 +12,7 @@ File `routes/web.php` dikelompokkan dengan isolasi middleware ketat:
 
 1. **Rute Publik / Tamu:**
    - `/`: Pengalihan pintar (ke `/dashboard` jika login, ke `/login` jika belum).
-   - `/demo-login/{role}`: **Telah diamankan** hanya dapat diakses pada environment `local` dan `testing`. Di environment `production`, rute ini otomatis mengembalikan status **HTTP 404 Not Found**.
+   - `/login`, `/register`, `/undangan-guru/{token}`: Login ter-rate-limit, registrasi khusus Wali Murid dengan undangan token SHA-256, dan aktivasi akun guru. (`demo-login` telah dihapus demi keamanan produksi.)
 2. **Rute Umum Terotentikasi (`auth`):**
    - `/dashboard`: Dashboard multi-peran.
    - `/profile`: Pengaturan akun dan pergantian email bertanda tangan.

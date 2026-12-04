@@ -141,7 +141,7 @@ class PengumumanService
                          ->where(function ($q) use ($childClassIds) {
                              // Public to all or all wali murid
                              $q->where(function ($all) {
-                                 $all->whereIn(DB::raw('LOWER(target)'), ['semua', 'wali murid'])
+                                 $all->whereIn('target', ['Semua', 'Wali Murid'])
                                      ->whereNull('kelas_id')
                                      ->whereDoesntHave('kelasTargets');
                              });
@@ -149,7 +149,7 @@ class PengumumanService
                              // "Semua Kelas" — wali sees if any child is in a class
                              // belonging to the same tahun_ajaran
                              $q->orWhere(function ($semuaKelas) use ($childClassIds) {
-                                 $semuaKelas->where(DB::raw('LOWER(target)'), 'semua kelas');
+                                 $semuaKelas->where('target', 'Semua Kelas');
                                 if (!empty($childClassIds)) {
                                     // Wali sees "Semua Kelas" announcement if child's class
                                     // is in the same tahun_ajaran as the announcement

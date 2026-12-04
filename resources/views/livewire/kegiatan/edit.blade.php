@@ -65,8 +65,9 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Indikator Penilaian Perkembangan</label>
-                <textarea name="indikator_penilaian" wire:model="indikatorPenilaian" rows="3" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">{{ old('indikator_penilaian', $kegiatan->indikator_penilaian) }}</textarea>
+                <label for="indikator_penilaian" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Indikator Penilaian Perkembangan</label>
+                <textarea id="indikator_penilaian" name="indikator_penilaian" wire:model="indikatorPenilaian" rows="3" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">{{ old('indikator_penilaian', $kegiatan->indikator_penilaian) }}</textarea>
+                @error('indikator_penilaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
                 @error('indikatorPenilaian') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
             </div>
 

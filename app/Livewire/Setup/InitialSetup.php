@@ -224,8 +224,11 @@ class InitialSetup extends Component
     {
         $activeTa = TahunAjaran::active();
         $guruAktifCount = Guru::where('is_active', true)->where('status', 'aktif')->count();
-        $kelasAktifCount = Kelas::where('status', 'aktif')->count();
-        $kelasWithWaliCount = Kelas::where('status', 'aktif')->whereNotNull('wali_kelas_id')->count();
+        $kelasStats = Kelas::where('status', 'aktif')
+            ->selectRaw('COUNT(*) as total_aktif, SUM(CASE WHEN wali_kelas_id IS NOT NULL THEN 1 ELSE 0 END) as with_wali')
+            ->first();
+        $kelasAktifCount = (int) ($kelasStats->total_aktif ?? 0);
+        $kelasWithWaliCount = (int) ($kelasStats->with_wali ?? 0);
         $siswaCount = Siswa::count();
         $kegiatanCount = Kegiatan::count();
         $identityConfigured = trim((string) SchoolSetting::getValue('school_name', '')) !== ''

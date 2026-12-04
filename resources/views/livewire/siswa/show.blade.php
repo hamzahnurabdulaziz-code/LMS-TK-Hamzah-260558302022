@@ -2,8 +2,8 @@
     <div class="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs">
         <div class="p-6 sm:p-8 bg-gradient-to-r from-emerald-800 via-teal-800 to-amber-700 text-white flex flex-col sm:flex-row items-center gap-6">
             <div class="w-24 h-24 rounded-2xl bg-white/20 p-1 flex-shrink-0">
-                @if($siswa->foto)
-                    <img src="{{ asset('storage/' . $siswa->foto) }}" alt="{{ $siswa->nama_lengkap }}" class="w-full h-full object-cover rounded-xl">
+                @if($siswa->foto || $siswa->foto_profil)
+                    <img src="{{ $siswa->foto_url }}" alt="{{ $siswa->nama_lengkap }}" class="w-full h-full object-cover rounded-xl">
                 @else
                     <div class="w-full h-full rounded-xl bg-slate-950 flex items-center justify-center text-3xl font-bold text-amber-300">
                         {{ substr($siswa->nama_lengkap, 0, 2) }}

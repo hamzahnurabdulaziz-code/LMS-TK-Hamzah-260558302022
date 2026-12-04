@@ -13,7 +13,7 @@ class Show extends Component
     public function mount(Kegiatan $kegiatan): void
     {
         Gate::authorize('view', $kegiatan);
-        $kegiatan->load(['kategori', 'guru', 'kelas', 'tahunAjaran', 'penilaians.siswa']);
+        $kegiatan->load(['kategori', 'guru', 'kelas', 'tahunAjaran'])->loadCount('penilaians');
         $this->kegiatan = $kegiatan;
     }
 

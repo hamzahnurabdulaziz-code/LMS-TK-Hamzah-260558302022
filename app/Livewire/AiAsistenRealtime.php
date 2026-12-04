@@ -224,14 +224,7 @@ class AiAsistenRealtime extends Component
         $user = Auth::user();
         PerkembanganSiswa::authorizeClassAccess($user, $siswa);
 
-        $guruId = null;
-        if ($user && $user->isGuru()) {
-            $guru = Guru::where('user_id', $user->id)->first();
-            $guruId = $guru?->id;
-        }
-        if (!$guruId) {
-            $guruId = Guru::first()?->id;
-        }
+        $guruId = $user?->guru?->id ?? $siswa->kelasModel?->wali_kelas_id;
 
         $actorUserId = Auth::id() ?? User::where('role', 'admin')->value('id');
 

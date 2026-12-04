@@ -58,7 +58,8 @@ Route::middleware('auth')->group(function () {
     Route::get('confirm-password', [AuthAction::class, 'showConfirmPassword'])
         ->name('password.confirm');
 
-    Route::post('confirm-password', [AuthAction::class, 'confirmPassword']);
+    Route::post('confirm-password', [AuthAction::class, 'confirmPassword'])
+        ->middleware('throttle:5,1');
 
     Route::put('password', [AuthAction::class, 'updatePassword'])
         ->middleware('throttle:5,1')

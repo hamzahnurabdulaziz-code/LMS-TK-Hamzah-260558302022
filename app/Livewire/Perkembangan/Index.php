@@ -11,10 +11,24 @@ class Index extends PerkembanganRealtime
 {
     public function render()
     {
-        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
-        $siswasFilter = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+
+        $kelasQuery = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas');
+        $siswasQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id', 'kelas'])
+            ->with('kelasModel:id,nama_kelas')
+            ->orderBy('nama_lengkap');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
+        }
+
+        $kelasList = $kelasQuery->get();
+        $siswasFilter = $siswasQuery->limit(500)->get();
 
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
+        if ($allowedKelasIds !== null) {
+            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $allowedKelasIds));
+        }
 
         if (!empty($this->siswa_id)) {
             $query->where('siswa_id', $this->siswa_id);

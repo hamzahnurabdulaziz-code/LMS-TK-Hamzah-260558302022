@@ -22,9 +22,11 @@
         </div>
 
         <button type="submit"
-                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
-            <span wire:loading.remove>Konfirmasi Sandi →</span>
-            <span wire:loading>Memverifikasi...</span>
+                wire:loading.attr="disabled"
+                wire:target="confirmPassword"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-50">
+            <span wire:loading.remove wire:target="confirmPassword">Konfirmasi Sandi →</span>
+            <span wire:loading wire:target="confirmPassword">Memverifikasi...</span>
         </button>
     </form>
 </div>

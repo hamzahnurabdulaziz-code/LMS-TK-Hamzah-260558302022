@@ -234,6 +234,11 @@ class SuratIzinAi extends Component
             ) {
                 $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
 
+                Absensi::where('siswa_id', $siswa->id)
+                    ->where('tanggal', $tanggalParsed)
+                    ->lockForUpdate()
+                    ->first();
+
                 Absensi::updateOrCreate(
                     [
                         'siswa_id' => $siswa->id,

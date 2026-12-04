@@ -54,6 +54,7 @@
             </p>
         </div>
 
+        <div class="overflow-x-auto">
         <table class="w-full text-left text-xs border border-slate-300">
             <thead class="bg-slate-100 uppercase text-[10px] font-bold text-slate-700">
                 <tr>
@@ -86,6 +87,7 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
 
         <!-- TANDA TANGAN -->
         <div class="mt-12 pt-6 flex justify-between text-xs text-slate-700">
@@ -96,7 +98,7 @@
                 <p class="font-bold underline">( ............................................ )</p>
             </div>
             <div class="text-right">
-                <p>Bekasi, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
+                <p>{{ \App\Models\SchoolSetting::getValue('school_city', config('school.kota', 'Bekasi')) }}, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</p>
                 <p class="font-bold">Kepala Sekolah {{ \App\Models\SchoolSetting::getValue('school_name', config('school.nama')) }}</p>
                 <div class="h-16"></div>
                 <p class="font-bold underline">{{ \App\Models\SchoolSetting::getValue('principal_name', \App\Models\SchoolSetting::getValue('school_principal', config('school.kepala_sekolah'))) }}</p>

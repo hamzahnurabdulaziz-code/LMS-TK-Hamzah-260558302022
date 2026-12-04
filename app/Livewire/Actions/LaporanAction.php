@@ -51,7 +51,15 @@ class LaporanAction
             AuditLog::log('export', 'siswas', null, 'Cetak / Unduh Laporan Buku Induk Siswa');
         }
 
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && $request->filled('kelas_id') && !in_array((int) $request->kelas_id, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan santri pada kelas yang Anda ampu.');
+        }
+
         $query = Siswa::with('kelasModel');
+        if ($allowedKelasIds !== null) {
+            $query->whereIn('kelas_id', $allowedKelasIds);
+        }
 
         if ($request->filled('kelas_id')) {
             $query->where('kelas_id', $request->kelas_id);
@@ -69,6 +77,18 @@ class LaporanAction
 
     public function perkembangan(Request $request)
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && $request->filled('kelas_id') && !in_array((int) $request->kelas_id, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan perkembangan santri pada kelas yang Anda ampu.');
+        }
+
+        if ($allowedKelasIds !== null && $request->filled('siswa_id')) {
+            $siswaAllowed = Siswa::where('id', (int) $request->siswa_id)->whereIn('kelas_id', $allowedKelasIds)->exists();
+            if (!$siswaAllowed) {
+                abort(403, 'Anda tidak berwenang melihat laporan perkembangan santri kelas lain.');
+            }
+        }
+
         if (Auth::check()) {
             LaporanAktivitas::create([
                 'user_id' => Auth::id(),
@@ -82,6 +102,9 @@ class LaporanAction
         }
 
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
+        if ($allowedKelasIds !== null) {
+            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $allowedKelasIds));
+        }
 
         if ($request->filled('siswa_id')) {
             $query->where('siswa_id', $request->siswa_id);
@@ -128,8 +151,15 @@ class LaporanAction
         $bulan = $bulanVal;
         $tahun = $tahunVal;
         $kelasId = $request->input('kelas_id');
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && $kelasId && !in_array((int) $kelasId, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan presensi santri pada kelas yang Anda ampu.');
+        }
 
         $siswasQuery = Siswa::with('kelasModel');
+        if ($allowedKelasIds !== null) {
+            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
+        }
         if ($kelasId) {
             $siswasQuery->where('kelas_id', $kelasId);
         }

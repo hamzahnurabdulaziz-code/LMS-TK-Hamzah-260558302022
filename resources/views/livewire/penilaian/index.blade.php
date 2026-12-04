@@ -160,6 +160,8 @@
                                                   rows="1"
                                                   placeholder="Catatan perkembangan khusus santri..."
                                                   class="w-full text-xs rounded-xl border-slate-200 py-1.5 focus:border-emerald-500"></textarea>
+                                        @error("penilaianData.{$s->id}.skala") <span class="text-[11px] text-rose-500 font-semibold block mt-0.5">{{ $message }}</span> @enderror
+                                        @error("penilaianData.{$s->id}.catatan") <span class="text-[11px] text-rose-500 font-semibold block mt-0.5">{{ $message }}</span> @enderror
                                     </td>
                                 </tr>
                             @empty

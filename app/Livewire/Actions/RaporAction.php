@@ -126,7 +126,9 @@ class RaporAction
                     ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
                     ->pluck('id')
                     ->flip();
-                $defaultGuruId = $user->guru?->id ?? $rapor->kelas?->wali_kelas_id ?? \App\Models\Guru::value('id');
+                $defaultGuruId = $user->guru?->id
+                    ?? $rapor->kelas?->wali_kelas_id
+                    ?? Kegiatan::whereIn('id', $allowedKegiatanIds->keys())->whereNotNull('guru_id')->value('guru_id');
                 $todayStr = Carbon::today()->toDateString();
                 $skId = SiswaKelas::where('siswa_id', $rapor->siswa_id)
                     ->where('kelas_id', $rapor->kelas_id)
@@ -243,13 +245,20 @@ class RaporAction
 
         $rapor->loadMissing('tahunAjaran');
         if ($rapor->tahunAjaran && $rapor->tahunAjaran->tanggal_mulai && $rapor->tahunAjaran->tanggal_selesai) {
-            $taStart = $rapor->tahunAjaran->tanggal_mulai->toDateString();
-            $taEnd = $rapor->tahunAjaran->tanggal_selesai->toDateString();
-            if ($tanggal < $taStart || $tanggal > $taEnd) {
+            $taStart = $rapor->tahunAjaran->tanggal_mulai->copy()->startOfDay();
+            $taEnd = $rapor->tahunAjaran->tanggal_selesai->copy()->endOfDay();
+            $midPoint = $taStart->copy()->addDays((int) floor($taStart->diffInDays($taEnd) / 2));
+            $sem = RaporSiswa::normalizeSemester($rapor->semester);
+
+            $rangeStart = $sem === '1' ? $taStart->toDateString() : $midPoint->copy()->addDay()->toDateString();
+            $rangeEnd = $sem === '1' ? $midPoint->toDateString() : $taEnd->toDateString();
+
+            if ($tanggal < $rangeStart || $tanggal > $rangeEnd) {
+                $msg = "Tanggal koreksi berada di luar rentang Semester {$sem} tahun ajaran rapor ({$rangeStart} s.d. {$rangeEnd}).";
                 if ($request->wantsJson()) {
-                    return response()->json(['success' => false, 'message' => 'Tanggal koreksi berada di luar rentang tahun ajaran rapor.'], 422);
+                    return response()->json(['success' => false, 'message' => $msg], 422);
                 }
-                return redirect()->back()->withErrors(['tanggal' => 'Tanggal koreksi berada di luar rentang tahun ajaran rapor.']);
+                return redirect()->back()->withErrors(['tanggal' => $msg]);
             }
         }
 
@@ -271,7 +280,7 @@ class RaporAction
             if ($absensi) {
                 $absensi->status_hadir = $status;
                 $absensi->keterangan = "[Koreksi Rapor]: {$alasan}";
-                $absensi->guru_id = $user->guru?->id ?? $lockedRapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id;
+                $absensi->guru_id = $user->guru?->id ?? $lockedRapor->kelas?->wali_kelas_id;
                 if ($sk) {
                     $absensi->siswa_kelas_id = $sk->id;
                 }
@@ -281,7 +290,7 @@ class RaporAction
                     'siswa_id' => $lockedRapor->siswa_id,
                     'tanggal' => $tanggal,
                     'siswa_kelas_id' => $sk?->id,
-                    'guru_id' => $user->guru?->id ?? $lockedRapor->kelas?->wali_kelas_id ?? \App\Models\Guru::first()?->id,
+                    'guru_id' => $user->guru?->id ?? $lockedRapor->kelas?->wali_kelas_id,
                     'status_hadir' => $status,
                     'keterangan' => "[Koreksi Rapor]: {$alasan}",
                 ]);

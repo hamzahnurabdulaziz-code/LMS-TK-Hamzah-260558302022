@@ -22,14 +22,22 @@ class AssessmentService
             $query->where('kegiatan_id', $kegiatanId);
         }
 
-        $penilaians = $query->with('kegiatan')->get();
+        $stats = (clone $query)->selectRaw("
+            COUNT(*) as total_penilaian,
+            SUM(CASE WHEN skala_capaian = 'BSB' THEN 1 ELSE 0 END) as skor_bsb,
+            SUM(CASE WHEN skala_capaian = 'BSH' THEN 1 ELSE 0 END) as skor_bsh,
+            SUM(CASE WHEN skala_capaian = 'MB' THEN 1 ELSE 0 END) as skor_mb,
+            SUM(CASE WHEN skala_capaian = 'BB' THEN 1 ELSE 0 END) as skor_bb
+        ")->first();
+
+        $penilaians = $query->with('kegiatan')->orderByDesc('tanggal_penilaian')->limit(200)->get();
 
         return [
-            'total_penilaian' => $penilaians->count(),
-            'skor_bsb' => $penilaians->where('skala_capaian', 'BSB')->count(),
-            'skor_bsh' => $penilaians->where('skala_capaian', 'BSH')->count(),
-            'skor_mb' => $penilaians->where('skala_capaian', 'MB')->count(),
-            'skor_bb' => $penilaians->where('skala_capaian', 'BB')->count(),
+            'total_penilaian' => (int) ($stats->total_penilaian ?? 0),
+            'skor_bsb' => (int) ($stats->skor_bsb ?? 0),
+            'skor_bsh' => (int) ($stats->skor_bsh ?? 0),
+            'skor_mb' => (int) ($stats->skor_mb ?? 0),
+            'skor_bb' => (int) ($stats->skor_bb ?? 0),
             'daftar_penilaian' => $penilaians,
         ];
     }

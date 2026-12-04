@@ -145,11 +145,21 @@ class RaporSiswa extends Model
             } else {
                 $absensiQuery->whereBetween('tanggal', [$midPoint->copy()->addDay()->toDateString(), $end->toDateString()]);
             }
-        } elseif ($this->siswa_kelas_id) {
-            $absensiQuery->where(function ($q) {
-                $q->where('siswa_kelas_id', $this->siswa_kelas_id)
-                  ->orWhereNull('siswa_kelas_id');
-            });
+        } else {
+            $siswaKelasId = SiswaKelas::where('siswa_id', $this->siswa_id)
+                ->where('kelas_id', $this->kelas_id)
+                ->when($this->tahun_ajaran_id, fn ($q) => $q->where('tahun_ajaran_id', $this->tahun_ajaran_id))
+                ->orderByDesc('id')
+                ->value('id');
+
+            if ($siswaKelasId) {
+                $absensiQuery->where(function ($q) use ($siswaKelasId) {
+                    $q->where('siswa_kelas_id', $siswaKelasId)
+                      ->orWhereNull('siswa_kelas_id');
+                });
+            } else {
+                $absensiQuery->whereNull('siswa_kelas_id');
+            }
         }
 
         $stats = $absensiQuery->selectRaw(

@@ -75,7 +75,7 @@
                         Alamat email Anda saat ini belum diverifikasi. Silakan klik tautan di bawah untuk mengirim ulang email verifikasi.
                     </p>
 
-                    <button form="send-verification" class="mt-2 text-xs font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer">
+                    <button type="submit" form="send-verification" class="mt-2 text-xs font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer">
                         Kirim Ulang Email Verifikasi Akun
                     </button>
 

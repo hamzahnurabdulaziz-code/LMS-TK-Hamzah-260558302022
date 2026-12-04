@@ -44,11 +44,19 @@ class AbsensiReport extends Component
         $endDate = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
         $namaBulan = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->translatedFormat('F');
 
-        $siswasQuery = \App\Models\Siswa::with('kelasModel');
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !empty($this->kelas_id) && !in_array((int) $this->kelas_id, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya dapat melihat laporan presensi pada kelas yang Anda ampu.');
+        }
+
+        $siswasQuery = \App\Models\Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
+        }
         if (!empty($this->kelas_id)) {
             $siswasQuery->where('kelas_id', $this->kelas_id);
         }
-        $siswas = $siswasQuery->orderBy('nama_lengkap')->get();
+        $siswas = $siswasQuery->orderBy('nama_lengkap')->limit(500)->get();
 
         $rekapBySiswa = $siswas->isEmpty()
             ? collect()
@@ -87,7 +95,11 @@ class AbsensiReport extends Component
             ];
         }
 
-        $kelas = Kelas::orderBy('nama_kelas')->get();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelas = $kelasQuery->get();
         $selectedKelas = $this->kelas_id ? Kelas::find($this->kelas_id) : null;
 
         return view('laporan.absensi', compact('absensiData', 'kelas', 'bulan', 'tahun', 'namaBulan', 'selectedKelas'));

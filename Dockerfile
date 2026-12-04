@@ -71,4 +71,6 @@ RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cac
 
 EXPOSE 8080
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD sh -c "curl -fsS http://127.0.0.1:\${PORT:-8080}/up >/dev/null || exit 1"
+
 ENTRYPOINT ["docker-entrypoint.sh"]

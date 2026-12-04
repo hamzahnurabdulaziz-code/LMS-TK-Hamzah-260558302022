@@ -263,4 +263,32 @@ class CustomAuthBreezeRemovalTest extends TestCase
 
         $this->assertTrue(Hash::check('SandiBaru88!', $user->fresh()->password));
     }
+
+    public function test_tahun_ajaran_active_safe_with_non_serializable_classes_cache_store(): void
+    {
+        $ta = \App\Models\TahunAjaran::create([
+            'nama' => '2026/2027',
+            'status' => 'aktif',
+            'tanggal_mulai' => '2026-07-13',
+            'tanggal_selesai' => '2027-06-20',
+        ]);
+
+        $previousDefault = config('cache.default');
+        config(['cache.default' => 'file', 'cache.serializable_classes' => false]);
+
+        try {
+            \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+
+            $firstCall = \App\Models\TahunAjaran::active();
+            $secondCall = \App\Models\TahunAjaran::active();
+
+            $this->assertInstanceOf(\App\Models\TahunAjaran::class, $firstCall);
+            $this->assertInstanceOf(\App\Models\TahunAjaran::class, $secondCall);
+            $this->assertSame($ta->id, $secondCall->id);
+            $this->assertSame('2026/2027', $secondCall->nama);
+        } finally {
+            \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+            config(['cache.default' => $previousDefault]);
+        }
+    }
 }

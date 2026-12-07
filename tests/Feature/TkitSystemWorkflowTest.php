@@ -6,8 +6,6 @@ use App\Models\User;
 use App\Models\Guru;
 use App\Models\Wali;
 use App\Models\Siswa;
-use App\Models\Kelas;
-use App\Models\PerkembanganSiswa;
 use App\Models\Pengumuman;
 use App\Models\Notifikasi;
 use Illuminate\Foundation\Testing\RefreshDatabase;

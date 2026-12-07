@@ -5,7 +5,6 @@ namespace App\Livewire\Absensi;
 use App\Models\Absensi;
 use App\Models\Kelas;
 use App\Models\Siswa;
-use App\Models\Notifikasi;
 use Carbon\Carbon;
 use Livewire\Component;
 use Illuminate\Support\Facades\Auth;

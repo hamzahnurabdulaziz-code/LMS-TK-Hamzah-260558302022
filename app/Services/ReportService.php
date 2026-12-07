@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\RaporSiswa;
-use App\Models\Siswa;
 use App\Models\AuditLog;
 use Illuminate\Support\Facades\DB;
 

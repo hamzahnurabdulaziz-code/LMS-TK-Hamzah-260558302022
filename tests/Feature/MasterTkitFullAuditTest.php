@@ -8,16 +8,11 @@ use App\Models\Siswa;
 use App\Models\Kelas;
 use App\Models\Wali;
 use App\Models\TahunAjaran;
-use App\Models\SiswaKelas;
 use App\Models\Absensi;
 use App\Models\PerkembanganSiswa;
-use App\Models\Pengumuman;
-use App\Models\Notifikasi;
-use App\Models\AuditLog;
 use App\Models\BackupLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 

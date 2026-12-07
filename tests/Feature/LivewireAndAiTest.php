@@ -13,7 +13,6 @@ use App\Services\GeminiAiService;
 use App\Livewire\AiAsistenRealtime;
 use App\Livewire\AbsensiRealtime;
 use App\Livewire\PerkembanganRealtime;
-use App\Livewire\PengumumanRealtime;
 use App\Livewire\WaliPortalRealtime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;

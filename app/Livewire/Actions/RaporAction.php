@@ -5,7 +5,6 @@ namespace App\Livewire\Actions;
 use App\Models\RaporSiswa;
 use App\Models\Siswa;
 use App\Models\SiswaKelas;
-use App\Models\TahunAjaran;
 use App\Models\Kegiatan;
 use App\Models\PenilaianSiswa;
 use App\Models\Absensi;

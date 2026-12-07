@@ -3,7 +3,6 @@
 namespace App\Livewire\Wali;
 
 use App\Models\Wali;
-use App\Models\Siswa;
 use App\Models\PerkembanganSiswa;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;

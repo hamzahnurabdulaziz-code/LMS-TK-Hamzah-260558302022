@@ -6,8 +6,6 @@ use App\Services\Auth\CredentialAuthenticator;
 use App\Models\User;
 use App\Models\Guru;
 use App\Models\Wali;
-use App\Models\Siswa;
-use App\Models\Notifikasi;
 use App\Models\AuditLog;
 use App\Services\ParentVerificationService;
 use Illuminate\Auth\Events\PasswordReset;

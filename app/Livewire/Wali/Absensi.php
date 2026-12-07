@@ -3,7 +3,6 @@
 namespace App\Livewire\Wali;
 
 use App\Models\Wali;
-use App\Models\Siswa;
 use App\Models\Absensi as AbsensiModel;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;

@@ -3,7 +3,6 @@
 namespace App\Livewire\WaliMurid;
 
 use App\Models\Absensi;
-use App\Models\Guru;
 use App\Models\Notifikasi;
 use App\Models\Siswa;
 use App\Models\Wali;

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Absensi;
-use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;

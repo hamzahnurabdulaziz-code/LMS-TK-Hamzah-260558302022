@@ -3,13 +3,10 @@
 namespace Tests\Feature;
 
 use App\Livewire\Absensi;
-use App\Livewire\AiAsistenRealtime;
 use App\Livewire\Auth\Register;
 use App\Livewire\Kegiatan;
 use App\Livewire\Notifikasi\Index as NotifikasiIndex;
-use App\Livewire\Penilaian;
 use App\Livewire\Rapor;
-use App\Livewire\RekapNilai;
 use App\Livewire\Siswa as SiswaLivewire;
 use App\Livewire\Wali as WaliLivewire;
 use App\Livewire\WaliManagement;
@@ -22,10 +19,8 @@ use App\Models\Kelas;
 use App\Models\Notifikasi;
 use App\Models\Pengumuman;
 use App\Models\PenilaianSiswa;
-use App\Models\PerkembanganSiswa;
 use App\Models\RaporSiswa;
 use App\Models\Siswa;
-use App\Models\SiswaInvite;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Models\Wali;

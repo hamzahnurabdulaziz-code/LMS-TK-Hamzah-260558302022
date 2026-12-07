@@ -7,7 +7,6 @@ use App\Livewire\Pengumuman\Create as PengumumanCreate;
 use App\Models\Guru;
 use App\Models\Kegiatan;
 use App\Models\Kelas;
-use App\Models\PenilaianSiswa;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Models\User;

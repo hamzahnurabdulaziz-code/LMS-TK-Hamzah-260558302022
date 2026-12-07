@@ -140,7 +140,7 @@ class AbsensiRealtime extends Component
                 $statusLabel = $status === 'alpa' ? 'Alpha (Tanpa Keterangan)' : 'Sakit';
                 foreach ($siswa->walis as $wali) {
                     Notifikasi::create([
-                        'user_id' => Auth::id(),
+                        'user_id' => $wali->user_id,
                         'wali_murid_id' => $wali->id,
                         'judul' => "Pemberitahuan Presensi: Ananda {$siswa->nama_lengkap}",
                         'isi' => "Pada tanggal " . Carbon::parse($this->tanggal)->translatedFormat('d F Y') . ", ananda tercatat {$statusLabel}. " . ($ket ? "Keterangan: {$ket}" : ""),

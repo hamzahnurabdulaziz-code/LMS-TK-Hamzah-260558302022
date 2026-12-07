@@ -3,14 +3,7 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Artisan;
-use App\Models\User;
-use App\Models\Kelas;
-use App\Models\Guru;
-use App\Models\Siswa;
-use App\Models\TahunAjaran;
 use PDO;
 
 class DatabaseMigrationZeroDataLossTest extends TestCase

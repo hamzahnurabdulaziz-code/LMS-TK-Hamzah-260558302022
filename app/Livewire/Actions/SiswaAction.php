@@ -8,7 +8,6 @@ use App\Models\TahunAjaran;
 use App\Models\SiswaKelas;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,12 +18,13 @@ class SiswaAction
     {
         $data = $request->validate([
             'nis' => 'required|string|max:50|unique:siswas,nis',
-            'nik' => 'nullable|string|max:50|unique:siswas,nik',
+            'nisn' => ['nullable', 'string', 'max:20', 'regex:/^\d{10}$/', 'unique:siswas,nisn'],
+            'nik' => ['nullable', 'string', 'regex:/^\d{16}$/', 'unique:siswas,nik'],
             'nama_lengkap' => 'required|string|max:255',
             'nama_panggilan' => 'nullable|string|max:100',
             'jenis_kelamin' => 'required|in:L,P',
             'tempat_lahir' => 'nullable|string|max:100',
-            'tanggal_lahir' => 'nullable|date',
+            'tanggal_lahir' => 'nullable|date|before_or_equal:today',
             'agama' => 'required|string|max:50',
             'alamat' => 'nullable|string',
             'nama_ayah' => 'nullable|string|max:255',
@@ -33,6 +33,7 @@ class SiswaAction
             'nama_orang_tua' => 'nullable|string|max:255',
             'no_telepon_orang_tua' => 'nullable|string|max:30',
             'no_hp_orang_tua' => 'nullable|string|max:30',
+            'email_wali' => 'nullable|email|max:150',
             'kelas_id' => 'nullable|exists:kelas,id',
             'kelas' => 'nullable|string|max:50',
             'tahun_ajaran' => 'nullable|string|max:60',
@@ -41,6 +42,10 @@ class SiswaAction
             'foto' => 'nullable|file|mimes:jpeg,jpg|max:2048',
             'foto_profil' => 'nullable|file|mimes:jpeg,jpg|max:2048',
         ], [
+            'nik.regex' => 'NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum tersedia).',
+            'nisn.regex' => 'NISN harus terdiri dari tepat 10 digit angka (atau kosongkan jika belum diterbitkan).',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh berada di masa depan.',
+            'email_wali.email' => 'Format email wali murid tidak valid.',
             'foto.mimes' => 'Format foto santri harus berupa berkas JPG atau JPEG.',
             'foto.max' => 'Ukuran foto santri maksimal 2 MB.',
             'foto_profil.mimes' => 'Format foto profil santri harus berupa berkas JPG atau JPEG.',
@@ -48,6 +53,9 @@ class SiswaAction
         ]);
 
         $targetKelasId = !empty($data['kelas_id']) ? (int) $data['kelas_id'] : null;
+        if (!$request->user()?->isAdmin() && $targetKelasId === null) {
+            abort(403, 'Tenaga Pendidik wajib menempatkan santri baru pada kelas yang diampu.');
+        }
         Gate::authorize('create', [Siswa::class, $targetKelasId]);
 
         $kls = $targetKelasId ? Kelas::findOrFail($targetKelasId) : null;
@@ -64,6 +72,8 @@ class SiswaAction
         }
 
         $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
+        $data['nisn'] = filled($data['nisn'] ?? null) ? trim((string) $data['nisn']) : null;
+        $data['email_wali'] = filled($data['email_wali'] ?? null) ? strtolower(trim((string) $data['email_wali'])) : null;
         if (!empty($data['no_hp_orang_tua']) && empty($data['no_telepon_orang_tua'])) {
             $data['no_telepon_orang_tua'] = $data['no_hp_orang_tua'];
         } elseif (!empty($data['no_telepon_orang_tua']) && empty($data['no_hp_orang_tua'])) {
@@ -107,12 +117,13 @@ class SiswaAction
     {
         $data = $request->validate([
             'nis' => 'required|string|max:50|unique:siswas,nis,' . $siswa->id,
-            'nik' => 'nullable|string|max:50|unique:siswas,nik,' . $siswa->id,
+            'nisn' => ['nullable', 'string', 'max:20', 'regex:/^\d{10}$/', 'unique:siswas,nisn,' . $siswa->id],
+            'nik' => ['nullable', 'string', 'regex:/^\d{16}$/', 'unique:siswas,nik,' . $siswa->id],
             'nama_lengkap' => 'required|string|max:255',
             'nama_panggilan' => 'nullable|string|max:100',
             'jenis_kelamin' => 'required|in:L,P',
             'tempat_lahir' => 'nullable|string|max:100',
-            'tanggal_lahir' => 'nullable|date',
+            'tanggal_lahir' => 'nullable|date|before_or_equal:today',
             'agama' => 'required|string|max:50',
             'alamat' => 'nullable|string',
             'nama_ayah' => 'nullable|string|max:255',
@@ -121,6 +132,7 @@ class SiswaAction
             'nama_orang_tua' => 'nullable|string|max:255',
             'no_telepon_orang_tua' => 'nullable|string|max:30',
             'no_hp_orang_tua' => 'nullable|string|max:30',
+            'email_wali' => 'nullable|email|max:150',
             'kelas_id' => 'nullable|exists:kelas,id',
             'kelas' => 'nullable|string|max:50',
             'tahun_ajaran' => 'nullable|string|max:60',
@@ -129,6 +141,10 @@ class SiswaAction
             'foto' => 'nullable|file|mimes:jpeg,jpg|max:2048',
             'foto_profil' => 'nullable|file|mimes:jpeg,jpg|max:2048',
         ], [
+            'nik.regex' => 'NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum tersedia).',
+            'nisn.regex' => 'NISN harus terdiri dari tepat 10 digit angka (atau kosongkan jika belum diterbitkan).',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh berada di masa depan.',
+            'email_wali.email' => 'Format email wali murid tidak valid.',
             'foto.mimes' => 'Format foto santri harus berupa berkas JPG atau JPEG.',
             'foto.max' => 'Ukuran foto santri maksimal 2 MB.',
             'foto_profil.mimes' => 'Format foto profil santri harus berupa berkas JPG atau JPEG.',
@@ -152,6 +168,8 @@ class SiswaAction
         }
 
         $data['nik'] = filled($data['nik'] ?? null) ? trim((string) $data['nik']) : null;
+        $data['nisn'] = filled($data['nisn'] ?? null) ? trim((string) $data['nisn']) : null;
+        $data['email_wali'] = filled($data['email_wali'] ?? null) ? strtolower(trim((string) $data['email_wali'])) : null;
         if (!empty($data['no_hp_orang_tua']) && empty($data['no_telepon_orang_tua'])) {
             $data['no_telepon_orang_tua'] = $data['no_hp_orang_tua'];
         } elseif (!empty($data['no_telepon_orang_tua']) && empty($data['no_hp_orang_tua'])) {
@@ -232,7 +250,7 @@ class SiswaAction
         try {
             \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
                 $siswa->siswaKelas()->delete();
-                $siswa->walis()->detach();
+                $siswa->allWaliLinks()->detach();
                 $siswa->delete();
             });
         } catch (\Throwable $e) {
@@ -250,5 +268,18 @@ class SiswaAction
         return redirect()
             ->route('siswa.index')
             ->with('success', 'Data siswa berhasil dihapus.');
+    }
+
+    public function downloadTemplate(\App\Services\SiswaExcelService $excelService)
+    {
+        Gate::authorize('import', Siswa::class);
+
+        $binary = $excelService->generateTemplateXlsx();
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="template_import_siswa_tkit_alkautsar.xlsx"',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
     }
 }

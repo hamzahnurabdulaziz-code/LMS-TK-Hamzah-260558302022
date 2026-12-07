@@ -24,17 +24,22 @@ class Create extends Component
     public function mount(): void
     {
         $user = \Illuminate\Support\Facades\Auth::user();
-        if (!$user || !$user->isGuru() || !$user->guru) {
-            abort(403, 'Hanya Tenaga Pendidik / Guru yang berwenang menambah kegiatan pembelajaran.');
-        }
         Gate::authorize('create', Kegiatan::class);
 
         $taAktif = TahunAjaran::active() ?? TahunAjaran::latest()->first();
         $this->tahunAjaranId = (string) ($taAktif?->id ?? '');
 
-        $firstKelas = Kelas::where('wali_kelas_id', $user->guru->id)->orderBy('nama_kelas')->first()
-            ?? Kelas::orderBy('nama_kelas')->first();
-        $this->kelasId = (string) ($firstKelas?->id ?? '');
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+        $kelasQuery = Kelas::where('status', 'aktif')->orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $authorizedKelas = $kelasQuery->get();
+        if ($authorizedKelas->count() === 1) {
+            $this->kelasId = (string) $authorizedKelas->first()->id;
+        } elseif ($authorizedKelas->isNotEmpty()) {
+            $this->kelasId = (string) $authorizedKelas->first()->id;
+        }
 
         $firstKategori = KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->first();
         $this->kategoriKegiatanId = (string) ($firstKategori?->id ?? '');
@@ -42,6 +47,8 @@ class Create extends Component
 
     public function save()
     {
+        Gate::authorize('create', Kegiatan::class);
+
         $this->validate([
             'namaKegiatan' => 'required|string|max:150',
             'kategoriKegiatanId' => 'required|exists:kategori_kegiatans,id',
@@ -58,7 +65,8 @@ class Create extends Component
 
         $user = \Illuminate\Support\Facades\Auth::user();
         $kegiatan = Kegiatan::create([
-            'guru_id' => $user->guru->id,
+            'guru_id' => $user?->guru?->id,
+            'created_by_user_id' => $user?->id,
             'nama_kegiatan' => $this->namaKegiatan,
             'kategori_kegiatan_id' => $this->kategoriKegiatanId,
             'kelas_id' => $this->kelasId,
@@ -77,11 +85,17 @@ class Create extends Component
 
     public function render()
     {
-        $guruId = \Illuminate\Support\Facades\Auth::user()?->guru?->id;
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+        $kelasQuery = Kelas::where('status', 'aktif')->orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelasList = $kelasQuery->get();
 
         return view('livewire.kegiatan.create', [
             'kategoris' => KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get(),
-            'kelasList' => Kelas::when($guruId, fn ($q) => $q->where('wali_kelas_id', $guruId))->orderBy('nama_kelas')->get(),
+            'kelasList' => $kelasList,
             'tahunAjarans' => TahunAjaran::orderByDesc('nama')->get(),
             'taAktif' => TahunAjaran::active(),
         ]);

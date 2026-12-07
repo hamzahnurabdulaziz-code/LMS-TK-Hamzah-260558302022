@@ -3,7 +3,6 @@
 namespace App\Livewire\WaliMurid;
 
 use App\Models\Absensi;
-use App\Models\Guru;
 use App\Models\Notifikasi;
 use App\Models\Siswa;
 use App\Models\Wali;
@@ -11,6 +10,7 @@ use App\Services\GeminiAiService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Throwable;
 
@@ -21,10 +21,20 @@ class SuratIzinAi extends Component
     public string $tanggal = '';
     public string $alasan = '';
     public string $draf_surat = '';
+
+    #[Locked]
     public string $catatan_resmi = '';
+
+    #[Locked]
     public string $pesan_ke_guru = '';
+
+    #[Locked]
     public string $balasan_ke_wali = '';
+
+    #[Locked]
     public bool $isAiGenerated = false;
+
+    #[Locked]
     public bool $usedFallback = false;
     public bool $isLoadingAi = false;
     public bool $isSubmitting = false;
@@ -57,20 +67,32 @@ class SuratIzinAi extends Component
 
     public function updatedSiswaId(): void
     {
-        $this->draf_surat = '';
-        $this->catatan_resmi = '';
-        $this->pesan_ke_guru = '';
-        $this->balasan_ke_wali = '';
-        $this->isAiGenerated = false;
+        $this->resetDraft();
     }
 
     public function updatedTanggal(): void
+    {
+        $this->resetDraft();
+    }
+
+    public function updatedStatusHadir(): void
+    {
+        $this->resetDraft();
+    }
+
+    public function updatedAlasan(): void
+    {
+        $this->resetDraft();
+    }
+
+    private function resetDraft(): void
     {
         $this->draf_surat = '';
         $this->catatan_resmi = '';
         $this->pesan_ke_guru = '';
         $this->balasan_ke_wali = '';
         $this->isAiGenerated = false;
+        $this->usedFallback = false;
     }
 
     /**
@@ -174,6 +196,7 @@ class SuratIzinAi extends Component
                 'status_hadir' => 'required|in:izin,sakit',
                 'tanggal' => 'required|date',
                 'alasan' => 'required|string|min:3|max:500',
+                'draf_surat' => 'nullable|string|max:2000',
             ], [
                 'siswa_id.required' => 'Pilih ananda terlebih dahulu.',
                 'status_hadir.required' => 'Pilih jenis ketidakhadiran (Izin / Sakit).',
@@ -265,7 +288,7 @@ class SuratIzinAi extends Component
                 if ($siswa->kelasModel && $siswa->kelasModel->waliKelas) {
                     $waliKelas = $siswa->kelasModel->waliKelas;
                     $notifRows[] = [
-                        'user_id' => $waliKelas->user_id ?? $user?->id,
+                        'user_id' => $waliKelas->user_id,
                         'guru_id' => $waliKelas->id,
                         'wali_murid_id' => null,
                         'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",

@@ -5,7 +5,6 @@ namespace App\Livewire\Actions;
 use App\Models\RaporSiswa;
 use App\Models\Siswa;
 use App\Models\SiswaKelas;
-use App\Models\TahunAjaran;
 use App\Models\Kegiatan;
 use App\Models\PenilaianSiswa;
 use App\Models\Absensi;
@@ -136,21 +135,36 @@ class RaporAction
                     ->orderByDesc('id')
                     ->value('id');
 
+                $requestedKegiatanIds = collect($validated['penilaians'])
+                    ->keys()
+                    ->map(fn ($id) => (int) $id)
+                    ->filter(fn (int $id) => $allowedKegiatanIds->has($id))
+                    ->values()
+                    ->all();
+
+                $existingFinals = empty($requestedKegiatanIds)
+                    ? collect()
+                    : PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
+                        ->whereIn('kegiatan_id', $requestedKegiatanIds)
+                        ->where('status', 'final')
+                        ->orderByDesc('tanggal_penilaian')
+                        ->orderByDesc('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->groupBy('kegiatan_id')
+                        ->map(fn ($rows) => $rows->first());
+
                 foreach ($validated['penilaians'] as $kegiatanId => $pData) {
-                    if (!$allowedKegiatanIds->has((int) $kegiatanId)) {
+                    $kegIdInt = (int) $kegiatanId;
+                    if (!$allowedKegiatanIds->has($kegIdInt)) {
                         continue;
                     }
                     if (!empty($pData['skala_capaian'])) {
-                        $existingFinal = PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
-                            ->where('kegiatan_id', (int) $kegiatanId)
-                            ->where('status', 'final')
-                            ->orderByDesc('tanggal_penilaian')
-                            ->orderByDesc('id')
-                            ->first();
+                        $existingFinal = $existingFinals->get($kegIdInt);
 
                         if ($existingFinal) {
                             $existingFinal->update([
-                                'guru_id' => $defaultGuruId,
+                                'guru_id' => $defaultGuruId ?? $existingFinal->guru_id,
                                 'siswa_kelas_id' => $skId ?? $existingFinal->siswa_kelas_id,
                                 'tanggal_penilaian' => $todayStr,
                                 'skala_capaian' => $pData['skala_capaian'],
@@ -159,7 +173,7 @@ class RaporAction
                         } else {
                             PenilaianSiswa::create([
                                 'siswa_id' => $rapor->siswa_id,
-                                'kegiatan_id' => (int) $kegiatanId,
+                                'kegiatan_id' => $kegIdInt,
                                 'guru_id' => $defaultGuruId,
                                 'siswa_kelas_id' => $skId,
                                 'tanggal_penilaian' => $todayStr,
@@ -174,9 +188,15 @@ class RaporAction
 
             $rapor->recalculatePresensi();
 
-            $rapor->catatan_wali_kelas = $validated['catatan_wali_kelas'] ?? $rapor->catatan_wali_kelas;
-            $rapor->narasi_capaian = $validated['narasi_capaian'] ?? $rapor->narasi_capaian;
-            $rapor->rekomendasi = $validated['rekomendasi'] ?? $rapor->rekomendasi;
+            if (array_key_exists('catatan_wali_kelas', $validated)) {
+                $rapor->catatan_wali_kelas = $validated['catatan_wali_kelas'];
+            }
+            if (array_key_exists('narasi_capaian', $validated)) {
+                $rapor->narasi_capaian = $validated['narasi_capaian'];
+            }
+            if (array_key_exists('rekomendasi', $validated)) {
+                $rapor->rekomendasi = $validated['rekomendasi'];
+            }
             $rapor->updated_by = $user->id;
 
             $actionType = $validated['action_type'] ?? 'draft';
@@ -204,17 +224,13 @@ class RaporAction
                     $user
                 );
             } else {
-                if ($rapor->isPublished()) {
-                    $rapor->versi = $rapor->versi + 1;
-                    $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
-                    $rapor->tambahRiwayatRevisi(
-                        $validated['catatan_revisi'] ?? 'Pembaruan revisi rapor terpublikasi',
-                        $user
-                    );
+                // Simpan Draft: jangan menimpa snapshot live rapor terpublikasi sampai tombol Publikasi ditekan
+                if ($rapor->isPublished() && filled($validated['catatan_revisi'] ?? null)) {
+                    $rapor->tambahRiwayatRevisi((string) $validated['catatan_revisi'], $user);
+                } else {
+                    $rapor->save();
                 }
             }
-
-            $rapor->save();
 
             AuditLog::log(
                 'update',

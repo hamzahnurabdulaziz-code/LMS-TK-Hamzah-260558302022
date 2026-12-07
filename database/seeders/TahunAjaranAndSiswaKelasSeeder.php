@@ -11,7 +11,6 @@ use App\Models\Wali;
 use App\Models\WaliMurid;
 use App\Models\Absensi;
 use App\Models\PerkembanganSiswa;
-use Illuminate\Support\Facades\DB;
 
 class TahunAjaranAndSiswaKelasSeeder extends Seeder
 {

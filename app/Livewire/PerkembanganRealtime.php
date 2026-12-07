@@ -2,7 +2,6 @@
 
 namespace App\Livewire;
 
-use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\PerkembanganSiswa;
 use App\Models\Siswa;

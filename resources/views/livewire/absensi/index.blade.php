@@ -160,7 +160,7 @@
             <div>
                 <div class="flex items-center gap-2">
                     <h3 class="text-sm font-bold text-slate-800">
-                        Presensi {{ \Carbon\Carbon::parse($tanggal)->translatedFormat('l, d F Y') }}
+                        Presensi {{ filled($tanggal) ? \Carbon\Carbon::parse($tanggal)->translatedFormat('l, d F Y') : now()->translatedFormat('l, d F Y') }}
                     </h3>
                     @if($status_filter)
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800 uppercase">
@@ -181,6 +181,15 @@
                 <span>Tandai Semua Hadir (1-Klik)</span>
             </button>
         </div>
+
+        @if(!empty($hasNoAssignedClass))
+            <div class="p-4 sm:p-5 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <p class="font-extrabold">Anda Belum Ditugaskan Sebagai Wali Kelas Aktif</p>
+                    <p class="text-[11px] text-amber-800 mt-0.5">Daftar santri pada modul presensi otomatis difilter ke kelas yang Anda ampu. Hubungi Administrator apabila Anda perlu ditugaskan pada rombel aktif.</p>
+                </div>
+            </div>
+        @endif
 
         <!-- Student Items -->
         <div class="divide-y divide-slate-100">

@@ -3,8 +3,6 @@
 namespace App\Services;
 
 use App\Models\PenilaianSiswa;
-use App\Models\Kegiatan;
-use App\Models\Siswa;
 
 class AssessmentService
 {

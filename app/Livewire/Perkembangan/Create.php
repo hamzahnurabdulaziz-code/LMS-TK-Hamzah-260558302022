@@ -69,8 +69,16 @@ class Create extends Component
 
     public function render()
     {
+        $allowedKelasIds = \App\Models\Kelas::authorizedIdsFor(Auth::user());
+        $siswaQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+            ->with('kelasModel:id,nama_kelas')
+            ->orderBy('nama_lengkap');
+        if ($allowedKelasIds !== null) {
+            $siswaQuery->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
+
         return view('livewire.perkembangan.create', [
-            'siswas' => Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->with('kelasModel:id,nama_kelas')->orderBy('nama_lengkap')->get(),
+            'siswas' => $siswaQuery->get(),
             'gurus' => Guru::select(['id', 'nama_lengkap', 'nip', 'jabatan'])->orderBy('nama_lengkap')->get(),
         ]);
     }

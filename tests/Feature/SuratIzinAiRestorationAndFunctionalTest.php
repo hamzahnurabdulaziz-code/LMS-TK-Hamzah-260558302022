@@ -246,8 +246,9 @@ class SuratIzinAiRestorationAndFunctionalTest extends TestCase
             ->set('alasan', 'Sakit cacar air')
             ->call('kirimSurat');
 
-        // Guru membuka halaman absensi
-        $guruResponse = $this->actingAs($this->guruUser)->get(route('absensi.index', [
+        // Guru pengampu kelas santri membuka halaman absensi kelasnya
+        $guruPengampu = $this->anakSiswa->kelasModel?->waliKelas?->user ?? $this->guruUser;
+        $guruResponse = $this->actingAs($guruPengampu)->get(route('absensi.index', [
             'tanggal' => $tgl,
             'kelas_id' => $this->anakSiswa->kelas_id,
         ]));

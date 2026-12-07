@@ -21,12 +21,18 @@ class RaporPolicy
      */
     public function view(User $user, RaporSiswa $rapor): bool
     {
-        if ($user->role === 'admin' || $user->role === 'guru') {
+        if ($user->role === 'admin') {
             return true;
         }
 
+        if ($user->role === 'guru' && $user->guru) {
+            return $rapor->kelas
+                && $rapor->kelas->wali_kelas_id !== null
+                && (int) $rapor->kelas->wali_kelas_id === (int) $user->guru->id;
+        }
+
         if ($user->role === 'wali_murid') {
-            // Cek apakah user adalah wali sah dari siswa yang tertera di rapor
+            // Cek apakah user adalah wali sah terverifikasi dari siswa yang tertera di rapor
             $isParent = $rapor->siswa && $rapor->siswa->walis->contains('user_id', $user->id);
             return $isParent && $rapor->isPublished();
         }

@@ -21,16 +21,38 @@ class KegiatanPolicy
      */
     public function view(User $user, Kegiatan $kegiatan): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if (!$user->isGuru() || !$user->guru || !$user->guru->isActive()) {
+            return false;
+        }
+
+        return (int) $user->guru->id === (int) $kegiatan->guru_id
+            || ($kegiatan->kelas && (int) $kegiatan->kelas->wali_kelas_id === (int) $user->guru->id);
     }
 
     /**
      * Determine whether the user can create an activity.
-     * ATURAN MUTLAK: Hanya Guru sah yang berwenang. Admin & Wali Murid dilarang keras (403).
+     * Administrator (seluruh kelas aktif) dan Guru aktif (pada kelas ampuannya) berwenang membuat kegiatan.
+     * Wali Murid dan akun nonaktif dilarang (403).
      */
     public function create(User $user, ?Kelas $kelas = null): bool
     {
-        if ($user->role !== 'guru' || !$user->guru) {
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if (!$user->isGuru() || !$user->guru || !$user->guru->isActive()) {
             return false;
         }
 
@@ -38,16 +60,24 @@ class KegiatanPolicy
             return (int) $kelas->wali_kelas_id === (int) $user->guru->id;
         }
 
-        return true;
+        return $user->guru->kelasAmpuan()->where('status', 'aktif')->exists();
     }
 
     /**
      * Determine whether the user can update the activity.
-     * Hanya guru pembuat kegiatan atau wali kelas yang bersangkutan.
+     * Administrator dapat memperbarui semua kegiatan; Guru hanya untuk kelas/kegiatannya sendiri.
      */
     public function update(User $user, Kegiatan $kegiatan, ?Kelas $targetKelas = null): bool
     {
-        if ($user->role !== 'guru' || !$user->guru) {
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if (!$user->isGuru() || !$user->guru || !$user->guru->isActive()) {
             return false;
         }
 

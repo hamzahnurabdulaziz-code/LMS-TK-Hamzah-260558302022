@@ -80,6 +80,20 @@
             </div>
         @endif
 
+        @if($anakList->count() > 1)
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-bold uppercase text-slate-400 px-2">Ananda Terhubung:</span>
+                @foreach($anakList as $anakOption)
+                    <button type="button"
+                            wire:key="dash-anak-{{ $anakOption->id }}"
+                            wire:click="selectAnak({{ $anakOption->id }})"
+                            class="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer {{ $selectedAnak?->id === $anakOption->id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
+                        {{ $anakOption->nama_lengkap }}
+                    </button>
+                @endforeach
+            </div>
+        @endif
+
         @if($selectedAnak)
             <!-- 1. HERO CARD ANANDA -->
             <div class="rounded-3xl bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
@@ -247,10 +261,28 @@
             </div>
 
         @else
-            <div class="p-12 text-center rounded-3xl bg-white border border-slate-200/90 text-slate-500">
-                <p class="text-4xl mb-3">👨‍👩‍👧</p>
-                <h3 class="text-base font-bold text-slate-800">Belum Ada Siswa Terhubung</h3>
-                <p class="text-xs text-slate-400 mt-1">Akun wali murid Anda belum terhubung dengan data ananda. Silakan hubungi bagian administrasi sekolah.</p>
+            <div class="p-8 sm:p-12 text-center rounded-3xl bg-white border border-slate-200/90 text-slate-600 space-y-3">
+                <p class="text-4xl">{{ (($pendingCount ?? 0) > 0 || ($wali?->verification_status ?? '') === 'menunggu_verifikasi') ? '⏳' : '👨‍👩‍👧' }}</p>
+                <h3 class="text-base font-extrabold text-slate-800">
+                    @if(($pendingCount ?? 0) > 0 || ($wali?->verification_status ?? '') === 'menunggu_verifikasi')
+                        Akun Wali Sedang Menunggu Verifikasi Sekolah
+                    @else
+                        Belum Ada Santri Terhubung
+                    @endif
+                </h3>
+                <p class="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                    @if(($pendingCount ?? 0) > 0 || ($wali?->verification_status ?? '') === 'menunggu_verifikasi')
+                        Pendaftaran Anda telah diterima. Silakan verifikasi email Anda terlebih dahulu atau tunggu persetujuan Administrator sekolah sebelum data santri dapat ditampilkan.
+                    @else
+                        Akun wali murid Anda belum tertaut dengan data ananda. Anda dapat mengajukan penautan santri langsung atau menghubungi bagian administrasi sekolah.
+                    @endif
+                </p>
+                <div class="pt-1">
+                    <a href="{{ route('wali.anak') }}"
+                       class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                        Ajukan Penautan Anak →
+                    </a>
+                </div>
             </div>
         @endif
 

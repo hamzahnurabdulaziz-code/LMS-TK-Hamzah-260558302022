@@ -8,13 +8,11 @@ use App\Models\Siswa;
 use App\Models\Kelas;
 use App\Models\Wali;
 use App\Models\TahunAjaran;
-use App\Models\SiswaKelas;
 use App\Models\Absensi;
 use App\Models\KategoriKegiatan;
 use App\Models\Kegiatan;
 use App\Models\PenilaianSiswa;
 use App\Models\RaporSiswa;
-use App\Models\AuditLog;
 use App\Models\BackupLog;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -351,29 +349,36 @@ class TkitAkademikDanPenilaianFinalTest extends TestCase
         $this->assertDatabaseHas('kegiatans', ['id' => $kegiatan->id, 'status' => 'nonaktif']);
     }
 
-    /** Test 16: Admin dan Wali Murid tidak dapat menambah atau mengubah kegiatan melalui endpoint guru */
+    /** Test 16: Admin berwenang mengelola kegiatan, sedangkan Wali Murid tetap dilarang */
     public function test_16_admin_dan_wali_tidak_dapat_menambah_kegiatan(): void
     {
         $adminUser = User::where('email', 'admin@tkit-alkautsar.sch.id')->firstOrFail();
         $waliUser = User::where('email', 'wali@tkit-alkautsar.sch.id')->firstOrFail();
+        $kelas = Kelas::firstOrFail();
+        $ta = TahunAjaran::active() ?? TahunAjaran::firstOrFail();
+        $kat = KategoriKegiatan::firstOrFail();
 
-        // 1. Admin dilarang keras membuat kegiatan pembelajaran guru
+        // 1. Admin berwenang membuat kegiatan pembelajaran resmi (guru_id nullable)
         $resAdmin = $this->actingAs($adminUser)->post(route('kegiatan.store'), [
-            'nama_kegiatan' => 'Kegiatan Ilegal Admin',
-            'kategori_kegiatan_id' => 1,
-            'kelas_id' => 1,
-            'tahun_ajaran_id' => 1,
+            'nama_kegiatan' => 'Kegiatan Resmi Admin',
+            'kategori_kegiatan_id' => $kat->id,
+            'kelas_id' => $kelas->id,
+            'tahun_ajaran_id' => $ta->id,
             'semester' => '1',
             'status' => 'aktif',
         ]);
-        $resAdmin->assertForbidden();
+        $resAdmin->assertRedirect(route('kegiatan.index'));
+        $this->assertDatabaseHas('kegiatans', [
+            'nama_kegiatan' => 'Kegiatan Resmi Admin',
+            'created_by_user_id' => $adminUser->id,
+        ]);
 
-        // 2. Wali Murid dilarang keras membuat kegiatan guru
+        // 2. Wali Murid tetap dilarang keras membuat kegiatan
         $resWali = $this->actingAs($waliUser)->post(route('kegiatan.store'), [
             'nama_kegiatan' => 'Kegiatan Ilegal Wali',
-            'kategori_kegiatan_id' => 1,
-            'kelas_id' => 1,
-            'tahun_ajaran_id' => 1,
+            'kategori_kegiatan_id' => $kat->id,
+            'kelas_id' => $kelas->id,
+            'tahun_ajaran_id' => $ta->id,
             'semester' => '1',
             'status' => 'aktif',
         ]);

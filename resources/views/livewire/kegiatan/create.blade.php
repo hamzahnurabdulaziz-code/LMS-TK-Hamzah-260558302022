@@ -25,13 +25,26 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Rombel Kelas <span class="text-rose-500">*</span></label>
-                    <select name="kelas_id" wire:model="kelasId" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
+                    <select name="kelas_id" wire:model="kelasId" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white">
                         <option value="">-- Pilih Kelas --</option>
                         @foreach($kelasList as $k)
                             <option wire:key="kegiatan-create-kelas-{{ $k->id }}" value="{{ $k->id }}" {{ old('kelas_id') == $k->id ? 'selected' : '' }}>{{ $k->nama_kelas }}</option>
                         @endforeach
                     </select>
+                    @if($kelasList->isEmpty())
+                        <div class="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 space-y-1.5">
+                            <p class="font-bold">Belum ada kelas aktif yang tersedia.</p>
+                            @can('create', \App\Models\Kelas::class)
+                                <a href="{{ route('kelas.index') }}" class="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline">
+                                    Kelola / Tambah Data Kelas →
+                                </a>
+                            @else
+                                <p>Hubungi Administrator sekolah untuk menugaskan Anda sebagai wali/pengampu kelas.</p>
+                            @endcan
+                        </div>
+                    @endif
                     @error('kelas_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
+                    @error('kelasId') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
                 </div>
             </div>
 

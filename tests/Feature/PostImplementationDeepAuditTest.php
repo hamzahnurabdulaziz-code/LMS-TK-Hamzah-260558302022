@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Livewire\AiAsisten\Index as AiAsistenIndex;
 use App\Livewire\AiAsistenRealtime;
 use App\Livewire\Dashboard\WaliDashboard;
-use App\Livewire\Guru\Import as GuruImport;
 use App\Livewire\Guru\Index as GuruIndex;
 use App\Livewire\Kelas\Edit as KelasEdit;
 use App\Livewire\Kelas\Index as KelasIndex;
@@ -20,7 +19,6 @@ use App\Models\Guru;
 use App\Models\KategoriKegiatan;
 use App\Models\Kegiatan;
 use App\Models\Kelas;
-use App\Models\Notifikasi;
 use App\Models\Pengumuman;
 use App\Models\PenilaianSiswa;
 use App\Models\RaporSiswa;
@@ -39,7 +37,6 @@ use Database\Seeders\ProductionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -107,8 +104,8 @@ class PostImplementationDeepAuditTest extends TestCase
             $this->assertSame(200, $response->getStatusCode(), "Halaman {$uri} gagal pada database produksi kosong.");
         }
 
-        // Kebijakan akademik: Admin dilarang (403) membuat kegiatan pembelajaran, hanya Guru yang berhak
-        $this->get('/kegiatan/create')->assertStatus(403);
+        // Kebijakan akademik baru: Admin berwenang membuat kegiatan pembelajaran bersama Dewan Guru
+        $this->get('/kegiatan/create')->assertStatus(200);
 
         Livewire::test(RaporIndex::class)->assertStatus(200);
         Livewire::test(RekapNilaiIndex::class)->assertStatus(200);

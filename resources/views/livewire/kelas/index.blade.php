@@ -18,6 +18,15 @@
         @can('create', \App\Models\Kelas::class)
             <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button"
+                        wire:click="seedInitialClassesABCD"
+                        wire:loading.attr="disabled"
+                        wire:confirm="Buat cepat rombel Kelas A, B, C, dan D yang belum ada untuk tahun ajaran terpilih?"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs hover:bg-emerald-100 shadow-xs transition disabled:opacity-60">
+                    <span>✨</span>
+                    <span>Buat Cepat Kelas A–D</span>
+                </button>
+
+                <button type="button"
                         wire:click="openGunakanKelasLamaModal"
                         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 hover:border-slate-300 shadow-xs transition">
                     <span>🔄</span>
@@ -202,10 +211,13 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Tingkat Usia <span class="text-rose-500">*</span></label>
+                            <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Tingkat Usia</label>
                             <select wire:model="newKelasTingkat" class="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:ring-2 focus:ring-emerald-500">
+                                <option value="">-- Umum / Opsional --</option>
+                                <option value="KB">KB (Kelompok Bermain)</option>
                                 <option value="TK-A">TK-A (Kelompok Usia 4-5 Tahun)</option>
                                 <option value="TK-B">TK-B (Kelompok Usia 5-6 Tahun)</option>
+                                <option value="Umum">Umum / Lainnya</option>
                             </select>
                             @error('newKelasTingkat') <p class="text-[11px] text-rose-500 mt-1 font-semibold">{{ $message }}</p> @enderror
                         </div>

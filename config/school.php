@@ -13,4 +13,7 @@ return [
     'kepala_sekolah' => env('SCHOOL_PRINCIPAL_NAME', 'Hj. Siti Aminah, S.Pd.I'),
     'nip_kepala_sekolah' => env('SCHOOL_PRINCIPAL_NIP', '19780512 200312 2 001'),
     'tahun_ajaran_default' => env('SCHOOL_DEFAULT_TA', '2026/2027'),
+    'admin_initial_email' => env('ADMIN_INITIAL_EMAIL', 'admin@tkit-alkautsar.sch.id'),
+    'admin_initial_name' => env('ADMIN_INITIAL_NAME', 'Administrator TKIT Al-Kautsar'),
+    'admin_initial_password' => env('ADMIN_INITIAL_PASSWORD', ''),
 ];

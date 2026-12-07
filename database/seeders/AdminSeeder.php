@@ -20,9 +20,9 @@ class AdminSeeder extends Seeder
             return;
         }
 
-        $email = trim((string) env('ADMIN_INITIAL_EMAIL', 'admin@tkit-alkautsar.sch.id'));
-        $name = trim((string) env('ADMIN_INITIAL_NAME', 'Administrator TKIT Al-Kautsar'));
-        $plainPassword = (string) env('ADMIN_INITIAL_PASSWORD', '');
+        $email = trim((string) config('school.admin_initial_email', 'admin@tkit-alkautsar.sch.id'));
+        $name = trim((string) config('school.admin_initial_name', 'Administrator TKIT Al-Kautsar'));
+        $plainPassword = (string) config('school.admin_initial_password', '');
 
         $generated = false;
         if ($plainPassword === '') {

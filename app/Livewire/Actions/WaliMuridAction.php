@@ -104,7 +104,7 @@ class WaliMuridAction
 
             if ($waliKelas) {
                 $notifRows[] = [
-                    'user_id' => $waliKelas->user_id ?? Auth::id(),
+                    'user_id' => $waliKelas->user_id,
                     'guru_id' => $waliKelas->id,
                     'wali_murid_id' => null,
                     'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
@@ -273,7 +273,9 @@ class WaliMuridAction
 
         $penilaians = PenilaianSiswa::where('siswa_id', $rapor->siswa_id)
             ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+            ->where('status', 'final')
             ->orderByDesc('tanggal_penilaian')
+            ->orderByDesc('id')
             ->get();
 
         $kategoriHasil = [];
@@ -305,18 +307,7 @@ class WaliMuridAction
     {
         $user = Auth::user();
         if ($user) {
-            $notif = Notifikasi::where('id', $id)
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                    if ($user->wali) {
-                        $q->orWhere('wali_murid_id', $user->wali->id);
-                    }
-                    if ($user->guru) {
-                        $q->orWhere('guru_id', $user->guru->id);
-                    }
-                })
-                ->first();
-
+            $notif = Notifikasi::ownedBy($user)->where('id', $id)->first();
             if ($notif) {
                 $notif->update(['dibaca_pada' => now()]);
             }
@@ -333,16 +324,8 @@ class WaliMuridAction
     {
         $user = Auth::user();
         if ($user) {
-            Notifikasi::whereNull('dibaca_pada')
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                    if ($user->wali) {
-                        $q->orWhere('wali_murid_id', $user->wali->id);
-                    }
-                    if ($user->guru) {
-                        $q->orWhere('guru_id', $user->guru->id);
-                    }
-                })
+            Notifikasi::ownedBy($user)
+                ->whereNull('dibaca_pada')
                 ->update(['dibaca_pada' => now()]);
         }
 
@@ -351,5 +334,40 @@ class WaliMuridAction
         }
 
         return back()->with('success', 'Semua notifikasi telah ditandai sudah dibaca.');
+    }
+
+    public function destroyNotifikasi(int $id)
+    {
+        $user = Auth::user();
+        abort_unless($user !== null, 401);
+
+        $notif = Notifikasi::ownedBy($user)->where('id', $id)->first();
+        if (!$notif) {
+            abort(403, 'Anda tidak memiliki akses untuk menghapus notifikasi ini.');
+        }
+
+        $notif->delete();
+        AuditLog::log('delete_notifikasi', 'notifikasis', $id, "Pengguna menghapus notifikasi ID {$id}", $user->id);
+
+        if (request()->wantsJson()) {
+            return response()->json(['status' => 'success']);
+        }
+
+        return back()->with('success', 'Notifikasi berhasil dihapus tanpa memengaruhi data akademik.');
+    }
+
+    public function clearAllNotifikasi()
+    {
+        $user = Auth::user();
+        abort_unless($user !== null, 401);
+
+        $deleted = Notifikasi::ownedBy($user)->delete();
+        AuditLog::log('clear_notifikasi', 'notifikasis', null, "Pengguna membersihkan {$deleted} notifikasi miliknya", $user->id);
+
+        if (request()->wantsJson()) {
+            return response()->json(['status' => 'success', 'deleted' => $deleted]);
+        }
+
+        return back()->with('success', 'Seluruh notifikasi Anda berhasil dibersihkan.');
     }
 }

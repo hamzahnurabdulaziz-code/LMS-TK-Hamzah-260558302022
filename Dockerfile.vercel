@@ -1,4 +1,4 @@
-# Dockerfile for Vercel Container Deployment (Multi-stage: Node 20 + PHP 8.4 untuk Laravel 13 & Symfony 8)
+# Dockerfile for Container Deployment (Multi-stage: Node 20 + PHP 8.4-FPM + Nginx + Supervisor)
 
 # Stage 1: Frontend Asset Build
 FROM node:20-alpine AS frontend
@@ -11,10 +11,12 @@ RUN npm ci --silent
 COPY . .
 RUN npm run build
 
-# Stage 2: PHP 8.4 Runtime
-FROM php:8.4-cli-alpine
+# Stage 2: PHP 8.4-FPM + Nginx Production Runtime
+FROM php:8.4-fpm-alpine
 
 RUN apk add --no-cache \
+    nginx \
+    supervisor \
     curl \
     unzip \
     git \
@@ -28,7 +30,8 @@ RUN apk add --no-cache \
         intl \
         zip \
         gd \
-        bcmath
+        bcmath \
+        opcache
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -40,10 +43,14 @@ RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --pr
 COPY . .
 COPY --from=frontend /app/public/build ./public/build
 
-RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /run/nginx \
     && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist \
-    && (php artisan storage:link || true)
+    && chown -R www-data:www-data /var/task/storage /var/task/bootstrap/cache \
+    && chmod -R 775 /var/task/storage /var/task/bootstrap/cache \
+    && (php artisan storage:link || true) \
+    && printf 'server {\n    listen 3000 default_server;\n    root /var/task/public;\n    index index.php;\n    location / {\n        try_files $uri $uri/ /index.php?$query_string;\n    }\n    location ~ \\.php$ {\n        fastcgi_pass 127.0.0.1:9000;\n        fastcgi_index index.php;\n        include fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n    }\n}\n' > /etc/nginx/http.d/default.conf \
+    && printf '[supervisord]\nnodaemon=true\n\n[program:php-fpm]\ncommand=php-fpm -F\nautorestart=true\n\n[program:nginx]\ncommand=nginx -g "daemon off;"\nautorestart=true\n' > /etc/supervisord.conf
 
 EXPOSE 3000
 
-CMD ["php", "-S", "0.0.0.0:3000", "-t", "public"]
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]

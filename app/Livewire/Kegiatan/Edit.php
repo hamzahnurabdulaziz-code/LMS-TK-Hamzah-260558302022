@@ -26,10 +26,6 @@ class Edit extends Component
 
     public function mount(Kegiatan $kegiatan): void
     {
-        $user = \Illuminate\Support\Facades\Auth::user();
-        if (!$user || !$user->isGuru() || !$user->guru) {
-            abort(403, 'Hanya Tenaga Pendidik / Guru yang berwenang mengedit kegiatan pembelajaran.');
-        }
         Gate::authorize('update', $kegiatan);
 
         $this->kegiatanId = $kegiatan->id;
@@ -80,12 +76,17 @@ class Edit extends Component
 
     public function render()
     {
-        $guruId = \Illuminate\Support\Facades\Auth::user()?->guru?->id;
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
 
         return view('livewire.kegiatan.edit', [
             'kegiatan' => Kegiatan::findOrFail($this->kegiatanId),
             'kategoris' => KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get(),
-            'kelasList' => Kelas::when($guruId, fn ($q) => $q->where('wali_kelas_id', $guruId))->orderBy('nama_kelas')->get(),
+            'kelasList' => $kelasQuery->get(),
             'tahunAjarans' => TahunAjaran::orderByDesc('nama')->get(),
         ]);
     }

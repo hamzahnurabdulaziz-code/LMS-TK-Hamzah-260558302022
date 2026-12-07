@@ -21,7 +21,6 @@ use App\Models\GuruInvitation;
 use App\Models\KategoriKegiatan;
 use App\Models\Kegiatan;
 use App\Models\Kelas;
-use App\Models\Notifikasi;
 use App\Models\Pengumuman;
 use App\Models\PenilaianSiswa;
 use App\Models\PerkembanganSiswa;

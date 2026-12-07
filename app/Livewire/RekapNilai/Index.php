@@ -28,7 +28,23 @@ class Index extends Component
 
     public function mount($selectedKelasId = null, $selectedTahunAjaranId = null, $selectedSemester = null, $searchSiswa = '')
     {
-        $this->selectedKelasId = (string) ($selectedKelasId ?? request('kelas_id') ?? Kelas::orderBy('nama_kelas')->first()?->id ?? '');
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+        $requestedKelas = $selectedKelasId ?? request('kelas_id');
+
+        if ($requestedKelas !== null && $requestedKelas !== '') {
+            $reqId = (int) $requestedKelas;
+            if ($allowedKelasIds !== null && !in_array($reqId, $allowedKelasIds, true)) {
+                abort(403, 'Anda hanya berwenang melihat rekap nilai pada kelas yang Anda ampu.');
+            }
+            $this->selectedKelasId = (string) $reqId;
+        } else {
+            $firstQuery = Kelas::orderBy('nama_kelas');
+            if ($allowedKelasIds !== null) {
+                $firstQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+            }
+            $this->selectedKelasId = (string) ($firstQuery->first()?->id ?? '');
+        }
+
         $this->selectedTahunAjaranId = (string) ($selectedTahunAjaranId ?? request('tahun_ajaran_id') ?? TahunAjaran::active()?->id ?? TahunAjaran::latest()->first()?->id ?? '');
         $this->selectedSemester = (string) ($selectedSemester ?? request('semester', '1'));
         $this->selectedKategoriId = (string) request('kategori_id', '');
@@ -37,7 +53,12 @@ class Index extends Component
 
     public function render()
     {
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
+        $kelasList = $kelasQuery->get();
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
         $kategoris = KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get();
 
@@ -45,8 +66,12 @@ class Index extends Component
         $kegiatans = collect();
         $matrix = [];
 
-        if (!empty($this->selectedKelasId) && !empty($this->selectedTahunAjaranId)) {
-            $kelasIdInt = (int) $this->selectedKelasId;
+        $kelasIdInt = !empty($this->selectedKelasId) ? (int) $this->selectedKelasId : null;
+        if ($kelasIdInt !== null && $allowedKelasIds !== null && !in_array($kelasIdInt, $allowedKelasIds, true)) {
+            $kelasIdInt = null;
+        }
+
+        if ($kelasIdInt !== null && !empty($this->selectedTahunAjaranId)) {
             $taIdInt = (int) $this->selectedTahunAjaranId;
 
             $siswaQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])

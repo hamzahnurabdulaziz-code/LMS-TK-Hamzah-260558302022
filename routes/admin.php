@@ -4,6 +4,7 @@ use App\Livewire\Guru;
 use App\Livewire\Kelas;
 use App\Livewire\Setup\InitialSetup;
 use App\Livewire\TahunAjaran;
+use App\Livewire\WaliManagement;
 use App\Livewire\Actions\GuruAction;
 use App\Livewire\Actions\KelasAction;
 use App\Livewire\Actions\TahunAjaranAction;
@@ -52,6 +53,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     // Hapus permanen Guru & Siswa hanya oleh Administrator
     Route::delete('/gurus/{guru}', [GuruAction::class, 'destroy'])->name('gurus.destroy');
     Route::delete('/siswa/{siswa}', [\App\Livewire\Actions\SiswaAction::class, 'destroy'])->name('siswa.destroy');
+
+    // Manajemen Wali Murid & Verifikasi Tautan Anak (Eksklusif Administrator)
+    Route::get('/wali-management', WaliManagement\Index::class)->name('wali-management.index');
 
     // Ubah & Hapus Kelas (cegah guru mengambil alih wali_kelas_id kelas lain)
     Route::get('/kelas/{kela}/edit', Kelas\Edit::class)->name('kelas.edit');

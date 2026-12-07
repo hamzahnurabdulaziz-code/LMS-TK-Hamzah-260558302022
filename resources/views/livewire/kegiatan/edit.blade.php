@@ -72,9 +72,13 @@
             </div>
 
             <div class="pt-4 flex items-center justify-between border-t border-slate-100">
-                <a href="{{ route('kegiatan.destroy', $kegiatan) }}"
-                   onclick="event.preventDefault(); if (confirm('Arsipkan atau hapus kegiatan ini?')) { document.getElementById('delete-kegiatan-form-{{ $kegiatan->id }}').submit(); }"
-                   class="text-rose-600 text-xs font-bold hover:underline">Hapus / Arsipkan</a>
+                @can('delete', $kegiatan)
+                    <a href="{{ route('kegiatan.destroy', $kegiatan) }}"
+                       onclick="event.preventDefault(); if (confirm('Arsipkan atau hapus kegiatan ini?')) { document.getElementById('delete-kegiatan-form-{{ $kegiatan->id }}').submit(); }"
+                       class="text-rose-600 text-xs font-bold hover:underline">Hapus / Arsipkan</a>
+                @else
+                    <span></span>
+                @endcan
 
                 <div class="flex items-center gap-3">
                     <a href="{{ route('kegiatan.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">Batal</a>

@@ -108,7 +108,7 @@
             <p class="text-xs text-slate-500">
                 Belum memiliki akun?
                 <a href="{{ route('register') }}" class="font-bold text-emerald-700 hover:underline">
-                    Daftar Santri / Pendidik
+                    Daftar sebagai Wali Murid
                 </a>
             </p>
         </div>

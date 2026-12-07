@@ -25,7 +25,8 @@ class AiAsistenAction
             'api_key' => 'nullable|string',
         ]);
 
-        $siswa = Siswa::findOrFail($request->siswa_id);
+        $siswa = Siswa::with('kelasModel')->findOrFail($request->siswa_id);
+        \App\Models\PerkembanganSiswa::authorizeClassAccess(\Illuminate\Support\Facades\Auth::user(), $siswa);
         $aspek = $request->aspek_perkembangan;
         $draft = trim($request->catatan_kasar);
         $tone = $request->input('tone', 'islami');

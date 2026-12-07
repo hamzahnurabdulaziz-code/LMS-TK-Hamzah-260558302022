@@ -6,9 +6,8 @@ use App\Services\Auth\CredentialAuthenticator;
 use App\Models\User;
 use App\Models\Guru;
 use App\Models\Wali;
-use App\Models\Siswa;
-use App\Models\Notifikasi;
 use App\Models\AuditLog;
+use App\Services\ParentVerificationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -92,7 +91,7 @@ class AuthAction
         return view('auth.register');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, ParentVerificationService $verificationService): RedirectResponse
     {
         if ($request->filled('role') && strtolower((string) $request->input('role')) !== 'wali_murid') {
             throw ValidationException::withMessages([
@@ -107,72 +106,26 @@ class AuthAction
             'no_hp' => ['nullable', 'string', 'max:25'],
             'alamat' => ['nullable', 'string', 'max:500'],
             'hubungan' => ['nullable', 'in:Ayah,Ibu,Wali,Orang Tua'],
-            'kode_undangan' => ['required', 'string', 'max:64'],
+            'kode_undangan' => ['nullable', 'string', 'max:64'],
+            'child_name' => ['required_without:kode_undangan', 'nullable', 'string', 'max:150'],
+            'child_identifier' => ['nullable', 'string', 'max:50'],
+            'child_birth_date' => ['nullable', 'date', 'before_or_equal:today'],
         ], [
-            'kode_undangan.required' => 'Kode undangan resmi dari sekolah wajib diisi untuk menautkan akun Wali Murid dengan ananda.',
+            'child_name.required_without' => 'Nama lengkap anak wajib diisi apabila tidak menggunakan kode undangan sekolah.',
+            'child_birth_date.before_or_equal' => 'Tanggal lahir anak tidak boleh berada di masa depan.',
         ]);
 
-        $plainCode = strtoupper(trim((string) $validated['kode_undangan']));
-        $tokenHash = hash('sha256', $plainCode);
-
-        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $tokenHash) {
-            $invite = \App\Models\SiswaInvite::where('token_hash', $tokenHash)
-                ->lockForUpdate()
-                ->first();
-
-            if (!$invite || !$invite->isUsable($validated['email'])) {
-                throw ValidationException::withMessages([
-                    'kode_undangan' => 'Kode undangan tidak valid, sudah digunakan, kedaluwarsa, atau tidak sesuai dengan alamat email yang didaftarkan.',
-                ]);
-            }
-
-            $user = new User([
-                'name' => $validated['name'],
-                'email' => strtolower(trim($validated['email'])),
-                'password' => Hash::make($validated['password']),
-                'account_status' => 'active',
-            ]);
-            $user->forceFill([
-                'role' => 'wali_murid',
-                'email_verified_at' => null,
-            ])->save();
-
-            $wali = Wali::create([
-                'user_id' => $user->id,
-                'nama' => $validated['name'],
-                'no_hp' => $validated['no_hp'] ?? '-',
-                'alamat' => $validated['alamat'] ?? null,
-            ]);
-
-            $hubungan = $validated['hubungan'] ?? $invite->hubungan ?? 'Orang Tua';
-            $wali->siswas()->syncWithoutDetaching([
-                $invite->siswa_id => ['hubungan' => $hubungan],
-            ]);
-
-            $invite->update([
-                'used_at' => now(),
-                'used_by_user_id' => $user->id,
-            ]);
-
-            Notifikasi::create([
-                'user_id' => $user->id,
-                'wali_murid_id' => $wali->id,
-                'judul' => 'Ahlan Wa Sahlan di Portal TKIT Al-Kautsar',
-                'isi' => 'Selamat datang Bapak/Ibu ' . $user->name . '. Akun Anda telah terhubung secara aman melalui kode undangan sekolah. Silakan verifikasi alamat email Anda.',
-                'dibaca_pada' => null,
-            ]);
-
-            AuditLog::log('register_wali', 'users', $user->id, "Registrasi Wali Murid {$user->email} melalui kode undangan untuk siswa ID {$invite->siswa_id}", $user->id);
-
-            return $user;
-        });
+        $user = $verificationService->registerWaliFromSubmission($validated);
 
         event(new Registered($user));
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', [], false))->with('success', 'Akun Wali Murid berhasil didaftarkan! Silakan cek email untuk verifikasi.');
+        return redirect()->intended(route('dashboard', [], false))->with(
+            'success',
+            'Akun Wali Murid berhasil didaftarkan! Silakan cek kotak masuk email Anda untuk verifikasi.'
+        );
     }
 
     public function showForgotPassword(): View
@@ -339,15 +292,18 @@ class AuthAction
                     : view('auth.verify-email');
     }
 
-    public function verifyEmail(EmailVerificationRequest $request): RedirectResponse
+    public function verifyEmail(EmailVerificationRequest $request, ParentVerificationService $verificationService): RedirectResponse
     {
         if ($request->user()->hasVerifiedEmail()) {
+            $verificationService->autoActivateTrustedLinksForUser($request->user());
+
             return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');
         }
 
         if ($request->user()->markEmailAsVerified()) {
             event(new Verified($request->user()));
             AuditLog::log('email_verified', 'users', $request->user()->id, "Verifikasi alamat email berhasil untuk akun {$request->user()->name}");
+            $verificationService->autoActivateTrustedLinksForUser($request->user());
         }
 
         return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');

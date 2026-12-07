@@ -312,6 +312,7 @@ class PengumumanService
 
                 $waliIds = DB::table('siswa_wali_murid')
                              ->whereIn('siswa_id', $siswaIds)
+                             ->where('status', 'terverifikasi')
                              ->pluck('wali_murid_id')
                              ->unique();
 
@@ -324,7 +325,7 @@ class PengumumanService
             $isiNotif = Str::limit(strip_tags($pengumuman->isi), 140);
             $linkNotif = route('pengumuman.show', $pengumuman);
 
-            $waliQuery->select('id')->chunkById(200, function ($walisChunk) use (
+            $waliQuery->select(['id', 'user_id'])->chunkById(200, function ($walisChunk) use (
                 $pengumuman,
                 $judulNotif,
                 $isiNotif,
@@ -346,7 +347,7 @@ class PengumumanService
                     $rows[] = [
                         'wali_murid_id' => $wali->id,
                         'pengumuman_id' => $pengumuman->id,
-                        'user_id' => $pengumuman->user_id,
+                        'user_id' => $wali->user_id,
                         'judul' => $judulNotif,
                         'isi' => $isiNotif,
                         'link_url' => $linkNotif,

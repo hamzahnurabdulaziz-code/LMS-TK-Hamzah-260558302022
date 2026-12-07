@@ -46,7 +46,7 @@ class Index extends Component
 
         $this->validate([
             'newKelasNama' => 'required|string|max:100',
-            'newKelasTingkat' => 'required|in:TK-A,TK-B',
+            'newKelasTingkat' => 'nullable|string|max:30',
             'newKelasWaliId' => 'nullable|exists:gurus,id',
             'newKelasKapasitas' => 'required|integer|min:1|max:100',
             'newKelasStatus' => 'required|in:aktif,nonaktif',
@@ -65,7 +65,7 @@ class Index extends Component
 
         $kelas = Kelas::create([
             'nama_kelas' => trim($this->newKelasNama),
-            'tingkat' => $this->newKelasTingkat,
+            'tingkat' => trim($this->newKelasTingkat) ?: 'Umum',
             'kapasitas' => $this->newKelasKapasitas,
             'status' => $this->newKelasStatus,
             'tahun_ajaran' => $activeTa?->nama ?? '2026/2027',
@@ -78,6 +78,39 @@ class Index extends Component
 
         $this->closeTambahModal();
         session()->flash('success', "Rombel/Kelas {$kelas->nama_kelas} berhasil ditambahkan!");
+    }
+
+    public function seedInitialClassesABCD(): void
+    {
+        \Illuminate\Support\Facades\Gate::authorize('create', Kelas::class);
+
+        $activeTa = TahunAjaran::where('status', 'aktif')->first() ?? TahunAjaran::latest()->first();
+        $created = [];
+
+        foreach (['Kelas A', 'Kelas B', 'Kelas C', 'Kelas D'] as $nama) {
+            $k = Kelas::firstOrCreate(
+                [
+                    'nama_kelas' => $nama,
+                    'tahun_ajaran_id' => $activeTa?->id,
+                ],
+                [
+                    'tingkat' => in_array($nama, ['Kelas A', 'Kelas B'], true) ? 'TK-A' : 'TK-B',
+                    'kapasitas' => 20,
+                    'status' => 'aktif',
+                    'tahun_ajaran' => $activeTa?->nama ?? '2026/2027',
+                ]
+            );
+            if ($k->wasRecentlyCreated) {
+                $created[] = $nama;
+            }
+        }
+
+        if (!empty($created)) {
+            AuditLog::log('create', 'kelas', null, 'Menambahkan kelas awal: ' . implode(', ', $created));
+            session()->flash('success', 'Berhasil menambahkan kelas awal: ' . implode(', ', $created) . '.');
+        } else {
+            session()->flash('success', 'Seluruh kelas awal (Kelas A, B, C, D) sudah tersedia pada tahun ajaran aktif.');
+        }
     }
 
     public function openGunakanKelasLamaModal(): void

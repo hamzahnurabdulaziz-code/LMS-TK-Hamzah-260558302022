@@ -16,13 +16,15 @@
         </div>
 
         <div class="flex items-center gap-2.5">
-            <a href="{{ route('kegiatan.create') }}"
-               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                + Tambah Kegiatan Baru
-            </a>
+            @can('create', \App\Models\Kegiatan::class)
+                <a href="{{ route('kegiatan.create') }}"
+                   class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    + Tambah Kegiatan Baru
+                </a>
+            @endcan
         </div>
     </div>
 
@@ -94,13 +96,19 @@
                         <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                             {{ $keg->kategori?->nama_kategori ?? 'Umum' }}
                         </span>
-                        <button type="button"
-                                wire:click="toggleStatus({{ $keg->id }})"
-                                wire:loading.attr="disabled"
-                                aria-label="Ubah status kegiatan {{ $keg->nama_kegiatan }}"
-                                class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $keg->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' }} cursor-pointer disabled:opacity-50">
-                            {{ ucfirst($keg->status) }}
-                        </button>
+                        @can('update', $keg)
+                            <button type="button"
+                                    wire:click="toggleStatus({{ $keg->id }})"
+                                    wire:loading.attr="disabled"
+                                    aria-label="Ubah status kegiatan {{ $keg->nama_kegiatan }}"
+                                    class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $keg->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' }} cursor-pointer disabled:opacity-50">
+                                {{ ucfirst($keg->status) }}
+                            </button>
+                        @else
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $keg->status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' }}">
+                                {{ ucfirst($keg->status) }}
+                            </span>
+                        @endcan
                     </div>
 
                     <h3 class="text-base font-bold text-slate-800 mb-1 line-clamp-2">
@@ -125,9 +133,11 @@
                     </a>
 
                     <div class="flex items-center gap-1.5">
-                        <a href="{{ route('kegiatan.edit', $keg) }}" aria-label="Edit kegiatan {{ $keg->nama_kegiatan }}" title="Edit Kegiatan" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        </a>
+                        @can('update', $keg)
+                            <a href="{{ route('kegiatan.edit', $keg) }}" aria-label="Edit kegiatan {{ $keg->nama_kegiatan }}" title="Edit Kegiatan" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </a>
+                        @endcan
                     </div>
                 </div>
             </div>

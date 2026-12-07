@@ -86,12 +86,11 @@ class LivewirePagesPostMigrationVerificationTest extends TestCase
         }
 
         $this->get('/kegiatan')->assertStatus(200);
-        // Admin dilarang menambah kegiatan pembelajaran (khusus kewenangan Guru/Pendidik)
-        $this->get('/kegiatan/create')->assertStatus(403);
+        // Admin berwenang membuat dan mengedit kegiatan pembelajaran (secara resmi tanpa fake guru_id)
+        $this->get('/kegiatan/create')->assertStatus(200);
         $kegiatan = Kegiatan::first();
         if ($kegiatan) {
-            // Admin dilarang mengedit kegiatan pembelajaran (khusus kewenangan Guru pengampu/wali kelas)
-            $this->get("/kegiatan/{$kegiatan->id}/edit")->assertStatus(403);
+            $this->get("/kegiatan/{$kegiatan->id}/edit")->assertStatus(200);
         }
 
         $this->get('/penilaian')->assertStatus(200);

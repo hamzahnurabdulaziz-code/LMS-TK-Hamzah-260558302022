@@ -37,7 +37,9 @@ class Edit extends Component
 
             $penilaians = PenilaianSiswa::where('siswa_id', $this->siswa->id)
                 ->whereIn('kegiatan_id', $kegiatans->pluck('id'))
+                ->where('status', 'final')
                 ->orderByDesc('tanggal_penilaian')
+                ->orderByDesc('id')
                 ->get();
 
             $this->kategoriHasil = [];

@@ -154,6 +154,13 @@ class GuruExcelService
 
     public function parseAndValidateUpload(UploadedFile $file): array
     {
+        $rawRows = $this->extractRowsFromUploadedFile($file);
+
+        return $this->validateParsedRows($rawRows);
+    }
+
+    public function extractRowsFromUploadedFile(UploadedFile $file): array
+    {
         $ext = strtolower($file->getClientOriginalExtension());
         if (!in_array($ext, ['xlsx', 'csv'], true)) {
             throw new InvalidArgumentException(
@@ -170,11 +177,14 @@ class GuruExcelService
             throw new InvalidArgumentException('File upload tidak dapat dibaca.');
         }
 
-        $rawRows = $ext === 'xlsx'
+        return $ext === 'xlsx'
             ? $this->readXlsxRowsSafely($realPath)
             : $this->readCsvRowsSafely($realPath);
+    }
 
-        return $this->validateParsedRows($rawRows);
+    public function parseDateValue(string $val): ?string
+    {
+        return $this->parseSpreadsheetDate($val);
     }
 
     public function parseRawRows(array $rawRows): array

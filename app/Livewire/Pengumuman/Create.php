@@ -308,33 +308,37 @@ class Create extends Component
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
-        $pengumuman = Pengumuman::create([
-            'user_id' => Auth::id(),
-            'judul' => $this->judul,
-            'kategori' => $this->kategori,
-            'target' => $this->target,
-            'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-            'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-            'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : date('Y-m-d'),
-            'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-            'waktu_kegiatan' => $this->waktu_kegiatan,
-            'tempat_kegiatan' => $this->tempat_kegiatan,
-            'isi' => $this->isi ?: '-',
-            'lampiran' => $lampiranPath,
-            'status' => 'draft',
-            'is_active' => false,
-        ]);
+        $pengumuman = \Illuminate\Support\Facades\DB::transaction(function () use ($lampiranPath, $primaryKelasId) {
+            $pengumuman = Pengumuman::create([
+                'user_id' => Auth::id(),
+                'judul' => $this->judul,
+                'kategori' => $this->kategori,
+                'target' => $this->target,
+                'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : date('Y-m-d'),
+                'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                'waktu_kegiatan' => $this->waktu_kegiatan,
+                'tempat_kegiatan' => $this->tempat_kegiatan,
+                'isi' => $this->isi ?: '-',
+                'lampiran' => $lampiranPath,
+                'status' => 'draft',
+                'is_active' => false,
+            ]);
 
-        if ($this->target === 'Semua Kelas') {
-            $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
-            if (!empty($allClassIds)) {
-                $pengumuman->kelasTargets()->sync($allClassIds);
+            if ($this->target === 'Semua Kelas') {
+                $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                if (!empty($allClassIds)) {
+                    $pengumuman->kelasTargets()->sync($allClassIds);
+                }
+            } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
             }
-        } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-            $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
-        }
 
-        AuditLog::log('create', 'pengumumans', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
+            AuditLog::log('create', 'pengumumans', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
+
+            return $pengumuman;
+        });
 
         session()->flash('success', 'Draf pengumuman berhasil disimpan tanpa mengirimkan notifikasi.');
         return redirect()->route('pengumuman.index');
@@ -368,34 +372,36 @@ class Create extends Component
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
-        $pengumuman = Pengumuman::create([
-            'user_id' => Auth::id(),
-            'judul' => $this->judul,
-            'kategori' => $this->kategori,
-            'target' => $this->target,
-            'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-            'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-            'tanggal_publish' => $this->tanggalPublish,
-            'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-            'waktu_kegiatan' => $this->waktu_kegiatan,
-            'tempat_kegiatan' => $this->tempat_kegiatan,
-            'isi' => $this->isi,
-            'lampiran' => $lampiranPath,
-            'status' => 'published',
-            'is_active' => true,
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($service, $lampiranPath, $primaryKelasId) {
+            $pengumuman = Pengumuman::create([
+                'user_id' => Auth::id(),
+                'judul' => $this->judul,
+                'kategori' => $this->kategori,
+                'target' => $this->target,
+                'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                'tanggal_publish' => $this->tanggalPublish,
+                'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                'waktu_kegiatan' => $this->waktu_kegiatan,
+                'tempat_kegiatan' => $this->tempat_kegiatan,
+                'isi' => $this->isi,
+                'lampiran' => $lampiranPath,
+                'status' => 'published',
+                'is_active' => true,
+            ]);
 
-        if ($this->target === 'Semua Kelas') {
-            $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
-            if (!empty($allClassIds)) {
-                $pengumuman->kelasTargets()->sync($allClassIds);
+            if ($this->target === 'Semua Kelas') {
+                $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                if (!empty($allClassIds)) {
+                    $pengumuman->kelasTargets()->sync($allClassIds);
+                }
+            } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
             }
-        } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-            $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
-        }
 
-        // Call service to broadcast notifications with deduplication & retry-safety
-        $service->publishAndNotify($pengumuman);
+            // Call service to broadcast notifications with deduplication & retry-safety
+            $service->publishAndNotify($pengumuman);
+        });
 
         session()->flash('success', 'Pengumuman sekolah berhasil dipublikasikan dan dinotifikasikan kepada wali murid!');
         return redirect()->route('pengumuman.index');
@@ -431,16 +437,23 @@ class Create extends Component
         $authorizedClasses = $service->getAuthorizedClasses($user, $this->tahun_ajaran_id);
         $tahunAjaranList = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
 
-        // Data pendukung modal tambah kelas & gunakan kelas lama
-        $historicalClasses = Kelas::where('tahun_ajaran_id', '!=', $this->tahun_ajaran_id)
-            ->orWhereNull('tahun_ajaran_id')
-            ->orderBy('nama_kelas')
-            ->get();
+        // Data pendukung modal tambah kelas & gunakan kelas lama (hanya dimuat saat modal dibuka)
+        $historicalClasses = $this->showGunakanKelasLamaModal
+            ? Kelas::with('waliKelas')
+                ->where(function ($q) {
+                    $q->where('tahun_ajaran_id', '!=', $this->tahun_ajaran_id)
+                        ->orWhereNull('tahun_ajaran_id');
+                })
+                ->orderBy('nama_kelas')
+                ->get()
+            : collect();
 
-        $activeGurus = Guru::where('is_active', true)
-            ->where('status', 'aktif')
-            ->orderBy('nama_lengkap')
-            ->get();
+        $activeGurus = ($this->showTambahKelasModal || $this->showGunakanKelasLamaModal)
+            ? Guru::where('is_active', true)
+                ->where('status', 'aktif')
+                ->orderBy('nama_lengkap')
+                ->get()
+            : collect();
 
         return view('livewire.pengumuman.create', [
             'authorizedClasses' => $authorizedClasses,

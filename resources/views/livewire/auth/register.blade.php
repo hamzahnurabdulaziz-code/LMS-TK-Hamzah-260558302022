@@ -5,28 +5,70 @@
     </div>
 
     <div class="mb-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-        <p class="font-bold">Informasi Keamanan Pendaftaran</p>
+        <p class="font-bold">Pendaftaran Mandiri Wali Santri</p>
         <p class="mt-1 text-emerald-800 leading-relaxed">
-            Pendaftaran publik khusus untuk <strong>Wali Santri</strong> menggunakan <strong>Kode Undangan</strong> sekali pakai dari Administrator sekolah. Akun Tenaga Pendidik (Guru) dibuat langsung oleh Administrator melalui undangan email resmi.
+            Orang tua / Wali dapat mendaftar mandiri dengan mengisi nama ananda (atau memasukkan <strong>Kode Undangan</strong> opsional bila sudah menerima dari sekolah). Akun Tenaga Pendidik (Guru) tetap dibuat khusus oleh Administrator.
         </p>
     </div>
 
     <form wire:submit="register" class="space-y-4">
         @csrf
 
-        <!-- Kode Undangan Sekolah -->
-        <div>
-            <label for="kode_undangan" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Kode Undangan Wali Santri <span class="text-rose-500">*</span>
-            </label>
-            <input id="kode_undangan"
-                   type="text"
-                   wire:model="kode_undangan"
-                   required
-                   autocomplete="off"
-                   placeholder="Contoh: TKIT-XXXXXXXXXXXX"
-                   class="w-full text-xs font-mono uppercase rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('kode_undangan') border-rose-500 @enderror">
-            @error('kode_undangan') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+        <!-- Informasi Santri yang Ditautkan (Self-Service) -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                Identitas Santri / Ananda
+            </p>
+            <div>
+                <label for="child_name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Nama Lengkap Anak @if(trim($kode_undangan) === '') <span class="text-rose-500">*</span> @endif
+                </label>
+                <input id="child_name"
+                       type="text"
+                       wire:model="child_name"
+                       placeholder="Contoh: Muhammad Fatih Al-Kautsar"
+                       class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('child_name') border-rose-500 @enderror">
+                @error('child_name') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="child_identifier" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        NIS / NISN / NIK Anak (Opsional)
+                    </label>
+                    <input id="child_identifier"
+                           type="text"
+                           wire:model="child_identifier"
+                           placeholder="Masukkan jika sudah mengetahui"
+                           class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('child_identifier') border-rose-500 @enderror">
+                    @error('child_identifier') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="child_birth_date" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Tanggal Lahir Anak (Opsional)
+                    </label>
+                    <input id="child_birth_date"
+                           type="date"
+                           max="{{ date('Y-m-d') }}"
+                           wire:model="child_birth_date"
+                           class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('child_birth_date') border-rose-500 @enderror">
+                    @error('child_birth_date') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <!-- Kode Undangan Sekolah (Opsional) -->
+            <div>
+                <label for="kode_undangan" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Kode Undangan Wali Santri <span class="text-slate-400 font-normal normal-case">(Opsional — jika diberi pihak TU)</span>
+                </label>
+                <input id="kode_undangan"
+                       type="text"
+                       wire:model.live="kode_undangan"
+                       autocomplete="off"
+                       placeholder="Kosongkan jika mendaftar mandiri tanpa kode"
+                       class="w-full text-xs font-mono uppercase rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('kode_undangan') border-rose-500 @enderror">
+                @error('kode_undangan') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
+            </div>
         </div>
 
         <!-- Nama Lengkap -->

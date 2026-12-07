@@ -140,21 +140,9 @@ class AppServiceProvider extends ServiceProvider
             }
 
             if ($user) {
-                if ($user->isWaliMurid() && $user->wali) {
-                    $unreadNotifCount = $user->wali->notifikasis()->whereNull('dibaca_pada')->count();
-                    $headerNotifikasis = $user->wali->notifikasis()->latest()->take(6)->get();
-                } else {
-                    $guruId = $user->guru?->id;
-                    $query = \App\Models\Notifikasi::query();
-                    $query->where(function ($q) use ($user, $guruId) {
-                        $q->where('user_id', $user->id);
-                        if ($guruId) {
-                            $q->orWhere('guru_id', $guruId);
-                        }
-                    });
-                    $unreadNotifCount = (clone $query)->whereNull('dibaca_pada')->count();
-                    $headerNotifikasis = $query->latest()->take(6)->get();
-                }
+                $notifQuery = \App\Models\Notifikasi::ownedBy($user);
+                $unreadNotifCount = (clone $notifQuery)->whereNull('dibaca_pada')->count();
+                $headerNotifikasis = $notifQuery->latest()->take(6)->get();
             }
 
             $payload = [

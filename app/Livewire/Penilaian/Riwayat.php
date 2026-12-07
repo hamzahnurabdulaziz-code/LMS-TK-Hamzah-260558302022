@@ -56,22 +56,40 @@ class Riwayat extends Component
 
     public function render()
     {
-        $kelasList = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas')->get();
-        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap')->get();
-        $kegiatans = Kegiatan::select(['id', 'nama_kegiatan', 'kelas_id'])->orderBy('nama_kegiatan')->get();
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
 
+        $kelasQuery = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas');
+        $siswaQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->orderBy('nama_lengkap');
+        $kegiatanQuery = Kegiatan::select(['id', 'nama_kegiatan', 'kelas_id'])->orderBy('nama_kegiatan');
         $query = PenilaianSiswa::with(['siswa.kelasModel', 'kegiatan.kategori', 'guru']);
 
+        if ($allowedKelasIds !== null) {
+            $safeIds = empty($allowedKelasIds) ? [-1] : $allowedKelasIds;
+            $kelasQuery->whereIn('id', $safeIds);
+            $siswaQuery->whereIn('kelas_id', $safeIds);
+            $kegiatanQuery->whereIn('kelas_id', $safeIds);
+            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $safeIds));
+        }
+
+        $kelasList = $kelasQuery->get();
+        $siswas = $siswaQuery->get();
+        $kegiatans = $kegiatanQuery->get();
+
         if (!empty($this->selectedSiswaId)) {
-            $query->where('siswa_id', $this->selectedSiswaId);
+            $query->where('siswa_id', (int) $this->selectedSiswaId);
         }
         if (!empty($this->selectedKegiatanId)) {
-            $query->where('kegiatan_id', $this->selectedKegiatanId);
+            $query->where('kegiatan_id', (int) $this->selectedKegiatanId);
         }
         if (!empty($this->selectedKelasId)) {
-            $query->whereHas('siswa', function ($q) {
-                $q->where('kelas_id', $this->selectedKelasId);
-            });
+            $reqKelasId = (int) $this->selectedKelasId;
+            if ($allowedKelasIds === null || in_array($reqKelasId, $allowedKelasIds, true)) {
+                $query->whereHas('siswa', function ($q) use ($reqKelasId) {
+                    $q->where('kelas_id', $reqKelasId);
+                });
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
         if (!empty($this->selectedTanggal)) {
             $query->where('tanggal_penilaian', \Carbon\Carbon::parse($this->selectedTanggal)->toDateString());

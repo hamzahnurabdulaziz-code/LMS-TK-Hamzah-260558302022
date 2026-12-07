@@ -23,13 +23,22 @@
                 </svg>
                 Cetak Rekap Siswa
             </a>
-            <a href="{{ route('siswa.create') }}"
-               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                + Tambah Santri Baru
-            </a>
+            @if(auth()->user()?->isAdmin())
+                <a href="{{ route('siswa.import') }}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 border border-emerald-200 shadow-2xs transition">
+                    <span>📥</span>
+                    <span>Import Excel Santri</span>
+                </a>
+            @endif
+            @can('create', \App\Models\Siswa::class)
+                <a href="{{ route('siswa.create') }}"
+                   class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    + Tambah Santri Baru
+                </a>
+            @endcan
         </div>
     </div>
 
@@ -47,6 +56,16 @@
             <div class="flex items-center gap-3">
                 <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">!</span>
                 <span class="text-sm font-semibold">{{ session('error') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if($hasNoAssignedClass)
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-xs flex items-start gap-3">
+            <span class="text-lg leading-none">⚠️</span>
+            <div>
+                <p class="font-bold">Akun Guru Anda belum ditugaskan sebagai Wali Kelas pada Tahun Ajaran aktif.</p>
+                <p class="mt-0.5 text-amber-800">Daftar santri yang tampil akan menyesuaikan kelas yang Anda ampu. Silakan hubungi Administrator untuk menetapkan penugasan kelas Anda.</p>
             </div>
         </div>
     @endif
@@ -113,8 +132,11 @@
 
                 <select wire:model.live="kelasId"
                         aria-label="Filter berdasarkan rombel kelas"
-                        class="w-full sm:w-40 py-2 px-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition bg-white">
+                        class="w-full sm:w-44 py-2 px-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition bg-white">
                     <option value="">Semua Rombel</option>
+                    @if(auth()->user()?->isAdmin())
+                        <option value="unassigned">Belum Ada Kelas ({{ $totalTanpaKelas }})</option>
+                    @endif
                     @foreach ($kelasList as $kelasItem)
                         <option wire:key="siswa-filter-kelas-{{ $kelasItem->id }}" value="{{ $kelasItem->id }}">{{ $kelasItem->nama_kelas }}</option>
                     @endforeach
@@ -132,12 +154,36 @@
             </div>
         </div>
 
+        @if(auth()->user()?->isAdmin() && count($selectedSiswaIds) > 0)
+            <div class="px-5 py-3 bg-emerald-50/90 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <p class="font-bold text-emerald-900">{{ count($selectedSiswaIds) }} santri dipilih untuk penempatan rombel:</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select wire:model="bulkTargetKelasId" aria-label="Pilih kelas tujuan penempatan massal" class="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs">
+                        <option value="">-- Pilih Kelas Aktif Tujuan --</option>
+                        @foreach($kelasList->where('status', 'aktif') as $kTarget)
+                            <option wire:key="bulk-kelas-{{ $kTarget->id }}" value="{{ $kTarget->id }}">{{ $kTarget->nama_kelas }} ({{ $kTarget->tahun_ajaran }})</option>
+                        @endforeach
+                    </select>
+                    <button type="button"
+                            wire:click="assignSelectedToKelas"
+                            wire:loading.attr="disabled"
+                            class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50">
+                        Tempatkan ke Kelas
+                    </button>
+                </div>
+                @error('bulkTargetKelasId') <p class="w-full text-rose-600 font-semibold">{{ $message }}</p> @enderror
+            </div>
+        @endif
+
         <!-- Table -->
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100 text-left">
                 <thead class="bg-slate-50/75 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-4 sm:px-6">Nama & NIS</th>
+                        @if(auth()->user()?->isAdmin())
+                            <th class="py-3.5 pl-4 w-8">Pilih</th>
+                        @endif
+                        <th class="py-3.5 px-4 sm:px-6">Nama &amp; NIS</th>
                         <th class="py-3.5 px-4">Rombel / Kelas</th>
                         <th class="py-3.5 px-4">Jenis Kelamin</th>
                         <th class="py-3.5 px-4 text-center">Status</th>
@@ -147,6 +193,15 @@
                 <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse ($siswas as $siswa)
                         <tr wire:key="siswa-row-{{ $siswa->id }}" class="hover:bg-slate-50/60 transition">
+                            @if(auth()->user()?->isAdmin())
+                                <td class="py-3.5 pl-4">
+                                    <input type="checkbox"
+                                           wire:model.live="selectedSiswaIds"
+                                           value="{{ $siswa->id }}"
+                                           aria-label="Pilih {{ $siswa->nama_lengkap }}"
+                                           class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                </td>
+                            @endif
                             <td class="py-3.5 px-4 sm:px-6">
                                 <div class="flex items-center gap-3">
                                     <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 font-bold flex items-center justify-center flex-shrink-0 text-xs">
@@ -210,7 +265,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-10 text-center">
+                            <td colspan="{{ auth()->user()?->isAdmin() ? 6 : 5 }}" class="py-10 text-center">
                                 <x-empty-states.empty
                                     icon="🧒"
                                     title="Data Santri Tidak Ditemukan"

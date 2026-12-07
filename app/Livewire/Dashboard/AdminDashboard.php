@@ -59,10 +59,6 @@ class AdminDashboard extends Component
         $izinToday = (int) ($todayStats->izin ?? 0);
         $alpaToday = (int) ($todayStats->alpa ?? 0);
         $sakitToday = (int) ($todayStats->sakit ?? 0);
-        $alpaSiswasToday = Absensi::where('tanggal', $today)
-            ->whereIn('status_hadir', ['alpa', 'alpha'])
-            ->with('siswa.kelasModel')
-            ->get();
 
         // Surat Izin & Sakit Santri Terkini
         $guruId = $user?->guru?->id;
@@ -97,7 +93,6 @@ class AdminDashboard extends Component
             'izinToday' => $izinToday,
             'alpaToday' => $alpaToday,
             'sakitToday' => $sakitToday,
-            'alpaSiswasToday' => $alpaSiswasToday,
             'today' => $today,
             'suratIzinMasukToday' => $suratIzinMasukToday,
         ]);

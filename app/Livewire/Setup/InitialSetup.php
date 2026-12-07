@@ -173,6 +173,50 @@ class InitialSetup extends Component
         session()->flash('success', 'Kelas baru berhasil ditambahkan.');
     }
 
+    public function seedInitialClassesABCD(): void
+    {
+        $this->authorizeAdmin();
+
+        $ta = TahunAjaran::active();
+        if (!$ta) {
+            $this->addError('newKelasNama', 'Buat Tahun Ajaran aktif terlebih dahulu pada langkah 2.');
+            return;
+        }
+
+        $defaults = [
+            ['nama_kelas' => 'Kelas A', 'tingkat' => 'TK-A', 'kapasitas' => 20],
+            ['nama_kelas' => 'Kelas B', 'tingkat' => 'TK-A', 'kapasitas' => 20],
+            ['nama_kelas' => 'Kelas C', 'tingkat' => 'TK-B', 'kapasitas' => 20],
+            ['nama_kelas' => 'Kelas D', 'tingkat' => 'TK-B', 'kapasitas' => 20],
+        ];
+
+        $created = 0;
+        foreach ($defaults as $item) {
+            $kelas = Kelas::firstOrCreate(
+                [
+                    'nama_kelas' => $item['nama_kelas'],
+                    'tahun_ajaran_id' => $ta->id,
+                ],
+                [
+                    'tingkat' => $item['tingkat'],
+                    'kapasitas' => $item['kapasitas'],
+                    'status' => 'aktif',
+                    'tahun_ajaran' => $ta->nama,
+                ]
+            );
+            if ($kelas->wasRecentlyCreated) {
+                $created++;
+            }
+        }
+
+        session()->flash(
+            'success',
+            $created > 0
+                ? "{$created} rombel awal (Kelas A–D) berhasil ditambahkan."
+                : 'Seluruh rombel Kelas A, B, C, dan D sudah tersedia pada tahun ajaran aktif.'
+        );
+    }
+
     public function quickAssignWali(): void
     {
         $this->authorizeAdmin();

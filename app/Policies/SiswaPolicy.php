@@ -25,7 +25,7 @@ class SiswaPolicy
 
         if ($user->isGuru() && $user->guru) {
             if ($siswa->kelas_id === null) {
-                return true;
+                return false;
             }
             $siswa->loadMissing('kelasModel');
 
@@ -57,6 +57,11 @@ class SiswaPolicy
         $kelas = Kelas::find($targetKelasId);
 
         return $kelas !== null && (int) $kelas->wali_kelas_id === (int) $user->guru->id;
+    }
+
+    public function import(User $user): bool
+    {
+        return $this->create($user);
     }
 
     public function update(User $user, Siswa $siswa, ?int $targetKelasId = null): bool

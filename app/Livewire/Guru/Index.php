@@ -395,11 +395,13 @@ class Index extends Component
         }
         $totalWaliKelas = $kelasQuery->distinct('wali_kelas_id')->count('wali_kelas_id');
 
-        $availableReplacementGurus = Guru::where('is_active', true)
-            ->where('status', 'aktif')
-            ->where('id', '!=', $this->selectedGuruId ?? 0)
-            ->orderBy('nama_lengkap')
-            ->get();
+        $availableReplacementGurus = $this->showDeactivateModal
+            ? Guru::where('is_active', true)
+                ->where('status', 'aktif')
+                ->where('id', '!=', $this->selectedGuruId ?? 0)
+                ->orderBy('nama_lengkap')
+                ->get()
+            : collect();
 
         $jabatanOptions = Guru::whereNotNull('jabatan')
             ->where('jabatan', '!=', '')

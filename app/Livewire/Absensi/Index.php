@@ -26,25 +26,34 @@ class Index extends Component
 
     public function mount()
     {
-        $this->tanggal = request('tanggal', Carbon::now()->toDateString());
+        $this->tanggal = (string) request('tanggal', Carbon::now()->toDateString());
+        $this->tanggal = $this->safeDateString();
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+
         if (request('kelas_id')) {
-            $this->kelas_id = (string) request('kelas_id');
-        } elseif (Auth::check() && Auth::user()->isGuru() && Auth::user()->guru) {
-            $ampu = Auth::user()->guru->kelasAmpuan()->where('status', 'aktif')->first();
-            if ($ampu) {
-                $this->kelas_id = (string) $ampu->id;
+            $reqKelasId = (int) request('kelas_id');
+            if ($allowedKelasIds !== null && !in_array($reqKelasId, $allowedKelasIds, true)) {
+                abort(403, 'Anda hanya berwenang mengelola presensi pada kelas yang Anda ampu.');
             }
+            $this->kelas_id = (string) $reqKelasId;
+        } elseif ($allowedKelasIds !== null) {
+            $this->kelas_id = !empty($allowedKelasIds) ? (string) $allowedKelasIds[0] : '';
         }
         $this->loadData();
     }
 
     public function updatedTanggal()
     {
+        $this->tanggal = $this->safeDateString();
         $this->loadData();
     }
 
     public function updatedKelasId()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && $this->kelas_id !== '' && !in_array((int) $this->kelas_id, $allowedKelasIds, true)) {
+            $this->kelas_id = !empty($allowedKelasIds) ? (string) $allowedKelasIds[0] : '';
+        }
         $this->loadData();
     }
 
@@ -57,15 +66,26 @@ class Index extends Component
 
     public function loadData()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && empty($allowedKelasIds)) {
+            $this->cachedSiswas = collect();
+            $this->kehadiran = [];
+            return;
+        }
+
         $query = Siswa::with('kelasModel')->where('status', 'aktif');
 
+        if ($allowedKelasIds !== null) {
+            $query->whereIn('kelas_id', $allowedKelasIds);
+        }
+
         if (!empty($this->kelas_id)) {
-            $query->where('kelas_id', $this->kelas_id);
+            $query->where('kelas_id', (int) $this->kelas_id);
         }
 
         $siswas = $query->orderBy('nama_lengkap')->limit(500)->get();
         $this->cachedSiswas = $siswas;
-        $tanggalStr = Carbon::parse($this->tanggal)->toDateString();
+        $tanggalStr = $this->safeDateString();
 
         $absensiMap = $siswas->isEmpty()
             ? collect()
@@ -225,6 +245,23 @@ class Index extends Component
             return;
         }
 
+        // Batasi pembaruan massal agar sesuai dengan kelas dan pencarian aktif
+        $scopedQuery = Siswa::whereIn('id', $siswaIds)->where('status', 'aktif');
+        if (!empty($this->kelas_id)) {
+            $scopedQuery->where('kelas_id', (int) $this->kelas_id);
+        }
+        $search = trim($this->search);
+        if ($search !== '') {
+            $scopedQuery->where(function ($q) use ($search) {
+                $q->where('nama_lengkap', 'like', '%' . $search . '%')
+                    ->orWhere('nis', 'like', '%' . $search . '%');
+            });
+        }
+        $siswaIds = $scopedQuery->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (empty($siswaIds)) {
+            return;
+        }
+
         $currentUser = Auth::user();
         if ($currentUser && !$currentUser->isAdmin()) {
             if (!$currentUser->guru) {
@@ -315,28 +352,59 @@ class Index extends Component
 
     public function render()
     {
-        $kelasList = Kelas::where('status', 'aktif')->orderBy('nama_kelas')->get();
+        $user = Auth::user();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
 
-        $query = Siswa::with(['kelasModel', 'absensis' => function ($q) {
-            $q->where('tanggal', $this->tanggal);
-        }])->where('status', 'aktif');
-
-        if (!empty($this->kelas_id)) {
-            $query->where('kelas_id', $this->kelas_id);
+        $kelasQuery = Kelas::where('status', 'aktif')->orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
         }
+        $kelasList = $kelasQuery->get();
 
-        if (!empty($this->search)) {
-            $query->where(function ($q) {
-                $q->where('nama_lengkap', 'like', '%' . $this->search . '%')
-                  ->orWhere('nis', 'like', '%' . $this->search . '%');
-            });
-        }
+        $tanggalStr = $this->safeDateString();
+        $search = trim($this->search);
 
-        if ($this->cachedSiswas !== null && empty($this->search)) {
-            $allSiswas = $this->cachedSiswas;
+        if ($allowedKelasIds !== null && empty($allowedKelasIds)) {
+            $allSiswas = collect();
         } else {
-            $allSiswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+            $query = Siswa::with(['kelasModel', 'absensis' => function ($q) use ($tanggalStr) {
+                $q->where('tanggal', $tanggalStr);
+            }])->where('status', 'aktif');
+
+            if ($allowedKelasIds !== null) {
+                $query->whereIn('kelas_id', $allowedKelasIds);
+            }
+
+            if (!empty($this->kelas_id)) {
+                $query->where('kelas_id', (int) $this->kelas_id);
+            }
+
+            if ($search !== '') {
+                $query->where(function ($q) use ($search) {
+                    $q->where('nama_lengkap', 'like', '%' . $search . '%')
+                        ->orWhere('nis', 'like', '%' . $search . '%');
+                });
+            }
+
+            if ($this->cachedSiswas !== null && $search === '') {
+                $allSiswas = $this->cachedSiswas;
+            } else {
+                $allSiswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+            }
         }
+
+        // Hitung statistik tepat pada scope santri aktif yang sesuai filter kelas + pencarian (konsisten 100%)
+        $scopedStatuses = $allSiswas->map(function ($s) {
+            $st = $this->kehadiran[$s->id]['status'] ?? 'belum_diabsen';
+            return in_array($st, ['hadir', 'sakit', 'izin', 'alpa'], true) ? $st : 'belum_diabsen';
+        });
+
+        $totalCount = $allSiswas->count();
+        $hadirCount = $scopedStatuses->filter(fn ($st) => $st === 'hadir')->count();
+        $sakitCount = $scopedStatuses->filter(fn ($st) => $st === 'sakit')->count();
+        $izinCount = $scopedStatuses->filter(fn ($st) => $st === 'izin')->count();
+        $alpaCount = $scopedStatuses->filter(fn ($st) => $st === 'alpa')->count();
+        $belumCount = $scopedStatuses->filter(fn ($st) => $st === 'belum_diabsen')->count();
 
         if (!empty($this->status_filter)) {
             $siswas = $allSiswas->filter(function ($s) {
@@ -347,12 +415,6 @@ class Index extends Component
             $siswas = $allSiswas;
         }
 
-        $totalCount = $allSiswas->count();
-        $hadirCount = collect($this->kehadiran)->where('status', 'hadir')->count();
-        $sakitCount = collect($this->kehadiran)->where('status', 'sakit')->count();
-        $izinCount = collect($this->kehadiran)->where('status', 'izin')->count();
-        $alpaCount = collect($this->kehadiran)->where('status', 'alpa')->count();
-
         return view('livewire.absensi.index', [
             'kelasList' => $kelasList,
             'siswas' => $siswas,
@@ -361,6 +423,8 @@ class Index extends Component
             'sakitCount' => $sakitCount,
             'izinCount' => $izinCount,
             'alpaCount' => $alpaCount,
+            'belumCount' => $belumCount,
+            'hasNoAssignedClass' => $allowedKelasIds !== null && empty($allowedKelasIds),
         ]);
     }
 }

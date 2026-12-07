@@ -113,7 +113,10 @@ class AiAsistenRealtime extends Component
     public function updatedSiswaId($value): void
     {
         if (!empty($value)) {
-            $siswa = Siswa::find($value);
+            $siswa = Siswa::with('kelasModel')->find($value);
+            if ($siswa) {
+                PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
+            }
             $this->selectedStudentName = $siswa ? $siswa->nama_lengkap : '';
         } else {
             $this->selectedStudentName = '';
@@ -167,11 +170,12 @@ class AiAsistenRealtime extends Component
         $this->errorMessage = '';
 
         try {
-            $siswa = Siswa::find($this->siswa_id);
+            $siswa = Siswa::with('kelasModel')->find($this->siswa_id);
             if (!$siswa) {
                 $this->errorMessage = 'Santri tidak ditemukan.';
                 return;
             }
+            PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
 
             /** @var GeminiAiService $service */
             $service = app(GeminiAiService::class);

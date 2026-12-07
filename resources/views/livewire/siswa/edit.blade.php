@@ -70,8 +70,15 @@
                     </div>
 
                     <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">NISN (Opsional, 10 Digit)</label>
+                        <input type="text" wire:model="nisn" name="nisn" value="{{ old('nisn', $siswa->nisn) }}" inputmode="numeric" maxlength="10" placeholder="10 digit NISN jika tersedia"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
+                        @error('nisn') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">NIK (Nomor Induk Kependudukan)</label>
-                        <input type="text" wire:model="nik" name="nik" value="{{ old('nik', $siswa->nik) }}"
+                        <input type="text" wire:model="nik" name="nik" value="{{ old('nik', $siswa->nik) }}" inputmode="numeric" maxlength="16" placeholder="Tepat 16 digit NIK"
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @error('nik') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                     </div>
@@ -107,7 +114,7 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tanggal Lahir</label>
-                        <input type="date" wire:model="tanggal_lahir" name="tanggal_lahir" value="{{ old('tanggal_lahir', $siswa->tanggal_lahir?->format('Y-m-d')) }}"
+                        <input type="date" wire:model="tanggal_lahir" name="tanggal_lahir" max="{{ date('Y-m-d') }}" value="{{ old('tanggal_lahir', $siswa->tanggal_lahir?->format('Y-m-d')) }}"
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @error('tanggal_lahir') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                     </div>
@@ -134,6 +141,13 @@
                         <input type="text" wire:model="no_hp_orang_tua" name="no_hp_orang_tua" value="{{ old('no_hp_orang_tua', $siswa->no_hp_orang_tua) }}"
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
                         @error('no_hp_orang_tua') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Email Resmi Orang Tua / Wali (Opsional)</label>
+                        <input type="email" wire:model="email_wali" name="email_wali" value="{{ old('email_wali', $siswa->email_wali) }}" placeholder="ortu@email.com (aktivasi mandiri otomatis)"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none">
+                        @error('email_wali') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                     </div>
 
                     <div>

@@ -15,6 +15,7 @@ class SiswaInvite extends Model
         'created_by',
         'expires_at',
         'used_at',
+        'revoked_at',
         'used_by_user_id',
     ];
 
@@ -27,6 +28,7 @@ class SiswaInvite extends Model
         return [
             'expires_at' => 'datetime',
             'used_at' => 'datetime',
+            'revoked_at' => 'datetime',
         ];
     }
 
@@ -47,7 +49,7 @@ class SiswaInvite extends Model
 
     public function isUsable(?string $email = null): bool
     {
-        if ($this->used_at !== null) {
+        if ($this->used_at !== null || $this->revoked_at !== null) {
             return false;
         }
 

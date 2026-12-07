@@ -47,7 +47,7 @@ class PerkembanganAction
                 $guruNama = Auth::user()->name;
                 foreach ($siswa->walis as $wali) {
                     Notifikasi::create([
-                        'user_id' => Auth::id(),
+                        'user_id' => $wali->user_id,
                         'wali_murid_id' => $wali->id,
                         'judul' => 'Observasi Perkembangan: ' . $siswa->nama_lengkap,
                         'isi' => 'Ustadzah ' . $guruNama . ' telah mencatat hasil observasi perkembangan aspek ' . $validated['aspek_perkembangan'] . ' untuk ananda ' . $siswa->nama_lengkap . '.',

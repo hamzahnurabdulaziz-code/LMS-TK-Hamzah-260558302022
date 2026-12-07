@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -66,5 +67,45 @@ class Notifikasi extends Model
     public function pengumuman()
     {
         return $this->belongsTo(Pengumuman::class, 'pengumuman_id');
+    }
+
+    public function scopeOwnedBy(Builder $query, User $user): Builder
+    {
+        $waliId = $user->wali?->id;
+        $guruId = $user->guru?->id;
+
+        if ($user->isWaliMurid()) {
+            return $query->where(function (Builder $q) use ($user, $waliId) {
+                if ($waliId) {
+                    $q->where('wali_murid_id', $waliId)
+                        ->orWhere(function (Builder $sub) use ($user) {
+                            $sub->where('user_id', $user->id)
+                                ->whereNull('wali_murid_id')
+                                ->whereNull('guru_id');
+                        });
+                } else {
+                    $q->where('user_id', $user->id)
+                        ->whereNull('wali_murid_id')
+                        ->whereNull('guru_id');
+                }
+            });
+        }
+
+        return $query->where(function (Builder $q) use ($user, $guruId) {
+            if ($guruId) {
+                $q->where('guru_id', $guruId)
+                    ->orWhere(function (Builder $sub) use ($user, $guruId) {
+                        $sub->where('user_id', $user->id)
+                            ->whereNull('wali_murid_id')
+                            ->where(function (Builder $g) use ($guruId) {
+                                $g->whereNull('guru_id')->orWhere('guru_id', $guruId);
+                            });
+                    });
+            } else {
+                $q->where('user_id', $user->id)
+                    ->whereNull('wali_murid_id')
+                    ->whereNull('guru_id');
+            }
+        });
     }
 }

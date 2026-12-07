@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int|null $kelas_id
  * @property string $nis
+ * @property string|null $nisn
  * @property string|null $nik
  * @property string $nama_lengkap
  * @property string $jenis_kelamin
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $nama_orang_tua
  * @property string|null $no_telepon_orang_tua
  * @property string|null $no_hp_orang_tua
+ * @property string|null $email_wali
  * @property string|null $kelas
  * @property string|null $tahun_ajaran
  * @property \Illuminate\Support\Carbon|null $tanggal_masuk
@@ -60,6 +62,7 @@ class Siswa extends Model
     protected $fillable = [
         'kelas_id',
         'nis',
+        'nisn',
         'nik',
         'nama_lengkap',
         'nama_panggilan',
@@ -74,6 +77,7 @@ class Siswa extends Model
         'nama_orang_tua',
         'no_telepon_orang_tua',
         'no_hp_orang_tua',
+        'email_wali',
         'kelas',
         'tahun_ajaran',
         'tanggal_masuk',
@@ -245,8 +249,16 @@ class Siswa extends Model
     public function walis()
     {
         return $this->belongsToMany(Wali::class, 'siswa_wali_murid', 'siswa_id', 'wali_murid_id')
-                    ->withPivot('hubungan')
-                    ->withTimestamps();
+            ->wherePivot('status', 'terverifikasi')
+            ->withPivot(['hubungan', 'status', 'verification_method', 'verified_at', 'verified_by', 'catatan_admin'])
+            ->withTimestamps();
+    }
+
+    public function allWaliLinks()
+    {
+        return $this->belongsToMany(Wali::class, 'siswa_wali_murid', 'siswa_id', 'wali_murid_id')
+            ->withPivot(['hubungan', 'status', 'verification_method', 'verified_at', 'verified_by', 'catatan_admin'])
+            ->withTimestamps();
     }
 
     public function perkembangans()

@@ -203,7 +203,7 @@ class AbsensiAction
                         }
 
                         $notifsToInsert[] = [
-                            'user_id' => $currentUser?->id,
+                            'user_id' => $wali->user_id,
                             'wali_murid_id' => $wali->id,
                             'judul' => $judul,
                             'isi' => $isi,

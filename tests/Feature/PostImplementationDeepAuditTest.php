@@ -107,8 +107,8 @@ class PostImplementationDeepAuditTest extends TestCase
             $this->assertSame(200, $response->getStatusCode(), "Halaman {$uri} gagal pada database produksi kosong.");
         }
 
-        // Kebijakan akademik: Admin dilarang (403) membuat kegiatan pembelajaran, hanya Guru yang berhak
-        $this->get('/kegiatan/create')->assertStatus(403);
+        // Kebijakan akademik baru: Admin berwenang membuat kegiatan pembelajaran bersama Dewan Guru
+        $this->get('/kegiatan/create')->assertStatus(200);
 
         Livewire::test(RaporIndex::class)->assertStatus(200);
         Livewire::test(RekapNilaiIndex::class)->assertStatus(200);

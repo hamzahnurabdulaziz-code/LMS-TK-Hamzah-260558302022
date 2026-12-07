@@ -28,14 +28,12 @@ class Index extends Component
         $this->selectedTanggal = Carbon::today()->toDateString();
 
         $user = Auth::user();
-        $firstKelas = null;
-        if ($user && $user->isGuru() && $user->guru) {
-            $firstKelas = $user->guru->kelasAmpuan()->where('status', 'aktif')->first();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+        $kelasQuery = Kelas::where('status', 'aktif')->orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
         }
-
-        if (!$firstKelas) {
-            $firstKelas = Kelas::where('status', 'aktif')->orderBy('nama_kelas')->first();
-        }
+        $firstKelas = $kelasQuery->first();
 
         if ($firstKelas) {
             $this->selectedKelasId = (string) $firstKelas->id;
@@ -45,6 +43,10 @@ class Index extends Component
 
     public function updatedSelectedKelasId()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && $this->selectedKelasId !== '' && !in_array((int) $this->selectedKelasId, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya berwenang menilai santri pada kelas yang Anda ampu.');
+        }
         $this->selectedKegiatanId = '';
         $this->loadPenilaian();
     }
@@ -64,6 +66,12 @@ class Index extends Component
         $this->penilaianData = [];
 
         if (empty($this->selectedKelasId)) {
+            $this->cachedSiswas = collect();
+            return;
+        }
+
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !in_array((int) $this->selectedKelasId, $allowedKelasIds, true)) {
             $this->cachedSiswas = collect();
             return;
         }
@@ -198,9 +206,13 @@ class Index extends Component
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
         $activeTa = \App\Models\TahunAjaran::active();
         $kelasQuery = Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id', 'tahun_ajaran', 'status'])
             ->where('status', 'aktif');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
         if ($activeTa) {
             $kelasQuery->where(function ($q) use ($activeTa) {
                 $q->where('tahun_ajaran_id', $activeTa->id)
@@ -209,23 +221,32 @@ class Index extends Component
         }
         $kelasList = $kelasQuery->orderBy('nama_kelas')->get();
         if ($kelasList->isEmpty()) {
-            $kelasList = Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id', 'tahun_ajaran', 'status'])
-                ->where('status', 'aktif')
-                ->orderBy('nama_kelas')
-                ->get();
+            $fallbackQuery = Kelas::select(['id', 'nama_kelas', 'tahun_ajaran_id', 'tahun_ajaran', 'status'])
+                ->where('status', 'aktif');
+            if ($allowedKelasIds !== null) {
+                $fallbackQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+            }
+            $kelasList = $fallbackQuery->orderBy('nama_kelas')->get();
         }
 
         $kegiatanQuery = Kegiatan::select(['id', 'nama_kegiatan', 'kelas_id', 'kategori_kegiatan_id', 'status'])
             ->where('status', 'aktif');
+        if ($allowedKelasIds !== null) {
+            $kegiatanQuery->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
         if (!empty($this->selectedKelasId)) {
-            $kegiatanQuery->where('kelas_id', $this->selectedKelasId);
+            if ($allowedKelasIds === null || in_array((int) $this->selectedKelasId, $allowedKelasIds, true)) {
+                $kegiatanQuery->where('kelas_id', (int) $this->selectedKelasId);
+            } else {
+                $kegiatanQuery->whereRaw('1 = 0');
+            }
         }
         $kegiatans = $kegiatanQuery->orderBy('nama_kegiatan')->get();
 
         $siswas = collect();
-        if (!empty($this->selectedKelasId)) {
+        if (!empty($this->selectedKelasId) && ($allowedKelasIds === null || in_array((int) $this->selectedKelasId, $allowedKelasIds, true))) {
             $siswas = $this->cachedSiswas ?? Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
-                ->where('kelas_id', $this->selectedKelasId)
+                ->where('kelas_id', (int) $this->selectedKelasId)
                 ->orderBy('nama_lengkap')
                 ->get();
         }

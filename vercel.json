@@ -33,6 +33,8 @@
     "LARAVEL_STORAGE_PATH": "/tmp/storage",
     "CACHE_STORE": "array",
     "SESSION_DRIVER": "cookie",
+    "SESSION_SECURE_COOKIE": "true",
+    "TRUSTED_PROXIES": "*",
     "QUEUE_CONNECTION": "sync",
     "LOG_CHANNEL": "stderr"
   }

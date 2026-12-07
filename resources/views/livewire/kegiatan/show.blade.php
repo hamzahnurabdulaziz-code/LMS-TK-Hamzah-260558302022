@@ -44,8 +44,8 @@
                 <span class="font-bold text-slate-800">{{ $kegiatan->tahunAjaran?->nama ?? '-' }} (Sem {{ $kegiatan->semester }})</span>
             </div>
             <div>
-                <span class="text-slate-400 block font-bold uppercase text-[10px]">Guru Pembuat:</span>
-                <span class="font-bold text-emerald-700">{{ $kegiatan->guru?->nama_lengkap ?? '-' }}</span>
+                <span class="text-slate-400 block font-bold uppercase text-[10px]">Dibuat Oleh:</span>
+                <span class="font-bold text-emerald-700">{{ $kegiatan->guru?->nama_lengkap ?? ($kegiatan->createdBy?->name ? $kegiatan->createdBy->name . ' (Administrator)' : 'Administrator') }}</span>
             </div>
         </div>
 

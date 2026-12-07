@@ -85,12 +85,15 @@ class WaliDashboard extends Component
         app(\App\Services\PengumumanService::class)->filterForUser($pengumumanQuery, $user);
         $pengumumans = $pengumumanQuery->where('is_active', true)->latest('tanggal_publish')->take(5)->get();
         $jadwals = Jadwal::orderBy('tanggal')->take(5)->get();
-        $notifikasis = $wali ? $wali->notifikasis()->latest()->take(5)->get() : collect();
-        $unreadNotifCount = $wali ? $wali->notifikasis()->whereNull('dibaca_pada')->count() : 0;
+        $notifQuery = $user ? \App\Models\Notifikasi::ownedBy($user) : null;
+        $notifikasis = $notifQuery ? (clone $notifQuery)->latest()->take(5)->get() : collect();
+        $unreadNotifCount = $notifQuery ? (clone $notifQuery)->whereNull('dibaca_pada')->count() : 0;
+        $pendingCount = $wali ? $wali->pendingSiswaLinks()->count() : 0;
 
         return view('livewire.dashboard.wali-dashboard', [
             'wali' => $wali,
             'anakList' => $anakList,
+            'pendingCount' => $pendingCount,
             'selectedAnak' => $selectedAnak,
             'recentPerkembangan' => $recentPerkembangan,
             'recentAbsensi' => $recentAbsensi,

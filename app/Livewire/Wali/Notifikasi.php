@@ -2,22 +2,8 @@
 
 namespace App\Livewire\Wali;
 
-use Illuminate\Support\Facades\Auth;
-use Livewire\Component;
-use Livewire\WithPagination;
+use App\Livewire\Notifikasi\Index;
 
-class Notifikasi extends Component
+class Notifikasi extends Index
 {
-    use WithPagination;
-
-    public function render()
-    {
-        $user = Auth::user();
-        $wali = $user?->wali;
-        $notifikasis = $wali ? $wali->notifikasis()->latest()->paginate(10) : collect();
-
-        return view('livewire.wali.notifikasi', [
-            'notifikasis' => $notifikasis,
-        ]);
-    }
 }

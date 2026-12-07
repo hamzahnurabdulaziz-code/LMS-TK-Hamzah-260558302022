@@ -3,6 +3,7 @@
 namespace App\Livewire\Kelas;
 
 use App\Models\Kelas;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class Show extends Component
@@ -19,10 +20,20 @@ class Show extends Component
         } else {
             $this->kelasId = Kelas::firstOrFail()->id;
         }
+
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !in_array($this->kelasId, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya berwenang melihat detail rombel pada kelas yang Anda ampu.');
+        }
     }
 
     public function render()
     {
+        $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
+        if ($allowedKelasIds !== null && !in_array($this->kelasId, $allowedKelasIds, true)) {
+            abort(403, 'Anda hanya berwenang melihat detail rombel pada kelas yang Anda ampu.');
+        }
+
         $kelas = Kelas::with(['waliKelas', 'tahunAjaran', 'siswas' => fn ($q) => $q->orderBy('nama_lengkap')])
             ->withCount(['siswas', 'kegiatans'])
             ->findOrFail($this->kelasId);

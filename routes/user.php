@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Dashboard;
+use App\Livewire\Notifikasi;
 use App\Livewire\Profile;
 use App\Livewire\Pengumuman;
 use App\Livewire\Actions\ProfileAction;
@@ -37,9 +38,12 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('throttle:5,1')
         ->name('profile.email.resend');
 
-    // NOTIFIKASI READ ACTIONS (AJAX / Form)
+    // NOTIFIKASI ACTIONS & INBOX TERPADU
+    Route::get('/notifikasi', Notifikasi\Index::class)->name('notifikasi.index');
     Route::post('/notifikasi/{id}/read', [WaliMuridAction::class, 'markAsRead'])->name('notifikasi.read');
     Route::post('/notifikasi/read-all', [WaliMuridAction::class, 'markAllRead'])->name('notifikasi.readAll');
+    Route::delete('/notifikasi/{id}', [WaliMuridAction::class, 'destroyNotifikasi'])->name('notifikasi.destroy');
+    Route::delete('/notifikasi', [WaliMuridAction::class, 'clearAllNotifikasi'])->name('notifikasi.clearAll');
 
     // PENGUMUMAN PUBLIK INTERNAL (Full-Page Livewire Component)
     Route::get('/pengumuman', Pengumuman\Index::class)->name('pengumuman.index');

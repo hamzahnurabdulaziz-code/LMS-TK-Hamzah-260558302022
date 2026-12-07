@@ -161,8 +161,8 @@ class TkitSystemWorkflowTest extends TestCase
 
     public function test_ai_asisten_generates_pedagogical_output(): void
     {
-        $teacher = User::where('role', 'guru')->first();
-        $siswa = Siswa::first();
+        $siswa = Siswa::with('kelasModel.waliKelas.user')->first();
+        $teacher = $siswa?->kelasModel?->waliKelas?->user ?? User::where('role', 'guru')->first();
 
         $response = $this->actingAs($teacher)->postJson(route('ai-asisten.generate'), [
             'siswa_id' => $siswa->id,

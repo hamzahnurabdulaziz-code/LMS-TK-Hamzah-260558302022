@@ -43,6 +43,8 @@ Route::middleware(['auth', 'role:guru,admin'])->group(function () {
     // Master Data Siswa (Full-Page Livewire Components)
     Route::get('/siswa', Siswa\Index::class)->name('siswa.index');
     Route::get('/siswa/create', Siswa\Create::class)->name('siswa.create');
+    Route::get('/siswa/import', Siswa\Import::class)->name('siswa.import');
+    Route::get('/siswa-template', [SiswaAction::class, 'downloadTemplate'])->name('siswa.template');
     Route::get('/siswa/{siswa}', Siswa\Show::class)->name('siswa.show');
     Route::get('/siswa/{siswa}/edit', Siswa\Edit::class)->name('siswa.edit');
     Route::post('/siswa', [SiswaAction::class, 'store'])->name('siswa.store');

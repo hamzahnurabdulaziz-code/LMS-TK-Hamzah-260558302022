@@ -20,20 +20,34 @@ class Index extends Component
         $taAktif = TahunAjaran::active() ?? TahunAjaran::latest()->first();
         $this->tahunAjaranId = (string) ($taAktif?->id ?? '');
 
-        $firstKelas = Kelas::orderBy('nama_kelas')->first();
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
+        $firstKelas = $kelasQuery->first();
         $this->kelasId = (string) ($firstKelas?->id ?? '');
     }
 
     public function render()
     {
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
+        $kelasList = $kelasQuery->get();
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
 
         $siswas = collect();
         $rapors = collect();
 
-        if (!empty($this->kelasId)) {
-            $kelasIdInt = (int) $this->kelasId;
+        $kelasIdInt = !empty($this->kelasId) ? (int) $this->kelasId : null;
+        if ($kelasIdInt !== null && $allowedKelasIds !== null && !in_array($kelasIdInt, $allowedKelasIds, true)) {
+            $kelasIdInt = null;
+        }
+
+        if ($kelasIdInt !== null) {
             $taIdInt = !empty($this->tahunAjaranId) ? (int) $this->tahunAjaranId : null;
 
             $query = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])->where(function ($q) use ($kelasIdInt, $taIdInt) {

@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * @property int $id
  * @property int|null $kategori_kegiatan_id
- * @property int $guru_id
+ * @property int|null $guru_id
+ * @property int|null $created_by_user_id
  * @property int $kelas_id
  * @property int|null $tahun_ajaran_id
  * @property string $semester
@@ -31,6 +32,7 @@ class Kegiatan extends Model
     protected $fillable = [
         'kategori_kegiatan_id',
         'guru_id',
+        'created_by_user_id',
         'kelas_id',
         'tahun_ajaran_id',
         'semester',
@@ -48,6 +50,11 @@ class Kegiatan extends Model
     public function guru()
     {
         return $this->belongsTo(Guru::class, 'guru_id');
+    }
+
+    public function createdBy()
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
     public function kelas()

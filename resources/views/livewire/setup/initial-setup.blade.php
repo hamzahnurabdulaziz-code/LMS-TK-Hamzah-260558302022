@@ -20,6 +20,14 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div role="alert" class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 text-xs font-semibold space-y-1">
+            @foreach ($errors->all() as $err)
+                <p wire:key="setup-err-{{ $loop->index }}">• {{ $err }}</p>
+            @endforeach
+        </div>
+    @endif
+
     <!-- Step Navigator -->
     <nav aria-label="Tahapan Setup Awal Sekolah" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
         @foreach($steps as $num => $st)
@@ -102,16 +110,26 @@
                 <a href="{{ route('gurus.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Lihat Daftar Guru</a>
             </div>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(2)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(4)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Lanjut ke Kelas →</button>
+                <button type="button" wire:click="goToStep(2)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(4)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Lanjut ke Kelas →</button>
             </div>
         @elseif($currentStep === 4)
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">4. Tambahkan Kelas / Rombel</h2>
             <p class="text-xs text-slate-600 mb-4">Tercatat <strong>{{ $kelasAktifCount }} kelas aktif</strong> di database.</p>
+            <div class="flex flex-wrap items-center gap-2 mb-4">
+                <button type="button"
+                        wire:click="seedInitialClassesABCD"
+                        wire:loading.attr="disabled"
+                        class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 cursor-pointer disabled:opacity-50">
+                    ✨ Buat Cepat Kelas A, B, C, D
+                </button>
+                <a href="{{ route('kelas.index') }}" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200">Buka Manajemen Kelas</a>
+            </div>
             <form wire:submit="quickAddKelas" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs mb-6">
                 <div>
                     <label for="setupKlsNama" class="block font-bold text-slate-700 mb-1">Nama Kelas</label>
-                    <input id="setupKlsNama" type="text" wire:model="newKelasNama" placeholder="Contoh: TK-A Ar-Rahman" required class="w-full rounded-xl border border-slate-300 p-2.5">
+                    <input id="setupKlsNama" type="text" wire:model="newKelasNama" placeholder="Contoh: Kelas A / TK-A Ar-Rahman" required class="w-full rounded-xl border border-slate-300 p-2.5">
+                    @error('newKelasNama') <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="setupKlsTingkat" class="block font-bold text-slate-700 mb-1">Tingkat</label>
@@ -119,6 +137,7 @@
                         <option value="KB">Kelompok Bermain</option>
                         <option value="TK-A">TK-A</option>
                         <option value="TK-B">TK-B</option>
+                        <option value="Umum">Umum</option>
                     </select>
                 </div>
                 <div>
@@ -128,8 +147,8 @@
                 <button type="submit" wire:loading.attr="disabled" wire:target="quickAddKelas" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50">+ Tambah Kelas</button>
             </form>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(3)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(5)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Lanjut ke Wali Kelas →</button>
+                <button type="button" wire:click="goToStep(3)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(5)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Lanjut ke Wali Kelas →</button>
             </div>
         @elseif($currentStep === 5)
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">5. Tentukan Wali Kelas</h2>
@@ -156,19 +175,21 @@
                 <button type="submit" wire:loading.attr="disabled" wire:target="quickAssignWali" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50">Tetapkan Wali Kelas</button>
             </form>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(4)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(6)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Lanjut ke Siswa →</button>
+                <button type="button" wire:click="goToStep(4)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(6)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Lanjut ke Siswa →</button>
             </div>
         @elseif($currentStep === 6)
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">6. Tambahkan Data Siswa &amp; Wali Murid</h2>
             <p class="text-xs text-slate-600 mb-4">Tercatat <strong>{{ $siswaCount }} peserta didik</strong> saat ini. Anda dapat menambah siswa kapan saja tanpa memblokir operasional.</p>
             <div class="flex flex-wrap gap-3 mb-6">
                 <a href="{{ route('siswa.create') }}" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ Tambah Siswa</a>
+                <a href="{{ route('siswa.import') }}" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold">📥 Import Excel Siswa</a>
                 <a href="{{ route('siswa.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Kelola Data Siswa</a>
+                <a href="{{ route('wali-management.index') }}" class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">👨‍👩‍👧 Kelola Akun Wali Murid</a>
             </div>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(5)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(7)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Lanjut ke Kegiatan →</button>
+                <button type="button" wire:click="goToStep(5)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(7)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Lanjut ke Kegiatan →</button>
             </div>
         @elseif($currentStep === 7)
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">7. Atur Kegiatan &amp; Pelajaran</h2>
@@ -178,8 +199,8 @@
                 <a href="{{ route('kegiatan.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Lihat Daftar Kegiatan</a>
             </div>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(6)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(8)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Verifikasi Sistem →</button>
+                <button type="button" wire:click="goToStep(6)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(8)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Verifikasi Sistem →</button>
             </div>
         @elseif($currentStep === 8)
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">8. Verifikasi Konfigurasi Sistem</h2>
@@ -189,8 +210,8 @@
                 <p class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>Status Gemini AI:</span> <strong>{{ config('services.gemini.key') ? 'Terkonfigurasi' : 'Mode Fallback Aman' }}</strong></p>
             </div>
             <div class="flex justify-between">
-                <button type="button" wire:click="goToStep(7)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
-                <button type="button" wire:click="goToStep(9)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Lanjut ke Penyelesaian →</button>
+                <button type="button" wire:click="goToStep(7)" wire:loading.attr="disabled" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(9)" wire:loading.attr="disabled" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">Lanjut ke Penyelesaian →</button>
             </div>
         @else
             <h2 class="text-lg font-extrabold text-slate-800 mb-3" tabindex="-1">9. Selesaikan Pengaturan Awal Sekolah</h2>
@@ -199,7 +220,7 @@
                 Menekan tombol di bawah menandai panduan setup awal telah selesai tanpa menghapus atau mengubah data operasional mana pun. Anda tetap dapat kembali membuka halaman ini kapan saja.
             </p>
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <button type="button" wire:click="goToStep(8)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">← Sebelumnya</button>
+                <button type="button" wire:click="goToStep(8)" wire:loading.attr="disabled" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold disabled:opacity-50">← Sebelumnya</button>
                 <div class="flex items-center gap-2">
                     <button type="button" wire:click="completeSetup" wire:loading.attr="disabled" wire:target="completeSetup" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-50">
                         ✓ Tandai Pengaturan Awal Selesai

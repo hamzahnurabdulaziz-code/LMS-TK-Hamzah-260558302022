@@ -64,8 +64,12 @@ class Index extends Component
 
     public function render()
     {
-        $query = Kegiatan::with(['kategori', 'guru', 'kelas', 'tahunAjaran'])
+        $allowedKelasIds = Kelas::authorizedIdsFor(\Illuminate\Support\Facades\Auth::user());
+        $query = Kegiatan::with(['kategori', 'guru', 'createdBy', 'kelas', 'tahunAjaran'])
             ->withCount('penilaians');
+        if ($allowedKelasIds !== null) {
+            $query->whereIn('kelas_id', $allowedKelasIds);
+        }
 
         if (!empty($this->search)) {
             $query->where('nama_kegiatan', 'like', '%' . $this->search . '%');
@@ -88,7 +92,11 @@ class Index extends Component
         }
 
         $kegiatans = $query->orderByDesc('id')->paginate($this->perPage);
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+        if ($allowedKelasIds !== null) {
+            $kelasQuery->whereIn('id', $allowedKelasIds);
+        }
+        $kelasList = $kelasQuery->get();
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get();
         $kategoris = KategoriKegiatan::where('status', 'aktif')->orderBy('urutan')->get();
 

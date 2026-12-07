@@ -21,6 +21,7 @@ class Edit extends Component
     #[Locked]
     public int $siswaId;
     public string $nis = '';
+    public string $nisn = '';
     public string $nik = '';
     public string $nama_lengkap = '';
     public string $nama_panggilan = '';
@@ -35,6 +36,7 @@ class Edit extends Component
     public string $nama_orang_tua = '';
     public string $no_telepon_orang_tua = '';
     public string $no_hp_orang_tua = '';
+    public string $email_wali = '';
     public ?string $kelas_id = '';
     public string $status = 'aktif';
     public $foto;
@@ -47,6 +49,7 @@ class Edit extends Component
 
         $this->siswaId = $siswa->id;
         $this->nis = (string) $siswa->nis;
+        $this->nisn = (string) ($siswa->nisn ?? '');
         $this->nik = (string) ($siswa->nik ?? '');
         $this->nama_lengkap = $siswa->nama_lengkap;
         $this->nama_panggilan = (string) ($siswa->nama_panggilan ?? '');
@@ -61,6 +64,7 @@ class Edit extends Component
         $this->nama_orang_tua = (string) ($siswa->nama_orang_tua ?? '');
         $this->no_telepon_orang_tua = (string) ($siswa->no_telepon_orang_tua ?? ($siswa->no_hp_orang_tua ?? ''));
         $this->no_hp_orang_tua = (string) ($siswa->no_hp_orang_tua ?? ($siswa->no_telepon_orang_tua ?? ''));
+        $this->email_wali = (string) ($siswa->email_wali ?? '');
         $this->kelas_id = $siswa->kelas_id ? (string) $siswa->kelas_id : '';
         $this->status = (string) $siswa->status;
         $this->existingFoto = $siswa->foto_profil ?: $siswa->foto;
@@ -70,14 +74,20 @@ class Edit extends Component
     {
         $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
 
+        $this->nis = trim($this->nis);
+        $this->nisn = trim($this->nisn);
+        $this->nik = trim($this->nik);
+        $this->email_wali = $this->email_wali !== '' ? strtolower(trim($this->email_wali)) : '';
+
         $this->validate([
             'nis' => ['required', 'string', 'max:50', Rule::unique('siswas', 'nis')->ignore($siswa->id)],
-            'nik' => ['nullable', 'string', 'max:50', Rule::unique('siswas', 'nik')->ignore($siswa->id)],
+            'nisn' => ['nullable', 'string', 'max:20', 'regex:/^\d{10}$/', Rule::unique('siswas', 'nisn')->ignore($siswa->id)],
+            'nik' => ['nullable', 'string', 'regex:/^\d{16}$/', Rule::unique('siswas', 'nik')->ignore($siswa->id)],
             'nama_lengkap' => ['required', 'string', 'max:255'],
             'nama_panggilan' => ['nullable', 'string', 'max:100'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
-            'tanggal_lahir' => ['nullable', 'date'],
+            'tanggal_lahir' => ['nullable', 'date', 'before_or_equal:today'],
             'agama' => ['required', 'string', 'max:50'],
             'alamat' => ['nullable', 'string'],
             'nama_ayah' => ['nullable', 'string', 'max:255'],
@@ -86,11 +96,16 @@ class Edit extends Component
             'nama_orang_tua' => ['nullable', 'string', 'max:255'],
             'no_telepon_orang_tua' => ['nullable', 'string', 'max:30'],
             'no_hp_orang_tua' => ['nullable', 'string', 'max:30'],
+            'email_wali' => ['nullable', 'email', 'max:150'],
             'kelas_id' => ['nullable', 'exists:kelas,id'],
             'status' => ['required', Rule::in(['aktif', 'lulus', 'keluar', 'pindah'])],
             'foto' => ['nullable', 'file', 'mimes:jpeg,jpg', 'max:2048'],
             'foto_profil' => ['nullable', 'file', 'mimes:jpeg,jpg', 'max:2048'],
         ], [
+            'nik.regex' => 'NIK harus terdiri dari tepat 16 digit angka (atau kosongkan jika belum tersedia).',
+            'nisn.regex' => 'NISN harus terdiri dari tepat 10 digit angka (atau kosongkan jika belum diterbitkan).',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh berada di masa depan.',
+            'email_wali.email' => 'Format email wali murid tidak valid.',
             'foto.mimes' => 'Format foto santri harus berupa berkas JPG atau JPEG.',
             'foto.max' => 'Ukuran foto santri maksimal 2 MB.',
             'foto_profil.mimes' => 'Format foto profil santri harus berupa berkas JPG atau JPEG.',
@@ -152,6 +167,7 @@ class Edit extends Component
 
             $siswa->update([
                 'nis' => $this->nis,
+                'nisn' => $this->nisn ?: null,
                 'nik' => $this->nik ?: null,
                 'nama_lengkap' => $this->nama_lengkap,
                 'nama_panggilan' => $this->nama_panggilan ?: null,
@@ -166,6 +182,7 @@ class Edit extends Component
                 'nama_orang_tua' => $this->nama_orang_tua ?: ($this->nama_ayah ?: $this->nama_ibu ?: null),
                 'no_telepon_orang_tua' => $this->no_telepon_orang_tua ?: ($this->no_hp_orang_tua ?: null),
                 'no_hp_orang_tua' => $this->no_hp_orang_tua ?: ($this->no_telepon_orang_tua ?: null),
+                'email_wali' => $this->email_wali ?: null,
                 'kelas_id' => $this->kelas_id ?: null,
                 'kelas' => $namaKelas,
                 'tahun_ajaran' => $tahunAjaran,

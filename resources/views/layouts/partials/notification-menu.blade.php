@@ -3,7 +3,7 @@
     <button type="button"
             onclick="toggleNotifDropdown()"
             aria-label="Buka menu pemberitahuan"
-            class="relative p-2 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-slate-100 transition border border-slate-200">
+            class="relative inline-flex items-center justify-center min-w-[40px] min-h-[40px] p-2 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-slate-100 transition border border-slate-200 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
         </svg>
@@ -15,22 +15,30 @@
         @endif
     </button>
 
-    <!-- Notification Dropdown Menu -->
+    <!-- Notification Dropdown Menu (Mobile-Safe Fixed Drawer on 320px+, Popover on sm+) -->
     <div id="notifDropdown"
-         class="hidden absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-white shadow-2xl border border-slate-200 py-2 z-50 text-xs divide-y divide-slate-100">
-        <div class="px-4 py-2.5 flex items-center justify-between">
-            <div class="flex items-center gap-2">
+         class="hidden fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100vh-5rem)] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 py-2 z-50 text-xs divide-y divide-slate-100">
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2 flex-shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">🔔</span>
-                <span class="font-extrabold text-slate-800">Pemberitahuan & Informasi</span>
+                <span class="font-extrabold text-slate-800 truncate">Pemberitahuan &amp; Informasi</span>
             </div>
-            @if(($unreadNotifCount ?? 0) > 0)
-                <form method="POST" action="{{ route('notifikasi.readAll') }}">
-                    @csrf
-                    <button type="submit" class="text-[11px] font-bold text-emerald-600 hover:underline">
-                        Tandai Semua Dibaca
-                    </button>
-                </form>
-            @endif
+            <div class="flex items-center gap-2 flex-shrink-0">
+                @if(($unreadNotifCount ?? 0) > 0)
+                    <form method="POST" action="{{ route('notifikasi.readAll') }}">
+                        @csrf
+                        <button type="submit" class="min-h-[36px] px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 rounded-lg cursor-pointer">
+                            Baca Semua
+                        </button>
+                    </form>
+                @endif
+                <button type="button"
+                        onclick="toggleNotifDropdown()"
+                        aria-label="Tutup panel notifikasi"
+                        class="min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center sm:hidden cursor-pointer">
+                    ✕
+                </button>
+            </div>
         </div>
 
         <!-- List Notifikasi Khusus (Wali Santri & Dewan Guru) -->
@@ -111,9 +119,13 @@
             @endforelse
         </div>
 
-        <div class="p-2 text-center bg-slate-50">
-            <a href="{{ route('pengumuman.index') }}" class="text-xs font-bold text-emerald-700 hover:underline">
-                Buka Papan Pengumuman Lengkap →
+        <div class="p-2 px-4 flex items-center justify-between gap-2 bg-slate-50 flex-shrink-0">
+            <a href="{{ Auth::user()->isWaliMurid() ? route('wali.notifikasi') : route('notifikasi.index') }}"
+               class="inline-flex items-center min-h-[38px] px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:text-emerald-700 hover:underline">
+                Kelola Notifikasi →
+            </a>
+            <a href="{{ route('pengumuman.index') }}" class="inline-flex items-center min-h-[38px] px-2 py-1.5 text-[11px] font-bold text-emerald-700 hover:underline">
+                Pengumuman →
             </a>
         </div>
     </div>

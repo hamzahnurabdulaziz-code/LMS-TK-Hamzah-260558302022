@@ -12,10 +12,6 @@ class KegiatanAction
 {
     public function store(Request $request)
     {
-        $user = Auth::user();
-        if (!$user || !$user->isGuru() || !$user->guru) {
-            abort(403, 'Hanya Tenaga Pendidik / Guru yang berwenang menambah kegiatan pembelajaran.');
-        }
         Gate::authorize('create', Kegiatan::class);
 
         $validated = $request->validate([
@@ -29,15 +25,19 @@ class KegiatanAction
             'status' => 'required|in:aktif,nonaktif',
         ]);
 
-        $guru = Auth::user()->guru;
+        $user = Auth::user();
+        $guru = $user?->guru;
         $kelas = \App\Models\Kelas::findOrFail($validated['kelas_id']);
         Gate::authorize('create', [Kegiatan::class, $kelas]);
 
-        $validated['guru_id'] = $guru->id;
+        // Catat identitas pembuat sebenarnya: gunakan guru_id bila user punya profil guru, else null (admin)
+        $validated['guru_id'] = $guru?->id;
+        $validated['created_by_user_id'] = $user?->id;
         $validated['semester'] = \App\Models\RaporSiswa::normalizeSemester($validated['semester']);
 
         $kegiatan = Kegiatan::create($validated);
-        AuditLog::log('create', 'kegiatans', $kegiatan->id, "Guru {$guru->nama_lengkap} membuat kegiatan baru: {$kegiatan->nama_kegiatan}");
+        $actorLabel = $guru ? "Guru {$guru->nama_lengkap}" : ($user?->name ?? 'Administrator');
+        AuditLog::log('create', 'kegiatans', $kegiatan->id, "{$actorLabel} membuat kegiatan baru: {$kegiatan->nama_kegiatan}");
 
         return redirect()->route('kegiatan.index')->with('success', "Kegiatan/Pelajaran '{$kegiatan->nama_kegiatan}' berhasil ditambahkan!");
     }

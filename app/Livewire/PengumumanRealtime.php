@@ -58,9 +58,14 @@ class PengumumanRealtime extends Component
         }
 
         $judul = $pengumuman->judul;
-        $pengumuman->delete();
+        $oldLampiran = $pengumuman->lampiran;
+        $service = app(PengumumanService::class);
 
-        AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
+        \Illuminate\Support\Facades\DB::transaction(function () use ($pengumuman, $service, $id, $judul, $oldLampiran) {
+            $pengumuman->delete();
+            AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
+            $service->deleteAttachmentAfterCommit($oldLampiran, $id);
+        });
         session()->flash('success', "Pengumuman \"{$judul}\" berhasil dihapus.");
     }
 
@@ -116,8 +121,8 @@ class PengumumanRealtime extends Component
 
         // Track unread pengumuman IDs for logged-in Wali Murid
         $unreadPengumumanIds = [];
-        if ($user && $user->isWaliMurid() && $user->wali) {
-            $unreadPengumumanIds = $user->wali->notifikasis()
+        if ($user && $user->isWaliMurid()) {
+            $unreadPengumumanIds = \App\Models\Notifikasi::ownedBy($user)
                 ->whereNull('dibaca_pada')
                 ->pluck('pengumuman_id')
                 ->filter()

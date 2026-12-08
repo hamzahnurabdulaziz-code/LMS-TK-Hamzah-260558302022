@@ -164,7 +164,7 @@ class GuruAction
 
     public function downloadPdf(Request $request)
     {
-        Gate::authorize('viewAny', Guru::class);
+        Gate::authorize('export', Guru::class);
 
         $gurus = $this->filteredGurusQuery($request)->orderBy('nama_lengkap')->get();
         $pdfBinary = $this->pdfService->generateGuruRekapPdf($gurus);

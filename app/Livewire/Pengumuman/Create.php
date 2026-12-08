@@ -10,6 +10,9 @@ use App\Models\TahunAjaran;
 use App\Services\GeminiAiService;
 use App\Services\PengumumanService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -170,7 +173,7 @@ class Create extends Component
 
         $this->validate([
             'newKelasNama' => 'required|string|max:100',
-            'newKelasTingkat' => 'required|string|in:TK-A,TK-B',
+            'newKelasTingkat' => ['required', 'string', Rule::in(Kelas::allowedLevels())],
             'newKelasKapasitas' => 'required|integer|min:1|max:100',
             'newKelasStatus' => 'required|string|in:aktif,nonaktif',
             'newKelasDeskripsi' => 'nullable|string',
@@ -307,37 +310,44 @@ class Create extends Component
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
-        $pengumuman = \Illuminate\Support\Facades\DB::transaction(function () use ($lampiranPath, $primaryKelasId) {
-            $pengumuman = Pengumuman::create([
-                'user_id' => Auth::id(),
-                'judul' => $this->judul,
-                'kategori' => $this->kategori,
-                'target' => $this->target,
-                'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-                'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-                'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : date('Y-m-d'),
-                'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-                'waktu_kegiatan' => $this->waktu_kegiatan,
-                'tempat_kegiatan' => $this->tempat_kegiatan,
-                'isi' => $this->isi ?: '-',
-                'lampiran' => $lampiranPath,
-                'status' => 'draft',
-                'is_active' => false,
-            ]);
+        try {
+            DB::transaction(function () use ($lampiranPath, $primaryKelasId) {
+                $pengumuman = Pengumuman::create([
+                    'user_id' => Auth::id(),
+                    'judul' => $this->judul,
+                    'kategori' => $this->kategori,
+                    'target' => $this->target,
+                    'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                    'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                    'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : null,
+                    'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                    'waktu_kegiatan' => $this->waktu_kegiatan,
+                    'tempat_kegiatan' => $this->tempat_kegiatan,
+                    'isi' => $this->isi ?: '-',
+                    'lampiran' => $lampiranPath,
+                    'status' => 'draft',
+                    'is_active' => false,
+                ]);
 
-            if ($this->target === 'Semua Kelas') {
-                $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
-                if (!empty($allClassIds)) {
-                    $pengumuman->kelasTargets()->sync($allClassIds);
+                if ($this->target === 'Semua Kelas') {
+                    $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                    if (!empty($allClassIds)) {
+                        $pengumuman->kelasTargets()->sync($allClassIds);
+                    }
+                } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                    $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
                 }
-            } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-                $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
+
+                AuditLog::log('create', 'pengumumans', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
+
+                return $pengumuman;
+            });
+        } catch (\Throwable $e) {
+            if ($lampiranPath && Storage::disk('public')->exists($lampiranPath)) {
+                Storage::disk('public')->delete($lampiranPath);
             }
-
-            AuditLog::log('create', 'pengumumans', $pengumuman->id, "Menyimpan draf pengumuman: {$pengumuman->judul}");
-
-            return $pengumuman;
-        });
+            throw $e;
+        }
 
         session()->flash('success', 'Draf pengumuman berhasil disimpan tanpa mengirimkan notifikasi.');
         return redirect()->route('pengumuman.index');
@@ -371,36 +381,43 @@ class Create extends Component
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($service, $lampiranPath, $primaryKelasId) {
-            $pengumuman = Pengumuman::create([
-                'user_id' => Auth::id(),
-                'judul' => $this->judul,
-                'kategori' => $this->kategori,
-                'target' => $this->target,
-                'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-                'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-                'tanggal_publish' => $this->tanggalPublish,
-                'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-                'waktu_kegiatan' => $this->waktu_kegiatan,
-                'tempat_kegiatan' => $this->tempat_kegiatan,
-                'isi' => $this->isi,
-                'lampiran' => $lampiranPath,
-                'status' => 'published',
-                'is_active' => true,
-            ]);
+        try {
+            DB::transaction(function () use ($service, $lampiranPath, $primaryKelasId) {
+                $pengumuman = Pengumuman::create([
+                    'user_id' => Auth::id(),
+                    'judul' => $this->judul,
+                    'kategori' => $this->kategori,
+                    'target' => $this->target,
+                    'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                    'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                    'tanggal_publish' => $this->tanggalPublish,
+                    'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                    'waktu_kegiatan' => $this->waktu_kegiatan,
+                    'tempat_kegiatan' => $this->tempat_kegiatan,
+                    'isi' => $this->isi,
+                    'lampiran' => $lampiranPath,
+                    'status' => 'published',
+                    'is_active' => true,
+                ]);
 
-            if ($this->target === 'Semua Kelas') {
-                $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
-                if (!empty($allClassIds)) {
-                    $pengumuman->kelasTargets()->sync($allClassIds);
+                if ($this->target === 'Semua Kelas') {
+                    $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                    if (!empty($allClassIds)) {
+                        $pengumuman->kelasTargets()->sync($allClassIds);
+                    }
+                } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                    $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
                 }
-            } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-                $pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
-            }
 
-            // Call service to broadcast notifications with deduplication & retry-safety
-            $service->publishAndNotify($pengumuman);
-        });
+                // Call service to broadcast notifications with deduplication & retry-safety
+                $service->publishAndNotify($pengumuman);
+            });
+        } catch (\Throwable $e) {
+            if ($lampiranPath && Storage::disk('public')->exists($lampiranPath)) {
+                Storage::disk('public')->delete($lampiranPath);
+            }
+            throw $e;
+        }
 
         session()->flash('success', 'Pengumuman sekolah berhasil dipublikasikan dan dinotifikasikan kepada wali murid!');
         return redirect()->route('pengumuman.index');

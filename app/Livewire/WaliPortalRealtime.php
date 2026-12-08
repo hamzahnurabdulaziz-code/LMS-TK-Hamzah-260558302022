@@ -47,19 +47,10 @@ class WaliPortalRealtime extends Component
     {
         $user = Auth::user();
         if ($user) {
-            $notif = Notifikasi::where('id', $notifId)
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                    if ($user->waliProfile) {
-                        $q->orWhere('wali_murid_id', $user->waliProfile->id);
-                    }
-                    if ($user->guru) {
-                        $q->orWhere('guru_id', $user->guru->id);
-                    }
-                })
-                ->first();
+            $notif = Notifikasi::ownedBy($user)->where('id', $notifId)->first();
             if ($notif) {
                 $notif->update(['dibaca_pada' => now()]);
+                Notifikasi::flushUserHeaderCache((int) $user->id);
             }
         }
     }
@@ -68,17 +59,10 @@ class WaliPortalRealtime extends Component
     {
         $user = Auth::user();
         if ($user) {
-            Notifikasi::whereNull('dibaca_pada')
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                    if ($user->waliProfile) {
-                        $q->orWhere('wali_murid_id', $user->waliProfile->id);
-                    }
-                    if ($user->guru) {
-                        $q->orWhere('guru_id', $user->guru->id);
-                    }
-                })
+            Notifikasi::ownedBy($user)
+                ->whereNull('dibaca_pada')
                 ->update(['dibaca_pada' => now()]);
+            Notifikasi::flushUserHeaderCache((int) $user->id);
             $this->successAlert = 'Seluruh pesan notifikasi berhasil ditandai telah dibaca.';
         }
     }
@@ -135,96 +119,21 @@ class WaliPortalRealtime extends Component
         $pesanGuru = $aiResult['pesan_ke_guru'] ?? "Wali santri mengabarkan surat {$statusLabel} untuk ananda {$siswa->nama_lengkap} pada {$tglFormatted}. Keterangan: " . trim($this->izin_keterangan);
         $balasanWali = $aiResult['balasan_ke_wali'] ?? "Jazakumullahu khairan. Pemberitahuan {$statusLabel} ananda {$siswa->nama_lengkap} telah diterima dan tercatat di buku presensi sekolah.";
 
-        \Illuminate\Support\Facades\DB::transaction(function () use (
-            $siswa,
-            $user,
-            $wali,
-            $tanggal,
-            $statusLabel,
-            $catatanResmi,
-            $pesanGuru,
-            $balasanWali
-        ) {
-            $existing = Absensi::where('siswa_id', $siswa->id)
-                ->where('tanggal', $tanggal)
-                ->lockForUpdate()
-                ->first();
-
-            $oldStatus = $existing?->status_hadir;
-            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
-
-            // 2. Catat atomik ke Database Absensi (cegah duplikat tanggal)
-            $absensi = Absensi::updateOrCreate(
-                [
-                    'siswa_id' => $siswa->id,
-                    'tanggal' => $tanggal,
-                ],
-                [
-                    'siswa_kelas_id' => $sk?->id ?? $existing?->siswa_kelas_id,
-                    'guru_id' => $siswa->kelasModel?->wali_kelas_id ?? $existing?->guru_id,
-                    'status_hadir' => $this->izin_status,
-                    'keterangan' => $catatanResmi,
-                ]
+        try {
+            app(\App\Services\SuratIzinService::class)->submitLeave(
+                $siswa,
+                $user,
+                $wali->id,
+                $tanggal,
+                $this->izin_status,
+                $catatanResmi,
+                $pesanGuru,
+                $balasanWali
             );
-
-            \App\Models\AuditLog::log(
-                $existing ? 'update_izin_wali' : 'create_izin_wali',
-                'absensis',
-                $absensi->id,
-                "Wali {$user->name} mengirim {$statusLabel} untuk {$siswa->nama_lengkap} tanggal {$tanggal}"
-                    . ($oldStatus ? " (status sebelumnya: {$oldStatus})" : ''),
-                $user->id
-            );
-
-            // 3. Kirim notifikasi hanya ke Wali Kelas anak tersebut + Administrator
-            $namaKelas = $siswa->kelasModel?->nama_kelas ?? ($siswa->kelas ?? 'TKIT');
-            $notifLink = route('absensi.index', [
-                'tanggal' => $tanggal,
-                'kelas_id' => $siswa->kelas_id,
-            ]);
-
-            $notifiedUserIds = [];
-            if ($siswa->kelasModel && $siswa->kelasModel->waliKelas && $siswa->kelasModel->waliKelas->user_id) {
-                $waliKelas = $siswa->kelasModel->waliKelas;
-                Notifikasi::create([
-                    'user_id' => $waliKelas->user_id,
-                    'guru_id' => $waliKelas->id,
-                    'judul' => "Surat {$statusLabel} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanGuru,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                ]);
-                $notifiedUserIds[] = $waliKelas->user_id;
-            }
-
-            $admins = \App\Models\User::where('role', 'admin')
-                ->where('account_status', 'active')
-                ->whereNotIn('id', $notifiedUserIds)
-                ->get();
-
-            foreach ($admins as $admin) {
-                Notifikasi::create([
-                    'user_id' => $admin->id,
-                    'judul' => "Surat {$statusLabel} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanGuru,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                ]);
-            }
-
-            // 4. Catat notifikasi konfirmasi di akun Wali Murid
-            Notifikasi::create([
-                'user_id' => $user->id,
-                'wali_murid_id' => $wali->id,
-                'judul' => "Surat {$statusLabel}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
-                'isi' => $balasanWali . " (Catatan Presensi: {$catatanResmi})",
-                'tipe' => 'izin_sakit',
-                'link_url' => route('wali.absensi'),
-                'dibaca_pada' => null,
-            ]);
-        });
+        } catch (\DomainException $e) {
+            $this->addError('izin_tanggal', $e->getMessage());
+            return;
+        }
 
         $this->successAlert = "Alhamdulillah! Surat {$statusLabel} ananda {$siswa->nama_lengkap} telah berhasil terkirim dan tercatat pada buku presensi kelas.";
         $this->izin_keterangan = '';
@@ -246,13 +155,15 @@ class WaliPortalRealtime extends Component
             $anak->setRelation('perkembangans', $anak->perkembangans->take(5));
         }
 
-        // Notifikasi wali
-        $notifikasis = $wali ? Notifikasi::where('wali_murid_id', $wali->id)
-            ->orderBy('created_at', 'desc')
-            ->take(15)
-            ->get() : collect();
+        // Notifikasi wali terisolasi ketat dengan ownedBy
+        $notifQuery = $user ? Notifikasi::ownedBy($user) : null;
+        $notifikasis = $notifQuery
+            ? (clone $notifQuery)->orderBy('created_at', 'desc')->take(15)->get()
+            : collect();
 
-        $unreadCount = $notifikasis->whereNull('dibaca_pada')->count();
+        $unreadCount = $notifQuery
+            ? (clone $notifQuery)->whereNull('dibaca_pada')->count()
+            : 0;
 
         return view('livewire.wali-portal-realtime', [
             'anaks' => $anaks,

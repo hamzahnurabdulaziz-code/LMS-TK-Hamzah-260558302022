@@ -123,6 +123,7 @@ class RaporAction
                 $allowedKegiatanIds = Kegiatan::where('kelas_id', $rapor->kelas_id)
                     ->where('tahun_ajaran_id', $rapor->tahun_ajaran_id)
                     ->whereIn('semester', RaporSiswa::semesterVariants($rapor->semester))
+                    ->where('status', 'aktif')
                     ->pluck('id')
                     ->flip();
                 $defaultGuruId = $user->guru?->id
@@ -166,7 +167,6 @@ class RaporAction
                             $existingFinal->update([
                                 'guru_id' => $defaultGuruId ?? $existingFinal->guru_id,
                                 'siswa_kelas_id' => $skId ?? $existingFinal->siswa_kelas_id,
-                                'tanggal_penilaian' => $todayStr,
                                 'skala_capaian' => $pData['skala_capaian'],
                                 'catatan_guru' => $pData['catatan_guru'] ?? null,
                             ]);
@@ -204,9 +204,9 @@ class RaporAction
             if ($actionType === 'publish') {
                 Gate::authorize('publish', $rapor);
 
-                $hadPublishedHistory = $rapor->tanggal_terbit !== null || !empty($rapor->riwayat_revisi);
+                $hadPublishedHistory = $rapor->tanggal_terbit !== null;
                 $rapor->status = RaporSiswa::STATUS_PUBLISHED;
-                $rapor->versi = $hadPublishedHistory ? ($rapor->versi + 1) : max(1, (int) $rapor->versi);
+                $rapor->versi = $hadPublishedHistory ? ((int) $rapor->versi + 1) : max(1, (int) $rapor->versi);
                 $rapor->tanggal_terbit = now();
                 $rapor->published_by = $user->id;
                 $rapor->data_snapshot = $rapor->buildDataSnapshot($user);
@@ -224,9 +224,17 @@ class RaporAction
                     $user
                 );
             } else {
-                // Simpan Draft: jangan menimpa snapshot live rapor terpublikasi sampai tombol Publikasi ditekan
-                if ($rapor->isPublished() && filled($validated['catatan_revisi'] ?? null)) {
-                    $rapor->tambahRiwayatRevisi((string) $validated['catatan_revisi'], $user);
+                // Jika rapor sebelumnya sudah terpublikasi lalu diedit sebagai draft, transisikan ke mode draft revisi
+                // agar kolom live tidak menyimpang dari data_snapshot resmi milik wali murid.
+                if ($rapor->isPublished()) {
+                    Gate::authorize('revisi', $rapor);
+                    $rapor->status = RaporSiswa::STATUS_DRAFT;
+                    $rapor->tambahRiwayatRevisi(
+                        filled($validated['catatan_revisi'] ?? null)
+                            ? (string) $validated['catatan_revisi']
+                            : 'Menyimpan perubahan ke mode draf revisi rapor',
+                        $user
+                    );
                 } else {
                     $rapor->save();
                 }
@@ -259,23 +267,13 @@ class RaporAction
         $alasan = $validated['alasan_koreksi'] ?? 'Koreksi presensi melalui Rapor';
         $user = Auth::user();
 
-        $rapor->loadMissing('tahunAjaran');
-        if ($rapor->tahunAjaran && $rapor->tahunAjaran->tanggal_mulai && $rapor->tahunAjaran->tanggal_selesai) {
-            $taStart = $rapor->tahunAjaran->tanggal_mulai->copy()->startOfDay();
-            $taEnd = $rapor->tahunAjaran->tanggal_selesai->copy()->endOfDay();
-            $midPoint = $taStart->copy()->addDays((int) floor($taStart->diffInDays($taEnd) / 2));
-            $sem = RaporSiswa::normalizeSemester($rapor->semester);
-
-            $rangeStart = $sem === '1' ? $taStart->toDateString() : $midPoint->copy()->addDay()->toDateString();
-            $rangeEnd = $sem === '1' ? $midPoint->toDateString() : $taEnd->toDateString();
-
-            if ($tanggal < $rangeStart || $tanggal > $rangeEnd) {
-                $msg = "Tanggal koreksi berada di luar rentang Semester {$sem} tahun ajaran rapor ({$rangeStart} s.d. {$rangeEnd}).";
-                if ($request->wantsJson()) {
-                    return response()->json(['success' => false, 'message' => $msg], 422);
-                }
-                return redirect()->back()->withErrors(['tanggal' => $msg]);
+        $range = $rapor->getSemesterDateRange();
+        if ($range !== null && ($tanggal < $range['start_date'] || $tanggal > $range['end_date'])) {
+            $msg = "Tanggal koreksi berada di luar rentang Semester {$range['semester']} tahun ajaran rapor ({$range['start_date']} s.d. {$range['end_date']}).";
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
             }
+            return redirect()->back()->withErrors(['tanggal' => $msg]);
         }
 
         $updatedCounts = DB::transaction(function () use ($rapor, $tanggal, $status, $alasan, $user) {
@@ -314,6 +312,7 @@ class RaporAction
 
             $lockedRapor->recalculatePresensi();
             if ($lockedRapor->isPublished()) {
+                $lockedRapor->versi = ((int) $lockedRapor->versi) + 1;
                 $snapshot = $lockedRapor->data_snapshot ?? $lockedRapor->buildDataSnapshot($user);
                 $snapshot['total_hadir'] = $lockedRapor->total_hadir;
                 $snapshot['total_sakit'] = $lockedRapor->total_sakit;
@@ -321,6 +320,8 @@ class RaporAction
                 $snapshot['total_alpa'] = $lockedRapor->total_alpa;
                 $lockedRapor->data_snapshot = $snapshot;
                 $lockedRapor->tambahRiwayatRevisi("Koreksi presensi tgl {$tanggal} menjadi {$status}: {$alasan}", $user);
+            } else {
+                $lockedRapor->tambahRiwayatRevisi("Koreksi presensi draf tgl {$tanggal} menjadi {$status}: {$alasan}", $user);
             }
 
             AuditLog::log(
@@ -359,7 +360,13 @@ class RaporAction
     {
         Gate::authorize('view', $rapor);
 
-        $absensis = Absensi::where('siswa_id', $rapor->siswa_id)
+        $range = $rapor->getSemesterDateRange();
+        $absensiQuery = Absensi::where('siswa_id', $rapor->siswa_id);
+        if ($range !== null) {
+            $absensiQuery->whereBetween('tanggal', [$range['start_date'], $range['end_date']]);
+        }
+
+        $absensis = $absensiQuery
             ->orderByDesc('tanggal')
             ->limit(250)
             ->get()
@@ -421,7 +428,7 @@ class RaporAction
         $siswa = $rapor->siswa;
 
         $kategoriHasil = [];
-        if ($rapor->isPublished() && !empty($rapor->data_snapshot['penilaian'])) {
+        if ($rapor->isPublished() && !empty($rapor->data_snapshot)) {
             $snapshot = $rapor->data_snapshot;
             $rapor->total_hadir = $snapshot['total_hadir'] ?? $rapor->total_hadir;
             $rapor->total_sakit = $snapshot['total_sakit'] ?? $rapor->total_sakit;
@@ -431,7 +438,7 @@ class RaporAction
             $rapor->narasi_capaian = $snapshot['narasi_capaian'] ?? $rapor->narasi_capaian;
             $rapor->rekomendasi = $snapshot['rekomendasi'] ?? $rapor->rekomendasi;
 
-            foreach ($snapshot['penilaian'] as $item) {
+            foreach (($snapshot['penilaian'] ?? []) as $item) {
                 $katNama = $item['kategori'] ?? 'Kegiatan Umum';
                 $kategoriHasil[$katNama][] = [
                     'nama' => $item['kegiatan'] ?? '-',
@@ -498,8 +505,8 @@ class RaporAction
 
             $snapshot = $lockedRapor->buildDataSnapshot($user);
 
-            $hadPublishedHistory = $lockedRapor->tanggal_terbit !== null || !empty($lockedRapor->riwayat_revisi);
-            $nextVersi = $hadPublishedHistory ? ($lockedRapor->versi + 1) : max(1, (int) $lockedRapor->versi);
+            $hadPublishedHistory = $lockedRapor->tanggal_terbit !== null;
+            $nextVersi = $hadPublishedHistory ? ((int) $lockedRapor->versi + 1) : max(1, (int) $lockedRapor->versi);
 
             $lockedRapor->update([
                 'status' => RaporSiswa::STATUS_PUBLISHED,

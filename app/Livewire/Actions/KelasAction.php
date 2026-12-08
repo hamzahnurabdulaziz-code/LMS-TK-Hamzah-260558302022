@@ -2,13 +2,14 @@
 
 namespace App\Livewire\Actions;
 
+use App\Models\AuditLog;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\TahunAjaran;
-use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class KelasAction
 {
@@ -18,7 +19,7 @@ class KelasAction
 
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
-            'tingkat' => 'nullable|string|in:KB,TK-A,TK-B',
+            'tingkat' => ['nullable', 'string', 'max:30', Rule::in(Kelas::allowedLevels())],
             'kapasitas' => 'nullable|integer|min:1|max:100',
             'status' => 'nullable|string|in:aktif,nonaktif',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
@@ -49,13 +50,13 @@ class KelasAction
         return redirect()->route('kelas.index')->with('success', 'Rombongan belajar/kelas berhasil ditambahkan!');
     }
 
-    public function update(Request $request, Kelas $kela)
+    public function update(Request $request, Kelas $kelas)
     {
-        Gate::authorize('update', $kela);
+        Gate::authorize('update', $kelas);
 
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:100',
-            'tingkat' => 'nullable|string|in:KB,TK-A,TK-B',
+            'tingkat' => ['nullable', 'string', 'max:30', Rule::in(Kelas::allowedLevels())],
             'kapasitas' => 'nullable|integer|min:1|max:100',
             'status' => 'nullable|string|in:aktif,nonaktif',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
@@ -76,29 +77,29 @@ class KelasAction
             $validated['tahun_ajaran'] = $ta?->nama ?? $validated['tahun_ajaran'];
         }
 
-        $kela->update($validated);
-        AuditLog::log('update', 'kelas', $kela->id, "Memperbarui kelas: {$kela->nama_kelas}");
+        $kelas->update($validated);
+        AuditLog::log('update', 'kelas', $kelas->id, "Memperbarui kelas: {$kelas->nama_kelas}");
 
         return redirect()->route('kelas.index')->with('success', 'Data kelas berhasil diperbarui!');
     }
 
-    public function destroy(Kelas $kela)
+    public function destroy(Kelas $kelas)
     {
-        Gate::authorize('delete', $kela);
+        Gate::authorize('delete', $kelas);
 
-        $safetyCheck = $kela->checkSafeDeletion();
+        $safetyCheck = $kelas->checkSafeDeletion();
         if (!$safetyCheck['can_delete']) {
-            return redirect()->route('kelas.index')->with('error', "Kelas {$kela->nama_kelas} tidak boleh dihapus: " . implode(' ', $safetyCheck['reasons']));
+            return redirect()->route('kelas.index')->with('error', "Kelas {$kelas->nama_kelas} tidak boleh dihapus: " . implode(' ', $safetyCheck['reasons']));
         }
 
         try {
-            $nama = $kela->nama_kelas;
-            DB::transaction(function () use ($kela, $nama) {
-                $kela->delete();
+            $nama = $kelas->nama_kelas;
+            DB::transaction(function () use ($kelas, $nama) {
+                $kelas->delete();
                 AuditLog::log('delete', 'kelas', null, "Menghapus kelas: {$nama}");
             });
         } catch (\Throwable $e) {
-            return redirect()->route('kelas.index')->with('error', "Gagal menghapus kelas {$kela->nama_kelas} karena masih terhubung dengan data lain.");
+            return redirect()->route('kelas.index')->with('error', "Gagal menghapus kelas {$kelas->nama_kelas} karena masih terhubung dengan data lain.");
         }
 
         return redirect()->route('kelas.index')->with('success', 'Data kelas berhasil dihapus.');

@@ -40,9 +40,9 @@ Route::middleware(['auth'])->group(function () {
 
     // NOTIFIKASI ACTIONS & INBOX TERPADU
     Route::get('/notifikasi', Notifikasi\Index::class)->name('notifikasi.index');
-    Route::post('/notifikasi/{id}/read', [WaliMuridAction::class, 'markAsRead'])->name('notifikasi.read');
+    Route::post('/notifikasi/{id}/read', [WaliMuridAction::class, 'markAsRead'])->whereNumber('id')->name('notifikasi.read');
     Route::post('/notifikasi/read-all', [WaliMuridAction::class, 'markAllRead'])->name('notifikasi.readAll');
-    Route::delete('/notifikasi/{id}', [WaliMuridAction::class, 'destroyNotifikasi'])->name('notifikasi.destroy');
+    Route::delete('/notifikasi/{id}', [WaliMuridAction::class, 'destroyNotifikasi'])->whereNumber('id')->name('notifikasi.destroy');
     Route::delete('/notifikasi', [WaliMuridAction::class, 'clearAllNotifikasi'])->name('notifikasi.clearAll');
 
     // PENGUMUMAN PUBLIK INTERNAL (Full-Page Livewire Component)

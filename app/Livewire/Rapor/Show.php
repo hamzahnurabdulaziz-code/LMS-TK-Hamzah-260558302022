@@ -27,7 +27,7 @@ class Show extends Component
 
         if (!empty($kategoriHasil)) {
             $this->kategoriHasil = $kategoriHasil;
-        } elseif ($this->rapor->isPublished() && !empty($this->rapor->data_snapshot['penilaian'])) {
+        } elseif ($this->rapor->isPublished() && !empty($this->rapor->data_snapshot)) {
             $snapshot = $this->rapor->data_snapshot;
             $this->rapor->total_hadir = $snapshot['total_hadir'] ?? $this->rapor->total_hadir;
             $this->rapor->total_sakit = $snapshot['total_sakit'] ?? $this->rapor->total_sakit;
@@ -38,7 +38,7 @@ class Show extends Component
             $this->rapor->rekomendasi = $snapshot['rekomendasi'] ?? $this->rapor->rekomendasi;
 
             $this->kategoriHasil = [];
-            foreach ($snapshot['penilaian'] as $item) {
+            foreach (($snapshot['penilaian'] ?? []) as $item) {
                 $katNama = $item['kategori'] ?? 'Kegiatan Umum';
                 $this->kategoriHasil[$katNama][] = [
                     'kegiatan' => (object) [
@@ -79,7 +79,16 @@ class Show extends Component
             }
         }
 
-        $this->absensis = $absensis ?? Absensi::where('siswa_id', $this->siswa->id)->orderByDesc('tanggal')->limit(60)->get();
+        if ($absensis !== null) {
+            $this->absensis = $absensis;
+        } else {
+            $range = $this->rapor->getSemesterDateRange();
+            $absensiQuery = Absensi::where('siswa_id', $this->siswa->id);
+            if ($range !== null) {
+                $absensiQuery->whereBetween('tanggal', [$range['start_date'], $range['end_date']]);
+            }
+            $this->absensis = $absensiQuery->orderByDesc('tanggal')->limit(120)->get();
+        }
     }
 
     public function render()

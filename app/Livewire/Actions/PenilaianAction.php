@@ -33,7 +33,7 @@ class PenilaianAction
         $kegiatan = Kegiatan::with('kelas')->findOrFail($validated['kegiatan_id']);
         $guru = $user->guru;
 
-        if ($kegiatan->kelas && $kegiatan->kelas->wali_kelas_id !== $guru->id && $kegiatan->guru_id !== $guru->id) {
+        if ($kegiatan->kelas && (int) $kegiatan->kelas->wali_kelas_id !== (int) $guru->id && (int) $kegiatan->guru_id !== (int) $guru->id) {
             abort(403, 'Anda tidak memiliki kewenangan menilai siswa pada kelas/kegiatan ini.');
         }
 

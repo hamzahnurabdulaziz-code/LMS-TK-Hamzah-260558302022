@@ -68,7 +68,7 @@ class Riwayat extends Component
             $kelasQuery->whereIn('id', $safeIds);
             $siswaQuery->whereIn('kelas_id', $safeIds);
             $kegiatanQuery->whereIn('kelas_id', $safeIds);
-            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $safeIds));
+            $query->whereHas('kegiatan', fn ($q) => $q->whereIn('kelas_id', $safeIds));
         }
 
         $kelasList = $kelasQuery->get();
@@ -84,7 +84,7 @@ class Riwayat extends Component
         if (!empty($this->selectedKelasId)) {
             $reqKelasId = (int) $this->selectedKelasId;
             if ($allowedKelasIds === null || in_array($reqKelasId, $allowedKelasIds, true)) {
-                $query->whereHas('siswa', function ($q) use ($reqKelasId) {
+                $query->whereHas('kegiatan', function ($q) use ($reqKelasId) {
                     $q->where('kelas_id', $reqKelasId);
                 });
             } else {
@@ -92,7 +92,14 @@ class Riwayat extends Component
             }
         }
         if (!empty($this->selectedTanggal)) {
-            $query->where('tanggal_penilaian', \Carbon\Carbon::parse($this->selectedTanggal)->toDateString());
+            try {
+                $parsedTanggal = \Carbon\Carbon::parse($this->selectedTanggal)->toDateString();
+                $this->resetErrorBag('selectedTanggal');
+                $query->where('tanggal_penilaian', $parsedTanggal);
+            } catch (\Throwable) {
+                $this->addError('selectedTanggal', 'Format filter tanggal tidak valid. Menampilkan seluruh tanggal.');
+                session()->flash('error', 'Format filter tanggal tidak valid.');
+            }
         }
 
         $penilaians = $query->orderByDesc('tanggal_penilaian')->paginate($this->perPage);

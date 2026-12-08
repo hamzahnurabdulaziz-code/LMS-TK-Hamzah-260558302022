@@ -33,7 +33,7 @@ class WaliMuridAction
 
         $isLinked = $wali->siswas()->where('siswas.id', $validated['siswa_id'])->exists();
         if (!$isLinked) {
-            return redirect()->back()->with('error', 'Data santri tidak terhubung dengan akun Anda.');
+            abort(403, 'Data santri tidak terhubung dengan akun Anda.');
         }
 
         $siswa = Siswa::with('kelasModel.waliKelas')->findOrFail($validated['siswa_id']);
@@ -57,104 +57,20 @@ class WaliMuridAction
         $pesanGuru = $aiResult['pesan_ke_guru'] ?? "Wali santri mengabarkan surat {$label} untuk ananda {$siswa->nama_lengkap} pada {$tglFormatted}. Keterangan: " . trim($validated['keterangan']);
         $balasanWali = $aiResult['balasan_ke_wali'] ?? "Jazakumullahu khairan. Pemberitahuan {$label} ananda {$siswa->nama_lengkap} telah diterima dan tercatat di buku presensi sekolah.";
 
-        $waliKelas = $siswa->kelasModel?->waliKelas;
-        $guruId = $waliKelas?->id;
-        $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
-
-        \Illuminate\Support\Facades\DB::transaction(function () use (
-            $siswa,
-            $tglParsed,
-            $validated,
-            $sk,
-            $guruId,
-            $catatanResmi,
-            $waliKelas,
-            $label,
-            $pesanGuru,
-            $wali,
-            $balasanWali
-        ) {
-            Absensi::where('siswa_id', $siswa->id)
-                ->where('tanggal', $tglParsed)
-                ->lockForUpdate()
-                ->first();
-
-            Absensi::updateOrCreate(
-                [
-                    'siswa_id' => $siswa->id,
-                    'tanggal' => $tglParsed,
-                ],
-                [
-                    'siswa_kelas_id' => $sk?->id,
-                    'guru_id' => $guruId,
-                    'status_hadir' => $validated['status_hadir'],
-                    'keterangan' => $catatanResmi,
-                ]
+        try {
+            app(\App\Services\SuratIzinService::class)->submitLeave(
+                $siswa,
+                $user,
+                $wali->id,
+                $tglParsed,
+                $validated['status_hadir'],
+                $catatanResmi,
+                $pesanGuru,
+                $balasanWali
             );
-
-            $namaKelas = $siswa->kelasModel ? $siswa->kelasModel->nama_kelas : 'Kelas TKIT';
-            $notifLink = route('absensi.index', [
-                'tanggal' => $tglParsed,
-                'kelas_id' => $siswa->kelas_id,
-            ]);
-
-            $now = now();
-            $notifRows = [];
-            $notifiedUserIds = [];
-
-            if ($waliKelas) {
-                $notifRows[] = [
-                    'user_id' => $waliKelas->user_id,
-                    'guru_id' => $waliKelas->id,
-                    'wali_murid_id' => null,
-                    'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanGuru,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-                if ($waliKelas->user_id) {
-                    $notifiedUserIds[] = $waliKelas->user_id;
-                }
-            }
-
-            $adminIds = \App\Models\User::where('role', 'admin')
-                ->where('account_status', 'active')
-                ->when(!empty($notifiedUserIds), fn ($q) => $q->whereNotIn('id', $notifiedUserIds))
-                ->pluck('id');
-
-            foreach ($adminIds as $adminId) {
-                $notifRows[] = [
-                    'user_id' => $adminId,
-                    'guru_id' => null,
-                    'wali_murid_id' => null,
-                    'judul' => "Surat {$label} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
-                    'isi' => $pesanGuru,
-                    'tipe' => 'izin_sakit',
-                    'link_url' => $notifLink,
-                    'dibaca_pada' => null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-            }
-
-            $notifRows[] = [
-                'user_id' => Auth::id(),
-                'guru_id' => null,
-                'wali_murid_id' => $wali->id,
-                'judul' => "Surat {$label}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
-                'isi' => $balasanWali . " (Catatan Presensi: {$catatanResmi})",
-                'tipe' => 'izin_sakit',
-                'link_url' => route('wali.absensi'),
-                'dibaca_pada' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
-
-            Notifikasi::insert($notifRows);
-        });
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', "Alhamdulillah, surat {$label} ananda {$siswa->nama_lengkap} berhasil dikirim dan langsung tercatat pada presensi kelas. Pendidik/Guru telah menerima pemberitahuan di sistem.");
     }
@@ -310,6 +226,7 @@ class WaliMuridAction
             $notif = Notifikasi::ownedBy($user)->where('id', $id)->first();
             if ($notif) {
                 $notif->update(['dibaca_pada' => now()]);
+                Notifikasi::flushUserHeaderCache((int) $user->id);
             }
         }
 
@@ -327,6 +244,7 @@ class WaliMuridAction
             Notifikasi::ownedBy($user)
                 ->whereNull('dibaca_pada')
                 ->update(['dibaca_pada' => now()]);
+            Notifikasi::flushUserHeaderCache((int) $user->id);
         }
 
         if (request()->wantsJson()) {
@@ -347,6 +265,7 @@ class WaliMuridAction
         }
 
         $notif->delete();
+        Notifikasi::flushUserHeaderCache((int) $user->id);
         AuditLog::log('delete_notifikasi', 'notifikasis', $id, "Pengguna menghapus notifikasi ID {$id}", $user->id);
 
         if (request()->wantsJson()) {
@@ -362,6 +281,7 @@ class WaliMuridAction
         abort_unless($user !== null, 401);
 
         $deleted = Notifikasi::ownedBy($user)->delete();
+        Notifikasi::flushUserHeaderCache((int) $user->id);
         AuditLog::log('clear_notifikasi', 'notifikasis', null, "Pengguna membersihkan {$deleted} notifikasi miliknya", $user->id);
 
         if (request()->wantsJson()) {

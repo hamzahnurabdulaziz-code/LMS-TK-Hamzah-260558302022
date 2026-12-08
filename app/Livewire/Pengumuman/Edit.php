@@ -3,11 +3,14 @@
 namespace App\Livewire\Pengumuman;
 
 use App\Models\AuditLog;
+use App\Models\Kelas;
 use App\Models\Pengumuman;
 use App\Models\TahunAjaran;
 use App\Services\GeminiAiService;
 use App\Services\PengumumanService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -172,36 +175,55 @@ class Edit extends Component
 
         $this->validateClassAuthorization($service);
 
+        $oldLampiran = $this->pengumuman->lampiran;
+        $newLampiran = null;
         $lampiranPath = $this->existingLampiran;
         if ($this->lampiran) {
-            $lampiranPath = $this->lampiran->store('pengumuman', 'public');
+            $newLampiran = $this->lampiran->store('pengumuman', 'public');
+            $lampiranPath = $newLampiran;
         }
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
-        $this->pengumuman->update([
-            'judul' => $this->judul,
-            'kategori' => $this->kategori,
-            'target' => $this->target,
-            'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-            'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-            'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : date('Y-m-d'),
-            'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-            'waktu_kegiatan' => $this->waktu_kegiatan,
-            'tempat_kegiatan' => $this->tempat_kegiatan,
-            'isi' => $this->isi ?: '-',
-            'lampiran' => $lampiranPath,
-            'status' => 'draft',
-            'is_active' => false,
-        ]);
+        try {
+            DB::transaction(function () use ($service, $oldLampiran, $lampiranPath, $primaryKelasId) {
+                $this->pengumuman->update([
+                    'judul' => $this->judul,
+                    'kategori' => $this->kategori,
+                    'target' => $this->target,
+                    'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                    'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                    'tanggal_publish' => !empty($this->tanggalPublish) ? $this->tanggalPublish : null,
+                    'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                    'waktu_kegiatan' => $this->waktu_kegiatan,
+                    'tempat_kegiatan' => $this->tempat_kegiatan,
+                    'isi' => $this->isi ?: '-',
+                    'lampiran' => $lampiranPath,
+                    'status' => 'draft',
+                    'is_active' => false,
+                ]);
 
-        if ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-            $this->pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
-        } else {
-            $this->pengumuman->kelasTargets()->detach();
+                if ($this->target === 'Semua Kelas') {
+                    $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                    $this->pengumuman->kelasTargets()->sync($allClassIds);
+                } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                    $this->pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
+                } else {
+                    $this->pengumuman->kelasTargets()->detach();
+                }
+
+                AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Menyimpan draf pengumuman: {$this->pengumuman->judul}");
+
+                if ($oldLampiran && $oldLampiran !== $lampiranPath) {
+                    $service->deleteAttachmentAfterCommit($oldLampiran, $this->pengumuman->id);
+                }
+            });
+        } catch (\Throwable $e) {
+            if ($newLampiran && Storage::disk('public')->exists($newLampiran)) {
+                Storage::disk('public')->delete($newLampiran);
+            }
+            throw $e;
         }
-
-        AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Menyimpan draf pengumuman: {$this->pengumuman->judul}");
 
         session()->flash('success', 'Draf pengumuman berhasil diperbarui.');
         return redirect()->route('pengumuman.index');
@@ -222,42 +244,63 @@ class Edit extends Component
 
         $this->validateClassAuthorization($service);
 
+        $oldLampiran = $this->pengumuman->lampiran;
+        $newLampiran = null;
         $lampiranPath = $this->existingLampiran;
         if ($this->lampiran) {
-            $lampiranPath = $this->lampiran->store('pengumuman', 'public');
+            $newLampiran = $this->lampiran->store('pengumuman', 'public');
+            $lampiranPath = $newLampiran;
         }
 
         $primaryKelasId = !empty($this->selected_kelas_ids) ? (int) $this->selected_kelas_ids[0] : $this->kelas_id;
 
         $wasDraft = $this->pengumuman->isDraft();
 
-        $this->pengumuman->update([
-            'judul' => $this->judul,
-            'kategori' => $this->kategori,
-            'target' => $this->target,
-            'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
-            'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
-            'tanggal_publish' => $this->tanggalPublish,
-            'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
-            'waktu_kegiatan' => $this->waktu_kegiatan,
-            'tempat_kegiatan' => $this->tempat_kegiatan,
-            'isi' => $this->isi,
-            'lampiran' => $lampiranPath,
-            'status' => 'published',
-            'is_active' => true,
-        ]);
+        try {
+            DB::transaction(function () use ($service, $oldLampiran, $lampiranPath, $primaryKelasId, $wasDraft) {
+                $this->pengumuman->update([
+                    'judul' => $this->judul,
+                    'kategori' => $this->kategori,
+                    'target' => $this->target,
+                    'kelas_id' => $this->target === 'Kelas' ? $primaryKelasId : null,
+                    'tahun_ajaran_id' => in_array($this->target, ['Semua Kelas', 'Kelas']) ? $this->tahun_ajaran_id : null,
+                    'tanggal_publish' => $this->tanggalPublish,
+                    'tanggal_kegiatan' => !empty($this->tanggal_kegiatan) ? $this->tanggal_kegiatan : null,
+                    'waktu_kegiatan' => $this->waktu_kegiatan,
+                    'tempat_kegiatan' => $this->tempat_kegiatan,
+                    'isi' => $this->isi,
+                    'lampiran' => $lampiranPath,
+                    'status' => 'published',
+                    'is_active' => true,
+                ]);
 
-        if ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
-            $this->pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
-        } else {
-            $this->pengumuman->kelasTargets()->detach();
+                if ($this->target === 'Semua Kelas') {
+                    $allClassIds = Kelas::where('tahun_ajaran_id', $this->tahun_ajaran_id)->pluck('id')->toArray();
+                    $this->pengumuman->kelasTargets()->sync($allClassIds);
+                } elseif ($this->target === 'Kelas' && !empty($this->selected_kelas_ids)) {
+                    $this->pengumuman->kelasTargets()->sync($this->selected_kelas_ids);
+                } else {
+                    $this->pengumuman->kelasTargets()->detach();
+                }
+
+                AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Memperbarui pengumuman: {$this->pengumuman->judul}");
+
+                if ($wasDraft) {
+                    $service->publishAndNotify($this->pengumuman);
+                }
+
+                if ($oldLampiran && $oldLampiran !== $lampiranPath) {
+                    $service->deleteAttachmentAfterCommit($oldLampiran, $this->pengumuman->id);
+                }
+            });
+        } catch (\Throwable $e) {
+            if ($newLampiran && Storage::disk('public')->exists($newLampiran)) {
+                Storage::disk('public')->delete($newLampiran);
+            }
+            throw $e;
         }
 
-        AuditLog::log('update', 'pengumumans', $this->pengumuman->id, "Memperbarui pengumuman: {$this->pengumuman->judul}");
-
-        // If previously draft, now broadcast notification
         if ($wasDraft) {
-            $service->publishAndNotify($this->pengumuman);
             session()->flash('success', 'Pengumuman berhasil diterbitkan dan notifikasi telah dikirimkan ke wali murid!');
         } else {
             session()->flash('success', 'Perubahan pengumuman sekolah berhasil disimpan!');

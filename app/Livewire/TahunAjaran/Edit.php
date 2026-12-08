@@ -4,6 +4,7 @@ namespace App\Livewire\TahunAjaran;
 
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
+use App\Support\AcademicValidationRules;
 use Livewire\Component;
 
 class Edit extends Component
@@ -30,15 +31,14 @@ class Edit extends Component
     {
         \Illuminate\Support\Facades\Gate::authorize('update', $this->tahunAjaran);
 
-        $this->validate([
-            'nama' => 'required|string|max:60|unique:tahun_ajarans,nama,' . $this->tahunAjaran->id,
-            'status' => 'required|in:aktif,arsip,mendatang',
-            'tanggalMulai' => 'nullable|date',
-            'tanggalSelesai' => 'nullable|date|after_or_equal:tanggalMulai',
-        ]);
+        $this->validate(AcademicValidationRules::tahunAjaranRules($this->tahunAjaran->id, 'tanggalMulai', 'tanggalSelesai'));
+
+        $dates = AcademicValidationRules::resolveDefaultTahunAjaranDates($this->nama, $this->tanggalMulai, $this->tanggalSelesai);
+        $mulai = $dates['tanggal_mulai'];
+        $selesai = $dates['tanggal_selesai'];
 
         $deactivatingError = false;
-        \Illuminate\Support\Facades\DB::transaction(function () use (&$deactivatingError) {
+        \Illuminate\Support\Facades\DB::transaction(function () use (&$deactivatingError, $mulai, $selesai) {
             $locked = TahunAjaran::lockForUpdate()->findOrFail($this->tahunAjaran->id);
 
             if ($locked->status === 'aktif' && $this->status !== 'aktif') {
@@ -59,8 +59,8 @@ class Edit extends Component
             $locked->update([
                 'nama' => $this->nama,
                 'status' => $this->status,
-                'tanggal_mulai' => $this->tanggalMulai ?: null,
-                'tanggal_selesai' => $this->tanggalSelesai ?: null,
+                'tanggal_mulai' => $mulai ?: null,
+                'tanggal_selesai' => $selesai ?: null,
             ]);
             $this->tahunAjaran = $locked;
         });
@@ -70,7 +70,7 @@ class Edit extends Component
             return;
         }
 
-        \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+        TahunAjaran::flushActiveCache();
         AuditLog::log('update', 'tahun_ajarans', $this->tahunAjaran->id, "Memperbarui tahun ajaran: {$this->nama}");
 
         session()->flash('success', "Tahun ajaran {$this->nama} berhasil diperbarui!");

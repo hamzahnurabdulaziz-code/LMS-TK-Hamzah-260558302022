@@ -83,8 +83,19 @@ class WaliDashboard extends Component
 
         $pengumumanQuery = Pengumuman::with(['kelas', 'kelasTargets']);
         app(\App\Services\PengumumanService::class)->filterForUser($pengumumanQuery, $user);
-        $pengumumans = $pengumumanQuery->where('is_active', true)->latest('tanggal_publish')->take(5)->get();
-        $jadwals = Jadwal::orderBy('tanggal')->take(5)->get();
+        $pengumumans = $pengumumanQuery->where('status', 'published')->where('is_active', true)->latest('tanggal_publish')->take(5)->get();
+        $childClassIds = $anakList->pluck('kelas_id')->filter()->unique()->values()->all();
+        $jadwals = Jadwal::where('is_published', true)
+            ->where('tanggal', '>=', Carbon::today()->toDateString())
+            ->where(function ($q) use ($childClassIds) {
+                $q->whereNull('kelas_id');
+                if (!empty($childClassIds)) {
+                    $q->orWhereIn('kelas_id', $childClassIds);
+                }
+            })
+            ->orderBy('tanggal')
+            ->take(5)
+            ->get();
         $notifQuery = $user ? \App\Models\Notifikasi::ownedBy($user) : null;
         $notifikasis = $notifQuery ? (clone $notifQuery)->latest()->take(5)->get() : collect();
         $unreadNotifCount = $notifQuery ? (clone $notifQuery)->whereNull('dibaca_pada')->count() : 0;

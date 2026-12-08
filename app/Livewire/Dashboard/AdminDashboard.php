@@ -42,8 +42,17 @@ class AdminDashboard extends Component
         $recentGurus = Guru::latest()->take(5)->get();
         $recentSiswas = Siswa::with('kelasModel')->latest()->take(5)->get();
         $recentPerkembangan = PerkembanganSiswa::with(['siswa', 'guru'])->latest()->take(4)->get();
-        $recentPengumuman = Pengumuman::latest('tanggal_publish')->take(3)->get();
-        $upcomingJadwal = Jadwal::where('tanggal', '>=', now()->toDateString())->orderBy('tanggal')->take(3)->get();
+        $recentPengumuman = Pengumuman::where('status', 'published')
+            ->where('is_active', true)
+            ->latest('tanggal_publish')
+            ->latest('id')
+            ->take(3)
+            ->get();
+        $upcomingJadwal = Jadwal::where('is_published', true)
+            ->where('tanggal', '>=', now()->toDateString())
+            ->orderBy('tanggal')
+            ->take(3)
+            ->get();
 
         // Statistik Kehadiran Hari Ini (1 query agregasi)
         $today = Carbon::today()->toDateString();
@@ -60,20 +69,14 @@ class AdminDashboard extends Component
         $alpaToday = (int) ($todayStats->alpa ?? 0);
         $sakitToday = (int) ($todayStats->sakit ?? 0);
 
-        // Surat Izin & Sakit Santri Terkini
-        $guruId = $user?->guru?->id;
-        $suratIzinMasukToday = Notifikasi::where('tipe', 'izin_sakit')
-            ->where(function ($q) use ($user, $guruId) {
-                if ($user) {
-                    $q->where('user_id', $user->id);
-                }
-                if ($guruId) {
-                    $q->orWhere('guru_id', $guruId);
-                }
-            })
-            ->latest()
-            ->take(6)
-            ->get();
+        // Surat Izin & Sakit Santri Terkini (strictly scoped via Notifikasi::ownedBy)
+        $suratIzinMasukToday = $user
+            ? Notifikasi::ownedBy($user)
+                ->where('tipe', 'izin_sakit')
+                ->latest()
+                ->take(6)
+                ->get()
+            : collect();
 
         return view('livewire.dashboard.admin-dashboard', [
             'totalGuru' => $totalGuru,

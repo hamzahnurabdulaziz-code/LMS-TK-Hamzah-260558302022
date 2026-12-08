@@ -5,7 +5,7 @@ namespace App\Livewire\Perkembangan;
 use App\Models\Siswa;
 use App\Models\Guru;
 use App\Models\PerkembanganSiswa;
-use App\Models\AuditLog;
+use App\Services\PerkembanganService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -52,28 +52,13 @@ class Edit extends Component
         ]);
 
         $targetSiswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
-        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $targetSiswa);
-
-        $guruIdToSave = Auth::user()?->isAdmin()
-            ? $this->guruId
-            : (Auth::user()?->guru?->id ?? $this->perkembangan->guru_id);
-
-        $siswaKelasId = $this->perkembangan->siswa_kelas_id;
-        if ((int) $this->siswaId !== (int) $this->perkembangan->siswa_id || empty($siswaKelasId)) {
-            $siswaKelasId = \App\Models\SiswaKelas::where('siswa_id', $this->siswaId)->where('status', 'aktif')->latest()->value('id');
-        }
-
-        $this->perkembangan->update([
-            'siswa_id' => $this->siswaId,
-            'siswa_kelas_id' => $siswaKelasId,
-            'guru_id' => $guruIdToSave,
+        app(PerkembanganService::class)->updateObservation($this->perkembangan, $targetSiswa, [
+            'guru_id' => $this->guruId ?: null,
             'tanggal' => $this->tanggal,
             'aspek_perkembangan' => $this->aspekPerkembangan,
             'catatan' => $this->catatan,
             'rekomendasi' => $this->rekomendasi ?: null,
-        ]);
-
-        AuditLog::log('update', 'perkembangan_siswas', $this->perkembangan->id, "Memperbarui observasi perkembangan siswa ID: {$this->siswaId}");
+        ], Auth::user());
 
         session()->flash('success', 'Catatan observasi perkembangan berhasil diperbarui!');
         return redirect()->route('perkembangan.index');

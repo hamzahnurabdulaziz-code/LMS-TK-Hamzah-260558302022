@@ -34,7 +34,7 @@ class GeminiAiService
      */
     public static function getActiveModel(): string
     {
-        return (string) config('services.gemini.model', 'gemini-2.5-flash');
+        return (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
     }
 
     /**

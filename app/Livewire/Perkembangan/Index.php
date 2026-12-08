@@ -18,16 +18,16 @@ class Index extends PerkembanganRealtime
             ->with('kelasModel:id,nama_kelas')
             ->orderBy('nama_lengkap');
         if ($allowedKelasIds !== null) {
-            $kelasQuery->whereIn('id', $allowedKelasIds);
-            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+            $siswasQuery->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
         }
 
         $kelasList = $kelasQuery->get();
-        $siswasFilter = $siswasQuery->limit(500)->get();
+        $siswasFilter = $siswasQuery->get();
 
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
         if ($allowedKelasIds !== null) {
-            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $allowedKelasIds));
+            $query->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds));
         }
 
         if (!empty($this->siswa_id)) {

@@ -28,8 +28,11 @@ class ProfileAction
         $newFotoPath = null;
         $oldFotoToDelete = null;
         if ($request->hasFile('foto_profil')) {
-            $filename = Str::random(32) . '.jpg';
-            $newFotoPath = $request->file('foto_profil')->storeAs('foto-profil/users/' . $user->id, $filename, 'public');
+            $uploaded = $request->file('foto_profil');
+            $ext = strtolower($uploaded->getClientOriginalExtension() ?: 'jpg');
+            $safeExt = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? $ext : 'jpg';
+            $filename = Str::random(32) . '.' . $safeExt;
+            $newFotoPath = $uploaded->storeAs('foto-profil/users/' . $user->id, $filename, 'public');
 
             if ($user->foto_profil && !Str::startsWith($user->foto_profil, ['http://', 'https://'])) {
                 $oldFotoToDelete = $user->foto_profil;
@@ -37,24 +40,35 @@ class ProfileAction
             $user->foto_profil = $newFotoPath;
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newFotoPath) {
-            $user->save();
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newFotoPath, $oldFotoToDelete) {
+                $user->save();
 
-            if ($user->guru) {
-                $guruUpdate = ['nama_lengkap' => $user->name];
-                if ($newFotoPath !== null) {
-                    $guruUpdate['foto'] = $newFotoPath;
+                if ($user->guru) {
+                    $guruUpdate = ['nama_lengkap' => $user->name];
+                    if ($newFotoPath !== null) {
+                        $guruUpdate['foto'] = $newFotoPath;
+                    }
+                    $user->guru->update($guruUpdate);
                 }
-                $user->guru->update($guruUpdate);
-            }
 
-            if ($user->wali) {
-                $user->wali->update(['nama' => $user->name]);
-            }
-        });
+                if ($user->wali) {
+                    $user->wali->update(['nama' => $user->name]);
+                }
 
-        if ($oldFotoToDelete !== null && Storage::disk('public')->exists($oldFotoToDelete)) {
-            Storage::disk('public')->delete($oldFotoToDelete);
+                if ($oldFotoToDelete !== null) {
+                    \Illuminate\Support\Facades\DB::afterCommit(static function () use ($oldFotoToDelete) {
+                        if (Storage::disk('public')->exists($oldFotoToDelete)) {
+                            Storage::disk('public')->delete($oldFotoToDelete);
+                        }
+                    });
+                }
+            });
+        } catch (\Throwable $e) {
+            if ($newFotoPath !== null && Storage::disk('public')->exists($newFotoPath)) {
+                Storage::disk('public')->delete($newFotoPath);
+            }
+            throw $e;
         }
 
         AuditLog::log('update', 'users', $user->id, "Pembaruan profil/foto profil akun {$user->name}");
@@ -231,9 +245,22 @@ class ProfileAction
             ], 'userDeletion');
         }
 
+        $fotoToDelete = ($user->foto_profil && !Str::startsWith($user->foto_profil, ['http://', 'https://']))
+            ? $user->foto_profil
+            : null;
+
         Auth::logout();
 
-        $user->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $fotoToDelete) {
+            $user->delete();
+            if ($fotoToDelete !== null) {
+                \Illuminate\Support\Facades\DB::afterCommit(static function () use ($fotoToDelete) {
+                    if (Storage::disk('public')->exists($fotoToDelete)) {
+                        Storage::disk('public')->delete($fotoToDelete);
+                    }
+                });
+            }
+        });
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

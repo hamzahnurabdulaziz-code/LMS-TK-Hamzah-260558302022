@@ -81,7 +81,16 @@ class Index extends Component
             ->orderBy('nama_lengkap')
             ->get();
         $this->cachedSiswas = $siswas;
-        $tanggalStr = \Carbon\Carbon::parse($this->selectedTanggal ?: now())->toDateString();
+        try {
+            $tanggalStr = trim($this->selectedTanggal) !== ''
+                ? Carbon::parse($this->selectedTanggal)->toDateString()
+                : Carbon::today()->toDateString();
+            $this->resetErrorBag('selectedTanggal');
+        } catch (\Throwable) {
+            $this->addError('selectedTanggal', 'Format tanggal penilaian tidak valid. Gunakan format YYYY-MM-DD.');
+            $tanggalStr = Carbon::today()->toDateString();
+            $this->selectedTanggal = $tanggalStr;
+        }
 
         $existing = collect();
         if (!empty($this->selectedKegiatanId)) {
@@ -126,7 +135,7 @@ class Index extends Component
         $kegiatan = Kegiatan::with('kelas')->findOrFail($this->selectedKegiatanId);
         $guru = $user->guru;
 
-        if ($kegiatan->kelas && $kegiatan->kelas->wali_kelas_id !== $guru->id && $kegiatan->guru_id !== $guru->id) {
+        if ($kegiatan->kelas && (int) $kegiatan->kelas->wali_kelas_id !== (int) $guru->id && (int) $kegiatan->guru_id !== (int) $guru->id) {
             session()->flash('error', 'Anda tidak memiliki kewenangan menilai siswa pada kelas ini.');
             return;
         }

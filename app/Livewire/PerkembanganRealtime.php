@@ -5,8 +5,8 @@ namespace App\Livewire;
 use App\Models\Kelas;
 use App\Models\PerkembanganSiswa;
 use App\Models\Siswa;
-use App\Models\Notifikasi;
 use App\Services\GeminiAiService;
+use App\Services\PerkembanganService;
 use Carbon\Carbon;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -98,14 +98,16 @@ class PerkembanganRealtime extends Component
             return;
         }
 
-        $siswa = Siswa::find($this->modal_siswa_id);
+        $siswa = Siswa::with('kelasModel')->find($this->modal_siswa_id);
         if (!$siswa) {
             return;
         }
 
+        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
+
         $service = app(GeminiAiService::class);
         $result = $service->rapikanCatatan(
-            $siswa->nama_lengkap,
+            $siswa->nama_panggilan ?: $siswa->nama_lengkap,
             $this->modal_aspek,
             $this->modal_catatan,
             $this->modal_tone
@@ -127,35 +129,13 @@ class PerkembanganRealtime extends Component
             return;
         }
 
-        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
-
-        $guruId = Auth::user()?->guru?->id ?? $siswa->kelasModel?->wali_kelas_id;
-
-        $perkembangan = PerkembanganSiswa::create([
-            'siswa_id' => $siswa->id,
-            'guru_id' => $guruId,
+        app(PerkembanganService::class)->recordObservation($siswa, [
             'tanggal' => $this->modal_tanggal,
             'aspek_perkembangan' => $this->modal_aspek,
             'catatan' => $this->modal_catatan,
             'rekomendasi' => $this->modal_rekomendasi,
-        ]);
-
-        \App\Models\AuditLog::log('create', 'perkembangan_siswas', $perkembangan->id, "Mencatat observasi perkembangan santri: {$siswa->nama_lengkap}");
-
-        // Kirim Notifikasi otomatis ke Akun Wali Murid
-        if ($siswa->walis->isNotEmpty()) {
-            foreach ($siswa->walis as $wali) {
-                Notifikasi::create([
-                    'user_id' => $wali->user_id ?? Auth::id(),
-                    'wali_murid_id' => $wali->id,
-                    'judul' => "Catatan Observasi Baru: {$siswa->nama_lengkap}",
-                    'isi' => "Ustadz/ah telah mendokumentasikan observasi aspek {$this->modal_aspek} untuk ananda {$siswa->nama_lengkap}.",
-                    'tipe' => 'perkembangan',
-                    'link_url' => route('wali.perkembangan', ['id' => $siswa->id]),
-                    'dibaca_pada' => null,
-                ]);
-            }
-        }
+            'status_bagikan' => 'sudah_dibagikan',
+        ], Auth::user());
 
         $this->showModal = false;
         $this->toastMessage = "Alhamdulillah! Observasi untuk ananda {$siswa->nama_lengkap} berhasil disimpan.";
@@ -188,7 +168,7 @@ class PerkembanganRealtime extends Component
         $allowedKelasIds = Kelas::authorizedIdsFor(Auth::user());
         $query = PerkembanganSiswa::with(['siswa.kelasModel', 'guru']);
         if ($allowedKelasIds !== null) {
-            $query->whereHas('siswa', fn ($sq) => $sq->whereIn('kelas_id', $allowedKelasIds));
+            $query->whereHas('siswa', fn ($sq) => $sq->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds));
         }
 
         if (!empty($this->search)) {
@@ -222,10 +202,10 @@ class PerkembanganRealtime extends Component
             ->orderBy('nama_lengkap');
         $kelasQuery = Kelas::select(['id', 'nama_kelas'])->orderBy('nama_kelas');
         if ($allowedKelasIds !== null) {
-            $siswasQuery->whereIn('kelas_id', $allowedKelasIds);
-            $kelasQuery->whereIn('id', $allowedKelasIds);
+            $siswasQuery->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+            $kelasQuery->whereIn('id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
         }
-        $siswas = $siswasQuery->limit(500)->get();
+        $siswas = $siswasQuery->get();
         $kelasList = $kelasQuery->get();
 
         $aspekList = PerkembanganSiswa::ASPEK_LIST;

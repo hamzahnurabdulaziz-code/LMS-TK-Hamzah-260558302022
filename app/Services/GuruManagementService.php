@@ -74,6 +74,13 @@ class GuruManagementService
             throw new InvalidArgumentException('Alamat email wajib diisi untuk mengirim undangan akun.');
         }
 
+        if ($email !== null) {
+            $existingUser = User::where('email', $email)->first();
+            if ($existingUser) {
+                throw new InvalidArgumentException("Alamat email {$email} sudah digunakan oleh akun pengguna lain.");
+            }
+        }
+
         $fotoPath = null;
         if ($foto) {
             $ext = strtolower($foto->getClientOriginalExtension() ?: 'jpg');
@@ -81,52 +88,54 @@ class GuruManagementService
             $fotoPath = $foto->storeAs('foto-profil/gurus', Str::random(32) . '.' . $safeExt, 'public');
         }
 
-        $user = null;
-        if ($email !== null) {
-            $existingUser = User::where('email', $email)->first();
-            if ($existingUser) {
-                throw new InvalidArgumentException("Alamat email {$email} sudah digunakan oleh akun pengguna lain.");
+        try {
+            $user = null;
+            if ($email !== null) {
+                $accountStatus = $sendInvitation
+                    ? 'pending_invitation'
+                    : ($isActive ? 'active' : 'inactive');
+
+                $user = new User([
+                    'name' => $data['nama_lengkap'],
+                    'email' => $email,
+                    'password' => Hash::make(Str::random(48)),
+                    'account_status' => $accountStatus,
+                    'foto_profil' => $fotoPath,
+                ]);
+                $user->forceFill([
+                    'role' => 'guru', // Tidak pernah otomatis menjadi admin
+                    'email_verified_at' => $sendInvitation ? null : ($data['auto_verify'] ?? false ? now() : null),
+                ])->save();
             }
 
-            $accountStatus = $sendInvitation
-                ? 'pending_invitation'
-                : ($isActive ? 'active' : 'inactive');
+            $canManageTeachers = ($actor && $actor->isAdmin())
+                ? (bool) ($data['can_manage_teachers'] ?? false)
+                : false;
 
-            $user = new User([
-                'name' => $data['nama_lengkap'],
+            $guru = new Guru([
+                'user_id' => $user?->id,
+                'nip' => $nip,
+                'nama_lengkap' => trim((string) $data['nama_lengkap']),
+                'jenis_kelamin' => $data['jenis_kelamin'] ?? 'P',
+                'tempat_lahir' => trim((string) ($data['tempat_lahir'] ?? '')) ?: null,
+                'tanggal_lahir' => !empty($data['tanggal_lahir']) ? $data['tanggal_lahir'] : null,
                 'email' => $email,
-                'password' => Hash::make(Str::random(48)),
-                'account_status' => $accountStatus,
-                'foto_profil' => $fotoPath,
+                'no_telepon' => $noTelp,
+                'no_hp' => $noTelp,
+                'alamat' => trim((string) ($data['alamat'] ?? '')) ?: null,
+                'jabatan' => trim((string) ($data['jabatan'] ?? 'Guru Kelas')) ?: 'Guru Kelas',
+                'tanggal_mulai_mengajar' => !empty($data['tanggal_mulai_mengajar']) ? $data['tanggal_mulai_mengajar'] : null,
+                'is_active' => $isActive,
+                'status' => $status,
+                'foto' => $fotoPath,
             ]);
-            $user->forceFill([
-                'role' => 'guru', // Tidak pernah otomatis menjadi admin
-                'email_verified_at' => $sendInvitation ? null : ($data['auto_verify'] ?? false ? now() : null),
-            ])->save();
+            $guru->forceFill(['can_manage_teachers' => $canManageTeachers])->save();
+        } catch (\Throwable $e) {
+            if ($fotoPath && Storage::disk('public')->exists($fotoPath)) {
+                Storage::disk('public')->delete($fotoPath);
+            }
+            throw $e;
         }
-
-        $canManageTeachers = ($actor && $actor->isAdmin())
-            ? (bool) ($data['can_manage_teachers'] ?? false)
-            : false;
-
-        $guru = Guru::create([
-            'user_id' => $user?->id,
-            'nip' => $nip,
-            'nama_lengkap' => trim((string) $data['nama_lengkap']),
-            'jenis_kelamin' => $data['jenis_kelamin'] ?? 'P',
-            'tempat_lahir' => trim((string) ($data['tempat_lahir'] ?? '')) ?: null,
-            'tanggal_lahir' => !empty($data['tanggal_lahir']) ? $data['tanggal_lahir'] : null,
-            'email' => $email,
-            'no_telepon' => $noTelp,
-            'no_hp' => $noTelp,
-            'alamat' => trim((string) ($data['alamat'] ?? '')) ?: null,
-            'jabatan' => trim((string) ($data['jabatan'] ?? 'Guru Kelas')) ?: 'Guru Kelas',
-            'tanggal_mulai_mengajar' => !empty($data['tanggal_mulai_mengajar']) ? $data['tanggal_mulai_mengajar'] : null,
-            'is_active' => $isActive,
-            'status' => $status,
-            'foto' => $fotoPath,
-            'can_manage_teachers' => $canManageTeachers,
-        ]);
 
         if ($isActive && !empty($data['wali_kelas_id']) && !empty($data['tahun_ajaran_id'])) {
             $this->assignWaliKelasInTransaction(
@@ -200,6 +209,12 @@ class GuruManagementService
             $canManageManagers = $actor && $actor->isAdmin();
             $canManageTeachers = $actor && $actor->canManageTeachers();
 
+            if ($canManageTeachers && !$isActive && $lockedGuru->getActiveKelasAmpuan()->isNotEmpty()) {
+                throw new InvalidArgumentException(
+                    'Guru ini masih bertugas sebagai Wali Kelas aktif. Gunakan prosedur nonaktif dengan guru pengganti atau lepaskan penugasan kelas terlebih dahulu.'
+                );
+            }
+
             $fotoPath = $lockedGuru->foto;
             $oldFotoToDelete = null;
             if ($foto) {
@@ -215,12 +230,6 @@ class GuruManagementService
                 if ($lockedGuru->user) {
                     $lockedGuru->user->update(['foto_profil' => $newPath]);
                 }
-            }
-
-            if ($canManageTeachers && !$isActive && $lockedGuru->getActiveKelasAmpuan()->isNotEmpty()) {
-                throw new InvalidArgumentException(
-                    'Guru ini masih bertugas sebagai Wali Kelas aktif. Gunakan prosedur nonaktif dengan guru pengganti atau lepaskan penugasan kelas terlebih dahulu.'
-                );
             }
 
             $requiresPendingVerification = $lockedGuru->user
@@ -253,11 +262,11 @@ class GuruManagementService
                 }
             }
 
+            $lockedGuru->fill($attributes);
             if ($canManageManagers && array_key_exists('can_manage_teachers', $data)) {
-                $attributes['can_manage_teachers'] = (bool) $data['can_manage_teachers'];
+                $lockedGuru->forceFill(['can_manage_teachers' => (bool) $data['can_manage_teachers']]);
             }
-
-            $lockedGuru->update($attributes);
+            $lockedGuru->save();
 
             if ($oldFotoToDelete !== null) {
                 DB::afterCommit(static function () use ($oldFotoToDelete) {
@@ -695,8 +704,12 @@ class GuruManagementService
                 }
             }
 
-            if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://']) && Storage::disk('public')->exists($fotoPath)) {
-                Storage::disk('public')->delete($fotoPath);
+            if ($fotoPath && !Str::startsWith($fotoPath, ['http://', 'https://'])) {
+                DB::afterCommit(static function () use ($fotoPath) {
+                    if (Storage::disk('public')->exists($fotoPath)) {
+                        Storage::disk('public')->delete($fotoPath);
+                    }
+                });
             }
 
             AuditLog::log(
@@ -720,8 +733,19 @@ class GuruManagementService
         $succeeded = [];
         $rejected = [];
 
+        if (empty($ids)) {
+            return ['succeeded' => [], 'rejected' => []];
+        }
+
+        $activeTa = \App\Models\TahunAjaran::active();
+        $guruMap = Guru::with(['user', 'kelasAmpuan'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
         foreach ($ids as $id) {
-            $guru = Guru::find($id);
+            /** @var Guru|null $guru */
+            $guru = $guruMap->get($id);
             if (!$guru) {
                 $rejected[] = ['nama' => "ID #{$id}", 'reason' => 'Data guru tidak ditemukan.'];
                 continue;
@@ -733,7 +757,7 @@ class GuruManagementService
                 continue;
             }
 
-            if ($guru->getActiveKelasAmpuan()->isNotEmpty()) {
+            if ($guru->getActiveKelasAmpuan($activeTa)->isNotEmpty()) {
                 $rejected[] = ['nama' => $guru->nama_lengkap, 'reason' => 'Masih menjadi Wali Kelas aktif. Alihkan penugasan terlebih dahulu.'];
                 continue;
             }

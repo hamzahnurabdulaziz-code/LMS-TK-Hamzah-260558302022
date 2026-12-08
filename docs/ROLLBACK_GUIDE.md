@@ -1,83 +1,48 @@
-# PANDUAN ROLLBACK CEPAT (FAST RECOVERY & ROLLBACK)
-## SISTEM INFORMASI TKIT AL-KAUTSAR KABUPATEN BEKASI
-
-**Prioritas:** Minimalisasi Downtime & Perlindungan Integritas Sekolah  
-**Tanggal:** 11 November 2026
+# PANDUAN ROLLBACK CEPAT PRODUKSI (HOSTDATA DIRECTADMIN & GIT)
+**Project:** SIAKAD & LMS TKIT Al-Kautsar (`https://lms-tkit.nexora-code.my.id`)  
+**Baseline Produksi Sebelum Update:** Commit `64fbc24` + Backup HostData `7 Desember 2026`
 
 ---
 
-## 1. Kriteria Pelaksanaan Rollback
+## 1. Kapan Rollback Harus Dilakukan?
 
-Lakukan rollback segera jika terjadi salah satu kondisi berikut setelah deployment versi baru:
-1. Kesalahan fatal `500 Internal Server Error` yang melumpuhkan login atau akses rapor.
-2. Kegagalan migrasi skema basis data yang menyebabkan inkonsistensi referensial.
-3. Kerusakan tampilan antarmuka (UI/CSS/JS) yang menghentikan fungsi interaktif Livewire.
-4. Lonjakan konsumsi memori tak terkendali (OOM error).
-
----
-
-## 2. Prosedur Rollback Berdasarkan Platform
-
-### A. Vercel Serverless
-1. Masuk ke **Vercel Dashboard** > Proyek Anda.
-2. Buka tab **Deployments**.
-3. Temukan deployment stabil sebelumnya (ditandai dengan centang hijau).
-4. Klik tombol titik tiga (`...`) di samping deployment tersebut > Pilih **Instant Rollback**.
-5. Lalu lintas pengguna akan dialihkan ke versi sebelumnya dalam hitungan detik.
-
-### B. Railway.app
-1. Masuk ke **Railway Dashboard** > Pilih service web Anda.
-2. Buka tab **Deployments**.
-3. Pilih deployment stabil terakhir > Klik **Rollback to this deploy**.
-4. Railway akan segera merestart instance kontainer ke versi image stabil tersebut.
-
-### C. Render Cloud
-1. Masuk ke **Render Dashboard** > Buka Web Service.
-2. Klik tab **Events** atau **Deploys**.
-3. Cari deploy sukses sebelumnya > Klik **Rollback**.
-
-### D. Linux VPS (Ubuntu)
-Gunakan Git commit rollback:
-```bash
-cd /var/www/sistem-informasi-tkit
-
-# Kembalikan ke tag atau commit stabil sebelumnya
-git checkout v1.0.0-PROD  # atau git revert / git reset --hard HEAD~1
-
-# Pasang dependency versi stabil
-composer install --no-dev --optimize-autoloader
-npm run build
-
-# Bersihkan dan cache ulang
-php artisan optimize:clear
-php artisan optimize
-
-# Restart PHP-FPM dan Nginx
-sudo systemctl restart php8.4-fpm
-sudo systemctl reload nginx
-```
+Lakukan rollback segera apabila setelah deployment paket `hostdata-update-mentor-final.zip` terjadi salah satu kondisi berikut:
+- Halaman utama `/login` atau `/dashboard` mengembalikan HTTP 500 yang tidak terselesaikan oleh `php artisan optimize:clear`.
+- Endpoint `/internal/health` (via `X-Monitoring-Secret`) melaporkan status `UNHEALTHY`.
+- Proses login, presensi, atau akses rapor wali gagal akibat ketidakcocokan environment server.
 
 ---
 
-## 3. Rollback Migrasi Basis Data (Database Rollback)
+## 2. Prosedur Rollback HostData DirectAdmin (Aplikasi + Database)
 
-> **PERINGATAN:** Jangan pernah menjalankan `migrate:rollback` jika tabel berisi data baru yang diinput pengguna pasca-deploy kecuali kolom baru tersebut terbukti aman dihapus.
-
-1. Jika hanya ada penambahan kolom baru:
+1. **Aktifkan Maintenance Mode** (via DirectAdmin Terminal / SSH pada root aplikasi):
    ```bash
-   php artisan migrate:rollback --step=1
+   php artisan down --retry=60
    ```
-2. Jika skema rusak parah, lakukan pemulihan dari snapshot database sesaat sebelum deploy:
+2. **Rollback Migrasi Database Terbaru (Hanya Jika Diperlukan):**
+   Jika masalah berasal dari perubahan skema terbaru `2026_12_08_000001_mentor_audit_remediation_and_features`:
    ```bash
-   mysql -u [user] -p [database] < pre_deploy_backup.sql
+   php artisan migrate:rollback --step=1 --force
    ```
+   > **PERINGATAN:** Dilarang menjalankan `migrate:fresh`, `migrate:reset`, atau `db:wipe` pada server produksi. Bila harus mengembalikan data utuh ke titik sebelum deployment, restore dump SQL **7 Desember 2026** (atau backup pra-deploy terbaru) lewat **DirectAdmin -> Account Manager -> MySQL Management**.
+3. **Kembalikan Kode Aplikasi ke Snapshot 7 Desember 2026 / Commit `64fbc24`:**
+   - Ekstrak ulang arsip backup aplikasi HostData tanggal **7 Desember 2026** menggunakan **DirectAdmin File Manager**, **TANPA menimpa `.env` produksi dan `storage/app/public/`**, ATAU jalankan:
+     ```bash
+     git checkout 64fbc24 -- app bootstrap config database resources routes composer.json composer.lock README.md
+     ```
+   - Pastikan folder `public/build/` juga dikembalikan ke build snapshot `64fbc24`.
+4. **Segarkan Cache Laravel & Matikan Maintenance Mode:**
+   ```bash
+   php artisan optimize:clear
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   php artisan up
+   ```
+5. **Verifikasi Pasca-Rollback:** Cek `https://lms-tkit.nexora-code.my.id/up` (HTTP 200) dan login sampel Admin, Guru, serta Wali.
 
 ---
 
-## 4. Checklist Verifikasi Pasca-Rollback
+## 3. Rollback Repositori Git (Branch Remediasi)
 
-- [ ] Halaman login `/login` dapat diakses dan merespons HTTP 200.
-- [ ] Login admin, guru, dan wali murid berfungsi normal.
-- [ ] Endpoint `/up` mengembalikan status OK.
-- [ ] Pengeditan rapor dan koreksi presensi dapat dibuka tanpa error 500.
-- [ ] Log error di `storage/logs/laravel.log` bersih dari exception baru.
+Tag pengaman lokal `backup/pre-mentor-remediation-64fbc24` dan bundel cadangan `backup-pre-mentor-64fbc24.bundle` tetap tersedia pada `64fbc24` bila diperlukan `git revert` per commit pada PR.

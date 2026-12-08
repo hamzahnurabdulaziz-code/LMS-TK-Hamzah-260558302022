@@ -11,12 +11,13 @@
 php -d memory_limit=512M artisan test
 ```
 **Hasil Terobservasi Pasca Perubahan Kode Terakhir:**
-- **Tests:** **`419 passed, 0 failed, 0 skipped`**
-- **Assertions:** **`2.049 assertions`**
-- **Durasi:** `202.35s`
+- **Tests:** **`422 passed, 0 failed, 0 skipped`** *(lokal MySQL `8.4.9`; pada runner GitHub Actions yang bersih tanpa berkas gitignored `database.sqlite`, `5` test historis di `DatabaseMigrationZeroDataLossTest` melewati `skipIfCleanCiCheckout()` secara disengaja -> `417 passed, 5 skipped`)*
+- **Assertions:** **`2.086 assertions`**
+- **Durasi:** `109.46s`
 - **Rincian Penambahan Test Baru pada Remediasi Mentor:**
-  - **7 File Unit Test (`tests/Unit/`):**
+  - **8 File Unit Test (`tests/Unit/`):**
     - `ExampleTest.php` (`1` test)
+    - `PathSanitizerTest.php` (`3` tests — ekstraksi basename lintas platform Windows/Linux/UNC/mixed, redaksi path sensitif pada teks log tanpa merusak `2026/2027`, dan `$hidden` JSON `BackupLog`)
     - `GuruExcelServiceTest.php` (`3` tests — formula injection sanitization, header OOXML template, penolakan `.xlsm` macro binary)
     - `SiswaExcelServiceTest.php` (`3` tests — workbook template valid, penolakan header hilang, validasi NIK/NISN/duplikat NIS)
     - `GeminiAiServiceTest.php` (`3` tests — sanitasi prompt injection, sanitasi XSS output, prioritas model & batas retry)
@@ -42,8 +43,8 @@ Dijalankan langsung pada `sistem_informasi_tkit_testing`:
 
 | Pemeriksaan | Perintah | Hasil Aktual |
 |---|---|---|
-| **Syntax PHP** | `php -l` pada seluruh 270 file PHP proyek | **PASS** (`0` syntax error) |
-| **PSR-12 Code Style** | `.\vendor\bin\phpcs.bat --standard="d:\ProjectTKIT\sistem-informasi-tkit\phpcs.xml" -s` & perbaikan path absolut `.vscode/settings.json` | **PASS** (`0` errors, `3.83s`) |
+| **Syntax PHP** | `php -l` pada seluruh 272 file PHP proyek | **PASS** (`0` syntax error) |
+| **PSR-12 Code Style** | `.\vendor\bin\phpcs.bat --standard="d:\ProjectTKIT\sistem-informasi-tkit\phpcs.xml" -s` & perbaikan path absolut `.vscode/settings.json` | **PASS** (`0` errors, `4.61s`) |
 | **Verifikasi Non-Breeze** | Cek `composer.json`, `composer.lock`, `app/`, & `routes/` | **PASS** (`0` Laravel Breeze package/controller) |
 | **Composer Manifest** | `composer validate --strict` | **PASS** (`./composer.json is valid`) |
 | **Composer Vulnerability** | `composer audit` | **PASS** (`No security vulnerability advisories found`) |

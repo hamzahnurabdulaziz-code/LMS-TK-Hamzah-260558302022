@@ -501,7 +501,7 @@ class MentorAuditRemediationTest extends TestCase
             ->call('deleteKategori', $kat->id);
         $this->assertModelExists($kat);
 
-        // 4. AuditMonitor menampilkan log & basename backup secara aman
+        // 4. AuditMonitor menampilkan log & basename backup secara aman lintas OS (Windows, Linux, UNC)
         BackupLog::create([
             'jenis' => 'database',
             'status' => 'success',
@@ -509,11 +509,57 @@ class MentorAuditRemediationTest extends TestCase
             'file_path' => 'C:\\secret\\backups\\backup_tkit_2026.sql',
             'file_size' => 2048,
         ]);
+        BackupLog::create([
+            'jenis' => 'database',
+            'status' => 'success',
+            'started_at' => now(),
+            'file_path' => '/var/www/tkit/storage/app/backups/backup_linux_2026.sql',
+            'file_size' => 4096,
+        ]);
+        BackupLog::create([
+            'jenis' => 'database',
+            'status' => 'success',
+            'started_at' => now(),
+            'file_path' => '\\\\nas01\\private-backups\\nightly\\backup_unc_2026.sql',
+            'file_size' => 1024,
+        ]);
+        \App\Models\AuditLog::log(
+            'system_check',
+            'backup_logs',
+            null,
+            'Aktivitas Normal 2026/2027 path C:\\secret\\backups\\x.sql dan /var/www/tkit/storage/app/backups/y.sql serta \\\\nas01\\private-backups\\z.sql',
+            $f['admin']->id
+        );
 
-        Livewire::actingAs($f['admin'])
+        $auditComponent = Livewire::actingAs($f['admin'])
             ->test(AuditMonitor::class)
             ->assertSee('backup_tkit_2026.sql')
-            ->assertDontSee('C:\\secret\\backups');
+            ->assertSee('backup_linux_2026.sql')
+            ->assertSee('backup_unc_2026.sql')
+            ->assertSee('Aktivitas Normal 2026/2027')
+            ->assertDontSee('C:\\secret\\backups')
+            ->assertDontSee('/var/www/tkit')
+            ->assertDontSee('storage/app/backups')
+            ->assertDontSee('nas01');
+
+        $payloadJson = json_encode([
+            'snapshot' => $auditComponent->snapshot,
+            'effects' => $auditComponent->effects,
+        ]) ?: '';
+        $this->assertStringNotContainsString('C:\\secret\\backups', $payloadJson);
+        $this->assertStringNotContainsString('C:\\\\secret\\\\backups', $payloadJson);
+        $this->assertStringNotContainsString('/var/www/tkit', $payloadJson);
+        $this->assertStringNotContainsString('nas01', $payloadJson);
+
+        $this->actingAs($f['admin'])
+            ->get(route('system.audit'))
+            ->assertOk()
+            ->assertSee('backup_tkit_2026.sql')
+            ->assertSee('backup_linux_2026.sql')
+            ->assertSee('backup_unc_2026.sql')
+            ->assertDontSee('C:\\secret\\backups')
+            ->assertDontSee('/var/www/tkit')
+            ->assertDontSee('nas01');
 
         // 5. F-33 Settings: menyimpan identitas & melaporkan status mailer secara jujur (array/log)
         Livewire::actingAs($f['admin'])

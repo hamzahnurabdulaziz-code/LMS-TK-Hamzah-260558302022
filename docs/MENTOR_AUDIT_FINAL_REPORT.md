@@ -10,9 +10,9 @@
 Remediasi independen terhadap seluruh temuan dalam laporan mentor (`Laporan Audit & Pengujian Menyeluruh (Read-Only) — SIAKAD & LMS TKIT Al-Kautsar`) telah diselesaikan tanpa membangun ulang aplikasi, tanpa memasang Laravel Breeze, tanpa mengubah arsitektur Livewire 4 sebagai layer interaktif utama, dan tanpa merusak data akademik existing.
 
 - **Status Traceability:** `Unmapped Findings = 0` (`22/22` bagian A–V, `33/33` fitur `F-01..F-33`, `28/28` skenario `TC-01..TC-28`, `7/7` bug `BUG-01..BUG-07`, `4/4` risiko tambahan `PB-01..PB-04`, `11/11` subtemuan keamanan `SEC-01..SEC-03`, `16/16` baris perbandingan `Sec T`, `12/12` langkah roadmap `Sec U`, `7/7` grup fitur kurang, dan `25/25` pertanyaan kesimpulan akhir).
-- **Statistik Repository Saat Ini:** `165` file PHP di `app/`, `7` file route (`157` rute aktif & `php artisan route:cache` sukses), `29` migrasi database, `114` file `.blade.php`, dan `41` file uji di `tests/` (`7` file Unit Test + `33` file Feature Test + `TestCase`).
+- **Statistik Repository Saat Ini:** `166` file PHP di `app/`, `7` file route (`157` rute aktif & `php artisan route:cache` sukses), `29` migrasi database, `114` file `.blade.php`, dan `42` file uji di `tests/` (`8` file Unit Test + `33` file Feature Test + `TestCase`).
 - **Hasil Pengujian Terverifikasi Pasca Perubahan Akhir:**
-  - **PHPUnit MySQL Terisolasi (`sistem_informasi_tkit_testing`):** **`419 passed, 2.049 assertions, 0 failed, 0 skipped`** (`202.35s`).
+  - **PHPUnit MySQL Terisolasi (`sistem_informasi_tkit_testing`):** **`422 passed, 2.086 assertions, 0 failed, 0 skipped`** (`109.46s`).
   - **PHP CodeSniffer (PSR-12):** **`PASS (0 errors)`** + perbaikan path absolut IDE `.vscode/settings.json` (`${workspaceFolder}` resolved) & `php -l` `0` error pada `270` file PHP.
   - **Repo Doctor Deterministic Scanner:** **`0` temuan statis**.
   - **Migrasi Bersih & Upgrade (`migrate:fresh --seed` + `rollback --step=1` + `migrate`):** **`PASS`** tanpa error (termasuk hardening default kolom `users.role = 'wali_murid'`).

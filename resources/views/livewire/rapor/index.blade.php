@@ -15,7 +15,24 @@
             <p class="text-xs text-slate-500 mt-0.5">Pembuatan laporan capaian belajar semester, rekapitulasi kehadiran santri, koreksi presensi, dan penerbitan rapor</p>
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+            @if(!empty($kelasId) && !empty($tahunAjaranId))
+                <button type="button"
+                        wire:click="generateBatchKelas"
+                        wire:loading.attr="disabled"
+                        class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 shadow-xs transition cursor-pointer">
+                    <span>⚡</span>
+                    <span>Generate Draft Satu Kelas</span>
+                </button>
+                <button type="button"
+                        wire:click="publishBatchKelas"
+                        wire:confirm="Yakin ingin mempublikasikan seluruh draf rapor yang nilainya sudah lengkap pada kelas ini? Rapor terpublikasi akan langsung terlihat di Portal Wali Santri."
+                        wire:loading.attr="disabled"
+                        class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs hover:bg-amber-100 border border-amber-200 shadow-2xs transition cursor-pointer">
+                    <span>📢</span>
+                    <span>Publikasi Massal Kelas</span>
+                </button>
+            @endif
             <a href="{{ route('penilaian.rekap') }}"
                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 border border-slate-200 shadow-2xs transition">
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -26,12 +43,23 @@
         </div>
     </div>
 
+    @if(session()->has('success'))
+        <div role="status" class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+            {{ session('success') }}
+        </div>
+    @endif
+    @if(session()->has('error'))
+        <div role="alert" class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+            {{ session('error') }}
+        </div>
+    @endif
+
     <!-- FILTER BAR -->
     <div class="rounded-3xl bg-white border border-slate-200 p-5 shadow-xs">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Rombel Kelas</label>
-                <select wire:model.live="kelasId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
+                <label for="rapor-kelas-id" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Rombel Kelas</label>
+                <select id="rapor-kelas-id" wire:model.live="kelasId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     @foreach($kelasList as $k)
                         <option wire:key="rapor-filter-kelas-{{ $k->id }}" value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
                     @endforeach
@@ -39,8 +67,8 @@
             </div>
 
             <div>
-                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tahun Ajaran</label>
-                <select wire:model.live="tahunAjaranId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
+                <label for="rapor-ta-id" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tahun Ajaran</label>
+                <select id="rapor-ta-id" wire:model.live="tahunAjaranId" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     @foreach($tahunAjarans as $ta)
                         <option wire:key="rapor-filter-ta-{{ $ta->id }}" value="{{ $ta->id }}">{{ $ta->nama }}</option>
                     @endforeach
@@ -48,16 +76,17 @@
             </div>
 
             <div>
-                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Semester</label>
-                <select wire:model.live="semester" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
+                <label for="rapor-semester" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Semester</label>
+                <select id="rapor-semester" wire:model.live="semester" class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500 bg-white">
                     <option value="1">Semester 1 (Ganjil)</option>
                     <option value="2">Semester 2 (Genap)</option>
                 </select>
             </div>
 
             <div>
-                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Cari Santri</label>
-                <input type="text"
+                <label for="rapor-cari-santri" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Cari Santri</label>
+                <input id="rapor-cari-santri"
+                       type="search"
                        wire:model.live.debounce.300ms="search"
                        placeholder="Ketik nama santri..."
                        class="w-full text-xs rounded-xl border-slate-200 py-2.5 focus:border-emerald-500">
@@ -96,7 +125,7 @@
                             <td class="p-3.5 font-bold text-slate-800">
                                 <div class="flex items-center gap-2.5">
                                     <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                                        {{ substr($s->nama_lengkap, 0, 2) }}
+                                        {{ mb_substr($s->nama_lengkap, 0, 2) }}
                                     </div>
                                     <div>
                                         <p class="font-bold text-slate-800">{{ $s->nama_lengkap }}</p>

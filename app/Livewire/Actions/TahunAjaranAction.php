@@ -4,6 +4,7 @@ namespace App\Livewire\Actions;
 
 use App\Models\AuditLog;
 use App\Models\TahunAjaran;
+use App\Support\AcademicValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -15,12 +16,12 @@ class TahunAjaranAction
     {
         Gate::authorize('create', TahunAjaran::class);
 
-        $validated = $request->validate([
-            'nama' => 'required|string|max:60|unique:tahun_ajarans,nama',
-            'status' => 'required|in:aktif,arsip,mendatang',
-            'tanggal_mulai' => 'nullable|date',
-            'tanggal_selesai' => 'nullable|date|after_or_equal:tanggal_mulai',
-        ]);
+        $validated = $request->validate(AcademicValidationRules::tahunAjaranRules());
+        $validated = array_merge($validated, AcademicValidationRules::resolveDefaultTahunAjaranDates(
+            $validated['nama'],
+            $validated['tanggal_mulai'] ?? null,
+            $validated['tanggal_selesai'] ?? null
+        ));
 
         $ta = DB::transaction(function () use ($validated) {
             if ($validated['status'] === 'aktif') {
@@ -28,7 +29,7 @@ class TahunAjaranAction
             }
 
             $ta = TahunAjaran::create($validated);
-            Cache::forget('tahun_ajaran_active');
+            TahunAjaran::flushActiveCache();
             AuditLog::log('create', 'tahun_ajarans', $ta->id, "Menambahkan tahun ajaran baru: {$ta->nama}");
 
             return $ta;
@@ -41,12 +42,12 @@ class TahunAjaranAction
     {
         Gate::authorize('update', $tahunAjaran);
 
-        $validated = $request->validate([
-            'nama' => 'required|string|max:60|unique:tahun_ajarans,nama,' . $tahunAjaran->id,
-            'status' => 'required|in:aktif,arsip,mendatang',
-            'tanggal_mulai' => 'nullable|date',
-            'tanggal_selesai' => 'nullable|date|after_or_equal:tanggal_mulai',
-        ]);
+        $validated = $request->validate(AcademicValidationRules::tahunAjaranRules($tahunAjaran->id));
+        $validated = array_merge($validated, AcademicValidationRules::resolveDefaultTahunAjaranDates(
+            $validated['nama'],
+            $validated['tanggal_mulai'] ?? null,
+            $validated['tanggal_selesai'] ?? null
+        ));
 
         $error = DB::transaction(function () use ($tahunAjaran, $validated) {
             $locked = TahunAjaran::lockForUpdate()->findOrFail($tahunAjaran->id);
@@ -67,7 +68,7 @@ class TahunAjaranAction
             }
 
             $locked->update($validated);
-            Cache::forget('tahun_ajaran_active');
+            TahunAjaran::flushActiveCache();
             AuditLog::log('update', 'tahun_ajarans', $locked->id, "Memperbarui tahun ajaran: {$locked->nama}");
 
             return null;
@@ -90,7 +91,7 @@ class TahunAjaranAction
                 ->where('status', 'aktif')
                 ->update(['status' => 'arsip']);
             $locked->update(['status' => 'aktif']);
-            Cache::forget('tahun_ajaran_active');
+            TahunAjaran::flushActiveCache();
 
             AuditLog::log('update', 'tahun_ajarans', $locked->id, "Mengaktifkan tahun ajaran: {$locked->nama}");
         });
@@ -117,7 +118,7 @@ class TahunAjaranAction
 
         $nama = $tahunAjaran->nama;
         $tahunAjaran->delete();
-        Cache::forget('tahun_ajaran_active');
+        TahunAjaran::flushActiveCache();
         AuditLog::log('delete', 'tahun_ajarans', null, "Menghapus tahun ajaran: {$nama}");
 
         return redirect()->route('tahun-ajaran.index')->with('success', "Tahun ajaran {$nama} berhasil dihapus.");

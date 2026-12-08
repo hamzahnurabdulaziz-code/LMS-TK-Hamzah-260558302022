@@ -12,7 +12,7 @@ class RaporPolicy
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['guru', 'admin', 'wali_murid']);
+        return $user->isAccountActive() && in_array($user->role, ['guru', 'admin', 'wali_murid'], true);
     }
 
     /**
@@ -21,11 +21,15 @@ class RaporPolicy
      */
     public function view(User $user, RaporSiswa $rapor): bool
     {
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
         if ($user->role === 'admin') {
             return true;
         }
 
-        if ($user->role === 'guru' && $user->guru) {
+        if ($user->role === 'guru' && $user->guru && $user->guru->isActive()) {
             return $rapor->kelas
                 && $rapor->kelas->wali_kelas_id !== null
                 && (int) $rapor->kelas->wali_kelas_id === (int) $user->guru->id;
@@ -45,7 +49,15 @@ class RaporPolicy
      */
     public function create(User $user): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $user->isGuru() && $user->guru !== null && $user->guru->isActive();
     }
 
     /**
@@ -53,11 +65,15 @@ class RaporPolicy
      */
     public function update(User $user, RaporSiswa $rapor): bool
     {
+        if (!$user->isAccountActive()) {
+            return false;
+        }
+
         if ($user->role === 'admin') {
             return true;
         }
 
-        if ($user->role === 'guru' && $user->guru) {
+        if ($user->role === 'guru' && $user->guru && $user->guru->isActive()) {
             return $rapor->kelas
                 && $rapor->kelas->wali_kelas_id !== null
                 && (int) $rapor->kelas->wali_kelas_id === (int) $user->guru->id;

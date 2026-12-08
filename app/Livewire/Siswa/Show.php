@@ -34,14 +34,14 @@ class Show extends Component
 
     public function generateInvite(): void
     {
-        $this->authorizeAdmin();
+        $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
+        $this->authorizeInviteManagement($siswa);
 
         $this->validate([
             'inviteEmail' => ['nullable', 'email', 'max:255'],
             'inviteHubungan' => ['required', 'in:Ayah,Ibu,Wali,Orang Tua'],
         ]);
 
-        $siswa = Siswa::findOrFail($this->siswaId);
         $result = SiswaInvite::generateForSiswa(
             $siswa,
             Auth::user(),
@@ -54,7 +54,7 @@ class Show extends Component
             'generate_siswa_invite',
             'siswa_invites',
             $result['invite']->id,
-            "Admin membuat kode undangan opsional untuk santri {$siswa->nama_lengkap}",
+            "Menerbitkan kode undangan opsional untuk santri {$siswa->nama_lengkap}",
             Auth::id()
         );
 
@@ -63,12 +63,13 @@ class Show extends Component
 
     public function revokeInvite(int $inviteId): void
     {
-        $this->authorizeAdmin();
+        $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
+        $this->authorizeInviteManagement($siswa);
 
         $invite = SiswaInvite::where('siswa_id', $this->siswaId)->findOrFail($inviteId);
         if ($invite->used_at === null && $invite->revoked_at === null) {
             $invite->update(['revoked_at' => now()]);
-            AuditLog::log('revoke_siswa_invite', 'siswa_invites', $invite->id, "Admin mencabut kode undangan siswa ID {$this->siswaId}", Auth::id());
+            AuditLog::log('revoke_siswa_invite', 'siswa_invites', $invite->id, "Mencabut kode undangan siswa ID {$this->siswaId}", Auth::id());
             session()->flash('success', 'Kode undangan berhasil dicabut.');
         }
     }
@@ -114,6 +115,11 @@ class Show extends Component
         session()->flash('success', "Tautan wali {$wali->nama} telah dicabut.");
     }
 
+    private function authorizeInviteManagement(Siswa $siswa): void
+    {
+        Gate::authorize('update', $siswa);
+    }
+
     private function authorizeAdmin(): void
     {
         abort_unless(Auth::check() && Auth::user()->isAdmin(), 403, 'Hanya Administrator yang berwenang mengelola tautan wali murid.');
@@ -121,16 +127,17 @@ class Show extends Component
 
     public function render()
     {
-        $siswa = Siswa::with(['kelasModel.waliKelas', 'allWaliLinks.user', 'invites'])
+        $siswa = Siswa::with(['kelasModel.waliKelas', 'allWaliLinks.user', 'invites.creator', 'invites.usedBy'])
             ->findOrFail($this->siswaId);
 
         $allWalis = Auth::user()?->isAdmin()
-            ? Wali::with('user:id,email')->orderBy('nama')->limit(500)->get(['id', 'user_id', 'nama', 'no_hp'])
+            ? Wali::with('user:id,email')->orderBy('nama')->get(['id', 'user_id', 'nama', 'no_hp'])
             : collect();
 
         return view('livewire.siswa.show', [
             'siswa' => $siswa,
             'allWalis' => $allWalis,
+            'canManageInvites' => Auth::check() && Gate::allows('update', $siswa),
         ]);
     }
 }

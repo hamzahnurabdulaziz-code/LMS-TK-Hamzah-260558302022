@@ -53,6 +53,20 @@ class Pengumuman extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        $flush = static function (): void {
+            try {
+                \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1');
+                \Illuminate\Support\Facades\Cache::put('header_pengumuman_ver', (string) microtime(true), 86400);
+            } catch (\Throwable) {
+                // Ignore cache errors
+            }
+        };
+        static::saved($flush);
+        static::deleted($flush);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -4,22 +4,31 @@ Aplikasi Sistem Informasi Manajemen Akademik & Learning Management System (LMS) 
 
 ## Teknologi Utama
 
-- **Backend**: Laravel 13 (`^13.0`) & Livewire 4 (`^4.0`)
-- **Runtime PHP**: PHP **8.4+** (teruji pada PHP 8.4 & 8.5)
-- **Database**: MySQL 8.4 LTS (strict transactional mode, foreign key `RESTRICT` untuk riwayat akademik, serta dukungan SSL CA cloud melalui `MYSQL_ATTR_SSL_CA`)
+- **Backend**: Laravel 13 (`^13.0`) & Livewire 4 (`^4.0`) — Custom Authentication tanpa Laravel Breeze
+- **Runtime PHP**: PHP **8.4+** (sesuai target CI PHP `8.4` & HostData DirectAdmin PHP `8.4`)
+- **Database**: MySQL 8.0 / 8.4 LTS & MariaDB (strict transactional mode, foreign key `RESTRICT` untuk riwayat akademik, serta dukungan SSL CA melalui `MYSQL_ATTR_SSL_CA`)
+- **Spreadsheet Engine**: **Native PHP OOXML (`ZipArchive` + `XMLWriter` + `DOMDocument`)** dengan proteksi CSV/formula injection, ZIP bomb guard, dan penolakan file macro `.xlsm` (tanpa dependensi eksternal `phpoffice/phpspreadsheet`)
 - **Frontend**: Tailwind CSS 3 + Alpine.js + Vite 7 (`npm run build`)
-- **Integrasi AI**: Google Gemini API (`gemini-3.5-flash-lite` dengan fallback offline aman untuk draf catatan perkembangan dan surat izin wali santri)
-- **Kualitas Kode & Pengujian**: PHPUnit (MySQL testing terisolasi) & PHP CodeSniffer (PSR-12)
+- **Integrasi AI**: Google Gemini API (`gemini-3.5-flash-lite` dengan fallback model dan Fallback Pedagogical Engine lokal untuk catatan perkembangan, pengumuman, dan Surat Izin AI)
+- **Kualitas Kode & Pengujian**: PHPUnit (Unit + Feature + Security Regression Matrix di MySQL terisolasi) & PHP CodeSniffer (PSR-12)
+
+## Arsitektur Hybrid (`Livewire + Actions + Service Layer`)
+
+- **Presentation Layer (`app/Livewire/*`)**: Full-page reactive Livewire 4 components untuk halaman interaktif Admin, Guru, dan Portal Wali Murid.
+- **HTTP Handlers (`app/Livewire/Actions/*`)**: Handler rute HTTP klasik (`POST/PUT/DELETE` form, download template/export XLSX, cetak rapor, dan JSON endpoint `/internal/health`, AI, koreksi presensi) — sengaja dipertahankan pada namespace ini untuk menjaga stabilitas kontrak route serta pengujian regresi, sambil mendelegasikan seluruh logika bisnis inti ke `app/Services/*`.
+- **Service Layer (`app/Services/*`)**: *Single Source of Truth* untuk `AttendanceService`, `SuratIzinService`, `ReportService`, `AssessmentService`, `PerkembanganService`, `PengumumanService`, `SiswaService`, `GuruManagementService`, `GuruExcelService`, `SiswaExcelService`, `ParentVerificationService`, `GeminiAiService`, dan `System\MysqlBinaryResolver`.
+- **Authorization & Validation**: 7 Eloquent Policies dengan `isAccountActive()` dan cast `(int)`, `Kelas::authorizedIdsFor()` untuk isolasi kelas Guru, serta validator terpusat di `app/Support/AcademicValidationRules.php`.
 
 ## Fitur Utama
 
 1. **Portal Administrator & Tata Usaha**
-   - Wizard Setup Awal Sekolah (`SchoolSetting`), Tahun Ajaran, Rombongan Belajar (Kelas), Manajemen Guru + Import/Export Excel (`PhpSpreadsheet`) + undangan aktivasi token SHA-256 sekali pakai, serta Manajemen Santri + kode undangan wali (`SiswaInvite`).
-   - Pengawasan presensi harian, penilaian indikator, rapor semester, cetak laporan resmi (kop surat dinamis dari `SchoolSetting`), health check (`/internal/health`), Audit Log, serta Backup & Restore MySQL berbantuan verifikasi checksum SHA-256.
+   - Wizard Setup Awal Sekolah (`SchoolSetting`), Pengaturan Sekolah & Diagnostik Status Email/SMTP (`Settings\Index` — read-only aman tanpa membuka kata sandi + uji handshake SMTP nyata), Tahun Ajaran, Kelas Dinamis, Kenaikan Kelas & Kelulusan Massal (`Kelas\Promosi`), Master Kategori Kegiatan (`KategoriKegiatan\Index`), serta Pemantauan Audit Log & Riwayat Backup (`System\AuditMonitor`).
+   - Manajemen Guru & Import/Export Excel Native + undangan aktivasi token SHA-256 sekali pakai, serta Manajemen Santri + Import Excel Santri + Manajemen Wali Murid (`WaliManagement\Index`) & siklus kode undangan `SiswaInvite` (terbitkan, salin tautan, masa berlaku 72 jam, cabut).
+   - Health check internal terproteksi (`/internal/health`) serta Backup & Restore database MySQL/MariaDB berbantuan verifikasi checksum SHA-256 dengan fallback PHP dump bila `proc_open` dinonaktifkan di shared hosting.
 2. **Portal Guru & Wali Kelas**
-   - Presensi harian santri per rombel, input & rekap penilaian capaian (`BB`, `MB`, `BSH`, `BSB`), observasi perkembangan per aspek dengan asisten AI, penyusunan/publikasi/cetak Rapor Digital (snapshot imutabel + histori revisi), serta pengumuman kelas/sekolah.
+   - Jadwal Kegiatan Sekolah & Kelas (`Jadwal\Index`), Presensi Harian & persetujuan Surat Izin Wali (`pending/approved/rejected`), Pelajaran & Kegiatan, Input & Rekap Penilaian (`BB`, `MB`, `BSH`, `BSB`), Observasi Perkembangan dengan AI Asisten, Rapor Digital (Generate Draft Massal, Publikasi Massal, Cetak Resmi, `data_snapshot` imutabel & revisi/koreksi terversi), Pengumuman kelas/sekolah, dan Laporan Administrasi.
 3. **Portal Wali Murid (Orang Tua)**
-   - Registrasi aman berbasis kode undangan sekali pakai, pantauan presensi, jadwal kegiatan, catatan perkembangan anak, pemberitahuan real-time, akses rapor resmi, serta pengajuan **Surat Izin Santri AI**.
+   - Registrasi mandiri tanpa kode undangan wajib maupun via kode undangan opsional, verifikasi email otomatis, penautan multi-anak terverifikasi, pantauan absensi, pengajuan Surat Izin AI, jadwal kegiatan, catatan perkembangan, pengumuman, kotak masuk notifikasi terisolasi per pengguna, dan Rapor Digital.
 
 ## Panduan Menjalankan Secara Lokal
 
@@ -43,17 +52,17 @@ Aplikasi Sistem Informasi Manajemen Akademik & Learning Management System (LMS) 
 
 ## Pengujian & Pemeriksaan Kualitas
 
-Pastikan database testing MySQL terpisah (default `sistem_informasi_tkit_testing` pada `phpunit.xml` / `.env.testing`) sudah tersedia sebelum menjalankan suite uji:
+Pastikan database testing MySQL terpisah (default `sistem_informasi_tkit_testing` pada `phpunit.xml` — dilindungi oleh guard `Tests\TestCase` agar tidak pernah menyentuh database operasional) sudah tersedia sebelum menjalankan suite uji:
 
 ```bash
-php artisan test
+php -d memory_limit=512M artisan test
 ./vendor/bin/phpcs -s
-composer validate
-composer check-platform-reqs --lock
+composer validate --strict
+npm run build
 ```
 
-## Panduan Deployment
+## Peta Konfigurasi & Panduan Deployment (`docs/`)
 
-Dokumentasi teknis operasional dan deployment tersedia pada direktori [`docs/`](docs/):
-- VPS Linux / Nginx / Docker (`Dockerfile`, `docker-entrypoint.sh`, `docker/supervisord.conf` dengan scheduler aktif)
-- Railway (`railway.json`), Render (`render.yaml`), dan Vercel Serverless (`vercel.json`, `api/index.php` — wajib MySQL cloud eksternal & object storage eksternal untuk unggahan permanen)
+- **HostData DirectAdmin (Target Produksi Utama)**: Lihat [`docs/HOSTDATA_DEPLOYMENT_GUIDE.md`](docs/HOSTDATA_DEPLOYMENT_GUIDE.md) dan [`docs/ROLLBACK_GUIDE.md`](docs/ROLLBACK_GUIDE.md).
+- **Platform Multi-Hosting Lain**: `Dockerfile`, `docker-entrypoint.sh`, `nginx.conf`, `.htaccess`, `railway.json`, `render.yaml`, `netlify.toml`, `vercel.json` dipertahankan untuk fleksibilitas deploy — catat bahwa target serverless (mis. Vercel) memerlukan MySQL cloud eksternal & object storage eksternal untuk persistensi unggahan/sesi.
+- **Dokumentasi Audit Mentor & Verifikasi**: Lihat [`docs/MENTOR_AUDIT_TRACKER.md`](docs/MENTOR_AUDIT_TRACKER.md) dan [`docs/MENTOR_AUDIT_FINAL_REPORT.md`](docs/MENTOR_AUDIT_FINAL_REPORT.md).

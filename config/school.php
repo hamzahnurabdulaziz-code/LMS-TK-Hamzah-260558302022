@@ -16,4 +16,6 @@ return [
     'admin_initial_email' => env('ADMIN_INITIAL_EMAIL', 'admin@tkit-alkautsar.sch.id'),
     'admin_initial_name' => env('ADMIN_INITIAL_NAME', 'Administrator TKIT Al-Kautsar'),
     'admin_initial_password' => env('ADMIN_INITIAL_PASSWORD', ''),
+    'class_levels' => ['KB', 'TK-A', 'TK-B', 'Umum'],
+    'demo_mode' => env('DEMO_MODE'),
 ];

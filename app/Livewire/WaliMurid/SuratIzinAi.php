@@ -245,104 +245,21 @@ class SuratIzinAi extends Component
                     : "Jazakumullahu khairan. Surat izin ananda {$siswa->nama_lengkap} telah diterima.";
             }
 
-            \Illuminate\Support\Facades\DB::transaction(function () use (
-                $siswa,
-                $tanggalParsed,
-                $catatan,
-                $label,
-                $pesanKirim,
-                $balasan,
-                $wali,
-                $user
-            ) {
-                $sk = \App\Models\SiswaKelas::where('siswa_id', $siswa->id)->where('status', 'aktif')->latest()->first();
-
-                Absensi::where('siswa_id', $siswa->id)
-                    ->where('tanggal', $tanggalParsed)
-                    ->lockForUpdate()
-                    ->first();
-
-                Absensi::updateOrCreate(
-                    [
-                        'siswa_id' => $siswa->id,
-                        'tanggal' => $tanggalParsed,
-                    ],
-                    [
-                        'siswa_kelas_id' => $sk?->id,
-                        'guru_id' => $siswa->kelasModel?->wali_kelas_id,
-                        'status_hadir' => $this->status_hadir,
-                        'keterangan' => $catatan,
-                    ]
+            try {
+                app(\App\Services\SuratIzinService::class)->submitLeave(
+                    $siswa,
+                    $user,
+                    $wali?->id,
+                    $tanggalParsed,
+                    $this->status_hadir,
+                    $catatan,
+                    $pesanKirim,
+                    $balasan
                 );
-
-                $namaKelas = $siswa->kelasModel?->nama_kelas ?? ($siswa->kelas ?? 'TKIT');
-                $notifLink = route('absensi.index', [
-                    'tanggal' => $tanggalParsed,
-                    'kelas_id' => $siswa->kelas_id,
-                ]);
-
-                $now = now();
-                $notifRows = [];
-                $notifiedUserIds = [];
-
-                if ($siswa->kelasModel && $siswa->kelasModel->waliKelas) {
-                    $waliKelas = $siswa->kelasModel->waliKelas;
-                    $notifRows[] = [
-                        'user_id' => $waliKelas->user_id,
-                        'guru_id' => $waliKelas->id,
-                        'wali_murid_id' => null,
-                        'judul' => "Surat {$label} Masuk: {$siswa->nama_lengkap} ({$namaKelas})",
-                        'isi' => $pesanKirim,
-                        'tipe' => 'izin_sakit',
-                        'link_url' => $notifLink,
-                        'dibaca_pada' => null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                    if ($waliKelas->user_id) {
-                        $notifiedUserIds[] = $waliKelas->user_id;
-                    }
-                }
-
-                $adminIds = \App\Models\User::where('role', 'admin')
-                    ->where('account_status', 'active')
-                    ->when(!empty($notifiedUserIds), fn ($q) => $q->whereNotIn('id', $notifiedUserIds))
-                    ->pluck('id');
-
-                foreach ($adminIds as $adminId) {
-                    $notifRows[] = [
-                        'user_id' => $adminId,
-                        'guru_id' => null,
-                        'wali_murid_id' => null,
-                        'judul' => "Surat {$label} Santri: {$siswa->nama_lengkap} ({$namaKelas})",
-                        'isi' => $pesanKirim,
-                        'tipe' => 'izin_sakit',
-                        'link_url' => $notifLink,
-                        'dibaca_pada' => null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                }
-
-                if ($user) {
-                    $notifRows[] = [
-                        'user_id' => $user->id,
-                        'guru_id' => null,
-                        'wali_murid_id' => $wali?->id,
-                        'judul' => "Surat {$label}: {$siswa->nama_lengkap} Telah Diterima Sekolah",
-                        'isi' => $balasan . " (Catatan Presensi: {$catatan})",
-                        'tipe' => 'izin_sakit',
-                        'link_url' => route('wali.absensi'),
-                        'dibaca_pada' => null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                }
-
-                if (!empty($notifRows)) {
-                    Notifikasi::insert($notifRows);
-                }
-            });
+            } catch (\DomainException $domainErr) {
+                $this->errorMessage = $domainErr->getMessage();
+                return;
+            }
 
             $this->successMessage = "Alhamdulillah! Surat {$label} ananda {$siswa->nama_lengkap} berhasil dikirim.";
             $this->alasan = '';
@@ -393,7 +310,10 @@ class SuratIzinAi extends Component
 
         $riwayatIzin = Absensi::with(['siswa.kelasModel'])
             ->whereIn('siswa_id', $anakIds)
-            ->whereIn('status_hadir', ['izin', 'sakit'])
+            ->where(function ($q) {
+                $q->whereIn('status_hadir', ['izin', 'sakit'])
+                    ->orWhere('approval_status', 'rejected');
+            })
             ->when($this->filterAnakId, function ($query) {
                 $query->where('siswa_id', $this->filterAnakId);
             })

@@ -13,7 +13,7 @@ class PenilaianPolicy
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $user->isAccountActive() && in_array($user->role, ['guru', 'admin'], true);
     }
 
     /**
@@ -22,13 +22,13 @@ class PenilaianPolicy
      */
     public function create(User $user, ?Kelas $kelas = null): bool
     {
-        if ($user->role !== 'guru' || !$user->guru) {
+        if (!$user->isAccountActive() || $user->role !== 'guru' || !$user->guru || !$user->guru->isActive()) {
             return false;
         }
 
         if ($kelas) {
             // Guru harus wali kelas atau memiliki kegiatan aktif pada kelas tersebut
-            return $kelas->wali_kelas_id === $user->guru->id
+            return (int) $kelas->wali_kelas_id === (int) $user->guru->id
                 || $kelas->kegiatans()->where('guru_id', $user->guru->id)->exists();
         }
 
@@ -41,14 +41,14 @@ class PenilaianPolicy
      */
     public function update(User $user, PenilaianSiswa $penilaian): bool
     {
-        if ($user->role !== 'guru' || !$user->guru) {
+        if (!$user->isAccountActive() || $user->role !== 'guru' || !$user->guru || !$user->guru->isActive()) {
             return false;
         }
 
         // Guru penilai langsung atau wali kelas dari siswa yang dinilai
         $kelas = $penilaian->kegiatan?->kelas ?: $penilaian->siswa?->kelasModel;
-        return $penilaian->guru_id === $user->guru->id
-            || ($kelas && $kelas->wali_kelas_id === $user->guru->id);
+        return (int) $penilaian->guru_id === (int) $user->guru->id
+            || ($kelas && (int) $kelas->wali_kelas_id === (int) $user->guru->id);
     }
 
     /**

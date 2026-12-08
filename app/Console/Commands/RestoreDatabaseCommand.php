@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\BackupLog;
+use App\Services\System\MysqlBinaryResolver;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -96,7 +97,7 @@ class RestoreDatabaseCommand extends Command
             return Command::FAILURE;
         }
 
-        $conn = config('database.connections.mysql');
+        $conn = MysqlBinaryResolver::activeMysqlConnectionConfig();
         $host = (string) ($conn['host'] ?? '127.0.0.1');
         $port = (string) ($conn['port'] ?? '3306');
         $user = (string) ($conn['username'] ?? 'root');
@@ -114,27 +115,49 @@ class RestoreDatabaseCommand extends Command
 
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$schemaName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 
-            $mysqlBin = $this->resolveMysqlBinary('mysql');
-            $env = $pass !== '' ? ['MYSQL_PWD' => $pass] : [];
+            $usedCli = false;
+            if (MysqlBinaryResolver::isProcOpenAvailable()) {
+                $mysqlBin = MysqlBinaryResolver::resolve('mysql');
+                $env = $pass !== '' ? ['MYSQL_PWD' => $pass] : [];
 
-            $result = Process::timeout(180)
-                ->env($env)
-                ->input(File::get($sqlPath))
-                ->run([
-                    $mysqlBin,
-                    '-h', $host,
-                    '-P', $port,
-                    '-u', $user,
-                    $schemaName,
-                ]);
+                try {
+                    $result = Process::timeout(180)
+                        ->env($env)
+                        ->input(File::get($sqlPath))
+                        ->run([
+                            $mysqlBin,
+                            '-h', $host,
+                            '-P', $port,
+                            '-u', $user,
+                            $schemaName,
+                        ]);
 
-            if (!$result->successful()) {
-                $err = trim($result->errorOutput() ?: $result->output());
-                $this->error("Gagal memulihkan dump SQL ke MySQL (exit code {$result->exitCode()}): {$err}");
-                if ($dropAfterVerify) {
-                    $pdo->exec("DROP DATABASE IF EXISTS `{$schemaName}`");
+                    if ($result->successful()) {
+                        $usedCli = true;
+                    } else {
+                        $err = trim($result->errorOutput() ?: $result->output());
+                        $errLower = strtolower($err);
+                        if (
+                            $result->exitCode() !== 127
+                            && !str_contains($errLower, 'not recognized')
+                            && !str_contains($errLower, 'not found')
+                        ) {
+                            $this->error("Gagal memulihkan dump SQL ke MySQL (exit code {$result->exitCode()}): {$err}");
+                            if ($dropAfterVerify) {
+                                $pdo->exec("DROP DATABASE IF EXISTS `{$schemaName}`");
+                            }
+                            return Command::FAILURE;
+                        }
+                    }
+                } catch (\Throwable $procErr) {
+                    if (!str_contains(strtolower($procErr->getMessage()), 'proc_open')) {
+                        throw $procErr;
+                    }
                 }
-                return Command::FAILURE;
+            }
+
+            if (!$usedCli) {
+                $this->importSqlViaPdo($pdo, $schemaName, $sqlPath);
             }
 
             $stmtCount = $pdo->prepare(
@@ -192,38 +215,10 @@ class RestoreDatabaseCommand extends Command
         }
     }
 
-    private function resolveMysqlBinary(string $name): string
+    private function importSqlViaPdo(PDO $pdo, string $schemaName, string $sqlPath): void
     {
-        $configured = (string) config("database.binaries.{$name}", '');
-        if ($configured !== '' && File::exists($configured)) {
-            return $configured;
-        }
-
-        if (PHP_OS_FAMILY === 'Windows') {
-            $ext = $name . '.exe';
-            $where = Process::run(['where', $ext]);
-            if ($where->successful()) {
-                $firstLine = trim(explode("\n", str_replace("\r", '', $where->output()))[0] ?? '');
-                if ($firstLine !== '' && File::exists($firstLine)) {
-                    return $firstLine;
-                }
-            }
-
-            $searchRoots = array_filter([
-                config('database.mysql_bin_dir'),
-                'C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin',
-                'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin',
-                'C:\\xampp\\mysql\\bin',
-                'D:\\mysql8\\PFiles64\\MySQL\\MySQL Server 8.4\\bin',
-            ]);
-            foreach ($searchRoots as $dir) {
-                $candidate = rtrim((string) $dir, '\\/') . DIRECTORY_SEPARATOR . $ext;
-                if (File::exists($candidate)) {
-                    return $candidate;
-                }
-            }
-        }
-
-        return $name;
+        $pdo->exec("USE `{$schemaName}`");
+        $sqlContent = File::get($sqlPath);
+        $pdo->exec($sqlContent);
     }
 }

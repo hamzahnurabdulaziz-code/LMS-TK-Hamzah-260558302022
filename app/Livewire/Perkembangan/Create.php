@@ -5,7 +5,7 @@ namespace App\Livewire\Perkembangan;
 use App\Models\Siswa;
 use App\Models\Guru;
 use App\Models\PerkembanganSiswa;
-use App\Models\AuditLog;
+use App\Services\PerkembanganService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -43,25 +43,14 @@ class Create extends Component
         ]);
 
         $siswa = Siswa::with('kelasModel')->findOrFail($this->siswaId);
-        PerkembanganSiswa::authorizeClassAccess(Auth::user(), $siswa);
-
-        $guruIdToSave = Auth::user()?->isAdmin()
-            ? ($this->guruId ?: (Auth::user()?->guru?->id ?? Guru::first()?->id))
-            : Auth::user()?->guru?->id;
-
-        $sk = \App\Models\SiswaKelas::where('siswa_id', $this->siswaId)->where('status', 'aktif')->latest()->first();
-
-        $perkembangan = PerkembanganSiswa::create([
-            'siswa_id' => $this->siswaId,
-            'siswa_kelas_id' => $sk?->id,
-            'guru_id' => $guruIdToSave,
+        app(PerkembanganService::class)->recordObservation($siswa, [
+            'guru_id' => $this->guruId ?: null,
             'tanggal' => $this->tanggal,
             'aspek_perkembangan' => $this->aspekPerkembangan,
             'catatan' => $this->catatan,
             'rekomendasi' => $this->rekomendasi ?: null,
-        ]);
-
-        AuditLog::log('create', 'perkembangan_siswas', $perkembangan->id, "Mencatat observasi perkembangan siswa ID: {$this->siswaId}");
+            'status_bagikan' => 'sudah_dibagikan',
+        ], Auth::user());
 
         session()->flash('success', 'Catatan observasi perkembangan berhasil disimpan!');
         return redirect()->route('perkembangan.index');

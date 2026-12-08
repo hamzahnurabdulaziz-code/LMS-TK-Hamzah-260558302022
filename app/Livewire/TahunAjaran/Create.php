@@ -4,6 +4,7 @@ namespace App\Livewire\TahunAjaran;
 
 use App\Models\TahunAjaran;
 use App\Models\AuditLog;
+use App\Support\AcademicValidationRules;
 use Livewire\Component;
 
 class Create extends Component
@@ -22,14 +23,13 @@ class Create extends Component
     {
         \Illuminate\Support\Facades\Gate::authorize('create', TahunAjaran::class);
 
-        $this->validate([
-            'nama' => 'required|string|max:60|unique:tahun_ajarans,nama',
-            'status' => 'required|in:aktif,arsip,mendatang',
-            'tanggalMulai' => 'nullable|date',
-            'tanggalSelesai' => 'nullable|date|after_or_equal:tanggalMulai',
-        ]);
+        $this->validate(AcademicValidationRules::tahunAjaranRules(null, 'tanggalMulai', 'tanggalSelesai'));
 
-        $ta = \Illuminate\Support\Facades\DB::transaction(function () {
+        $dates = AcademicValidationRules::resolveDefaultTahunAjaranDates($this->nama, $this->tanggalMulai, $this->tanggalSelesai);
+        $mulai = $dates['tanggal_mulai'];
+        $selesai = $dates['tanggal_selesai'];
+
+        $ta = \Illuminate\Support\Facades\DB::transaction(function () use ($mulai, $selesai) {
             if ($this->status === 'aktif') {
                 TahunAjaran::lockForUpdate()->where('status', 'aktif')->update(['status' => 'arsip']);
             }
@@ -37,12 +37,12 @@ class Create extends Component
             return TahunAjaran::create([
                 'nama' => $this->nama,
                 'status' => $this->status,
-                'tanggal_mulai' => $this->tanggalMulai ?: null,
-                'tanggal_selesai' => $this->tanggalSelesai ?: null,
+                'tanggal_mulai' => $mulai ?: null,
+                'tanggal_selesai' => $selesai ?: null,
             ]);
         });
 
-        \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+        TahunAjaran::flushActiveCache();
         AuditLog::log('create', 'tahun_ajarans', $ta->id, "Menambahkan tahun ajaran baru: {$ta->nama}");
 
         session()->flash('success', "Tahun ajaran {$ta->nama} berhasil ditambahkan!");

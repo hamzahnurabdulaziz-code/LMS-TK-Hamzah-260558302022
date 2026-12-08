@@ -46,7 +46,7 @@ class Index extends Component
 
         $this->validate([
             'newKelasNama' => 'required|string|max:100',
-            'newKelasTingkat' => 'nullable|string|max:30',
+            'newKelasTingkat' => ['nullable', 'string', 'max:30', \Illuminate\Validation\Rule::in(Kelas::allowedLevels())],
             'newKelasWaliId' => 'nullable|exists:gurus,id',
             'newKelasKapasitas' => 'required|integer|min:1|max:100',
             'newKelasStatus' => 'required|in:aktif,nonaktif',

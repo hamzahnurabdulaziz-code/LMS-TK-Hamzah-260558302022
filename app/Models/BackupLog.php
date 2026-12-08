@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PathSanitizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -44,6 +45,18 @@ class BackupLog extends Model
         'keterangan',
     ];
 
+    /**
+     * Cegah kebocoran path internal & error server saat model diserialisasi ke JSON/array.
+     */
+    protected $hidden = [
+        'file_path',
+        'error_message',
+    ];
+
+    protected $appends = [
+        'file_name',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -66,19 +79,20 @@ class BackupLog extends Model
 
     public function getFileNameAttribute(): ?string
     {
-        return $this->file_path ? basename($this->file_path) : null;
+        return PathSanitizer::safeBasename($this->file_path);
     }
 
     public function setFileNameAttribute(?string $value): void
     {
-        if (empty($this->attributes['file_path'])) {
-            $this->attributes['file_path'] = 'backups/' . $value;
+        $safeName = PathSanitizer::safeBasename($value);
+        if (empty($this->attributes['file_path']) && $safeName !== null) {
+            $this->attributes['file_path'] = 'backups/' . $safeName;
         }
     }
 
     public function getKeteranganAttribute(): ?string
     {
-        return $this->error_message;
+        return PathSanitizer::redactSensitivePaths($this->error_message);
     }
 
     public function setKeteranganAttribute(?string $value): void

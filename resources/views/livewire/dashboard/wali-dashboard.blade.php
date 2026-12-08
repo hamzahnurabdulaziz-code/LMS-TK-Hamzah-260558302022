@@ -247,7 +247,10 @@
                         <div class="space-y-2.5">
                             @forelse($pengumumans as $p)
                                 <div wire:key="wali-dash-pengumuman-{{ $p->id }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
-                                    <h4 class="font-bold text-slate-800 line-clamp-1">{{ $p->judul }}</h4>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="font-bold text-slate-800 line-clamp-1">{{ $p->judul }}</h4>
+                                        <span class="text-[10px] text-slate-400 flex-shrink-0">{{ $p->tanggal_publish?->translatedFormat('d M Y') ?? '-' }}</span>
+                                    </div>
                                     <p class="text-slate-500 line-clamp-2 mt-0.5 text-[11px]">{{ $p->isi }}</p>
                                 </div>
                             @empty

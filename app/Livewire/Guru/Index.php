@@ -426,6 +426,7 @@ class Index extends Component
             'jabatanOptions' => $jabatanOptions,
             'kelasOptions' => $kelasOptions,
             'tahunAjaranOptions' => $tahunAjaranOptions,
+            'activeTa' => $activeTa,
             'isAdmin' => $user ? $user->isAdmin() : false,
             'canManage' => $canManage,
         ]);

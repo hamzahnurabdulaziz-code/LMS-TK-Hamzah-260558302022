@@ -42,7 +42,9 @@ class Absensi extends Component
         $this->checkAuthorization();
         $user = Auth::user();
         $wali = $user?->wali;
-        $anakList = $wali ? $wali->siswas()->with('kelasModel')->get() : collect();
+        $anakList = $wali
+            ? $wali->siswas()->with('kelasModel')->get()
+            : ($user?->isAdmin() ? \App\Models\Siswa::where('status', 'aktif')->with('kelasModel')->orderBy('nama_lengkap')->limit(30)->get() : collect());
 
         if ($this->selectedAnakId) {
             $selectedAnak = $anakList->firstWhere('id', (int) $this->selectedAnakId);

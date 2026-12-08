@@ -25,15 +25,16 @@ class AiAsistenAction
             'api_key' => 'nullable|string',
         ]);
 
+        $user = \Illuminate\Support\Facades\Auth::user();
         $siswa = Siswa::with('kelasModel')->findOrFail($request->siswa_id);
-        \App\Models\PerkembanganSiswa::authorizeClassAccess(\Illuminate\Support\Facades\Auth::user(), $siswa);
+        \App\Models\PerkembanganSiswa::authorizeClassAccess($user, $siswa);
         $aspek = $request->aspek_perkembangan;
         $draft = trim($request->catatan_kasar);
         $tone = $request->input('tone', 'islami');
-        $customKey = $request->input('api_key');
+        $customKey = ($user && $user->isAdmin()) ? $request->input('api_key') : null;
 
         $result = $this->geminiService->rapikanCatatan(
-            $siswa->nama_lengkap,
+            $siswa->nama_panggilan ?: $siswa->nama_lengkap,
             $aspek,
             $draft,
             $tone,
@@ -62,12 +63,13 @@ class AiAsistenAction
             'api_key' => 'nullable|string',
         ]);
 
+        $user = \Illuminate\Support\Facades\Auth::user();
         $result = $this->geminiService->susunPengumuman(
             $request->input('kategori', 'Kegiatan'),
             $request->input('topik'),
             $request->input('detail'),
             $request->input('target', 'Semua'),
-            $request->input('api_key')
+            ($user && $user->isAdmin()) ? $request->input('api_key') : null
         );
 
         return response()->json($result);
@@ -80,9 +82,10 @@ class AiAsistenAction
             'api_key' => 'nullable|string',
         ]);
 
+        $user = \Illuminate\Support\Facades\Auth::user();
         $result = $this->geminiService->tanyaFaqSekolah(
             $request->input('pertanyaan'),
-            $request->input('api_key')
+            ($user && $user->isAdmin()) ? $request->input('api_key') : null
         );
 
         return response()->json($result);
@@ -90,11 +93,16 @@ class AiAsistenAction
 
     public function testConnection(Request $request)
     {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Hanya Administrator yang berwenang menguji koneksi API Key.');
+        }
+
         $customKey = $request->input('api_key');
         $result = $this->geminiService->testConnection($customKey);
 
         if ($result['success'] && !empty($customKey)) {
-            session(['gemini_api_key' => $customKey]);
+            session(['gemini_api_key' => trim((string) $customKey)]);
         }
 
         return response()->json($result);
@@ -102,12 +110,17 @@ class AiAsistenAction
 
     public function saveApiKey(Request $request)
     {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Hanya Administrator yang berwenang menyimpan API Key.');
+        }
+
         $request->validate([
             'api_key' => 'required|string|min:10',
         ]);
 
         session(['gemini_api_key' => trim($request->api_key)]);
 
-        return back()->with('success', 'API Key Google Gemini gratis berhasil disimpan di sesi browser!');
+        return back()->with('success', 'API Key Google Gemini berhasil disimpan di sesi browser!');
     }
 }

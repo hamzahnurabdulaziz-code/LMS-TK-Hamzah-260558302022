@@ -287,11 +287,26 @@
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-600 max-w-xs break-words">
                                     {{ $r->keterangan ?: 'Pemberitahuan Orang Tua' }}
+                                    @if($r->catatan_persetujuan)
+                                        <span class="block text-[10px] text-slate-500 mt-1 italic">
+                                            Catatan Guru: {{ $r->catatan_persetujuan }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        <span>✓</span> Tercatat di Presensi
-                                    </span>
+                                    @if($r->approval_status === 'pending')
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                            <span>⏳</span> Menunggu Konfirmasi
+                                        </span>
+                                    @elseif($r->approval_status === 'rejected')
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                            <span>✕</span> Ditolak Wali Kelas
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span>✓</span> Disetujui & Tercatat
+                                        </span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

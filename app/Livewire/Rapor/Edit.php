@@ -56,7 +56,16 @@ class Edit extends Component
             }
         }
 
-        $this->absensis = $absensis ?? Absensi::where('siswa_id', $this->siswa->id)->orderByDesc('tanggal')->limit(60)->get();
+        if ($absensis !== null) {
+            $this->absensis = $absensis;
+        } else {
+            $range = $this->rapor->getSemesterDateRange();
+            $absensiQuery = Absensi::where('siswa_id', $this->siswa->id);
+            if ($range !== null) {
+                $absensiQuery->whereBetween('tanggal', [$range['start_date'], $range['end_date']]);
+            }
+            $this->absensis = $absensiQuery->orderByDesc('tanggal')->limit(120)->get();
+        }
     }
 
     public function render()

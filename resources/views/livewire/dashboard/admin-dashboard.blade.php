@@ -24,7 +24,7 @@
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400/20 text-amber-300 border border-amber-400/40">
                                 Informasi Terkini Sekolah
                             </span>
-                            <span class="text-xs text-slate-300">{{ $topPengumuman->tanggal_publish->translatedFormat('d F Y') }}</span>
+                            <span class="text-xs text-slate-300">{{ $topPengumuman->tanggal_publish?->translatedFormat('d F Y') ?? '-' }}</span>
                         </div>
                         <h4 class="text-sm sm:text-base font-bold text-white mt-0.5">
                             {{ $topPengumuman->judul }}

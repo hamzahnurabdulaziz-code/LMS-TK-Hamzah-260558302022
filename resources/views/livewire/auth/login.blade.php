@@ -5,22 +5,25 @@
     </div>
 
     @php
-        $showDemoTools = app()->environment(['local', 'testing'])
-            && config('database.connections.' . config('database.default') . '.database') !== 'sistem_informasi_tkit_production';
+        $showDemoTools = \App\Livewire\Actions\AuthAction::isDemoModeEnabled();
     @endphp
 
     @if($showDemoTools)
         <!-- Pilihan Portal: Guru vs Wali Murid (Hanya Lokal/Testing) -->
-        <div class="mb-5 p-1 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1">
+        <div class="mb-5 p-1 bg-slate-100 rounded-2xl border border-slate-200 grid grid-cols-2 gap-1" role="tablist" aria-label="Pilih portal masuk">
             <button type="button"
-                    wire:click="$set('email', 'fatimah@tkit-alkautsar.sch.id')"
-                    class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-sm">
+                    role="tab"
+                    aria-selected="{{ $selectedPortal === 'guru' ? 'true' : 'false' }}"
+                    wire:click="selectPortal('guru')"
+                    class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer {{ $selectedPortal === 'guru' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
                 <span>👩‍🏫</span>
                 <span>Portal Guru</span>
             </button>
             <button type="button"
-                    wire:click="$set('email', 'wali@tkit-alkautsar.sch.id')"
-                    class="py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+                    role="tab"
+                    aria-selected="{{ $selectedPortal === 'wali' ? 'true' : 'false' }}"
+                    wire:click="selectPortal('wali')"
+                    class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer {{ $selectedPortal === 'wali' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
                 <span>👨‍👩‍👦</span>
                 <span>Portal Wali Santri</span>
             </button>

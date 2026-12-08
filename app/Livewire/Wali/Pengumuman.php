@@ -24,8 +24,8 @@ class Pengumuman extends Component
                              ->paginate(6);
 
         $unreadPengumumanIds = [];
-        if ($user && $user->isWaliMurid() && $user->wali) {
-            $unreadPengumumanIds = $user->wali->notifikasis()
+        if ($user && $user->isWaliMurid()) {
+            $unreadPengumumanIds = \App\Models\Notifikasi::ownedBy($user)
                 ->whereNull('dibaca_pada')
                 ->pluck('pengumuman_id')
                 ->filter()

@@ -203,6 +203,24 @@ class Index extends Component
         session()->flash('success', "Kode undangan opsional untuk {$siswa->nama_lengkap} berhasil diterbitkan.");
     }
 
+    public function revokeInvite(int $inviteId): void
+    {
+        $this->authorizeAdmin();
+
+        $invite = SiswaInvite::findOrFail($inviteId);
+        if ($invite->used_at === null && $invite->revoked_at === null) {
+            $invite->update(['revoked_at' => now()]);
+            AuditLog::log(
+                'revoke_siswa_invite',
+                'siswa_invites',
+                $invite->id,
+                "Administrator mencabut kode undangan siswa ID {$invite->siswa_id}",
+                Auth::id()
+            );
+            session()->flash('success', 'Kode undangan berhasil dicabut.');
+        }
+    }
+
     private function authorizeAdmin(): void
     {
         abort_unless(Auth::check() && Auth::user()->isAdmin(), 403, 'Akses Terbatas untuk Administrator.');
@@ -257,13 +275,18 @@ class Index extends Component
 
         $siswaList = Siswa::where('status', 'aktif')
             ->orderBy('nama_lengkap')
-            ->limit(500)
             ->get(['id', 'nis', 'nama_lengkap', 'kelas_id', 'kelas', 'email_wali']);
+
+        $recentInvites = SiswaInvite::with(['siswa:id,nama_lengkap,nis,kelas', 'creator:id,name', 'usedBy:id,name,email'])
+            ->latest('id')
+            ->take(20)
+            ->get();
 
         return view('livewire.wali-management.index', [
             'walis' => $walis,
             'pendingCount' => $pendingCount,
             'siswaList' => $siswaList,
+            'recentInvites' => $recentInvites,
         ]);
     }
 }

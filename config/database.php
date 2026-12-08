@@ -31,6 +31,11 @@ return [
 
     'mysql_bin_dir' => env('MYSQL_BIN_DIR'),
 
+    'binaries' => [
+        'mysql' => env('MYSQL_CLIENT_BINARY'),
+        'mysqldump' => env('MYSQLDUMP_BINARY'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Database Connections

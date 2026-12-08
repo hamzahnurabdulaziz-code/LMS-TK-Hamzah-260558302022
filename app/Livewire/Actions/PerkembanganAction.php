@@ -5,99 +5,51 @@ namespace App\Livewire\Actions;
 use App\Models\PerkembanganSiswa;
 use App\Models\Siswa;
 use App\Models\AuditLog;
-use App\Models\Notifikasi;
+use App\Services\PerkembanganService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class PerkembanganAction
 {
-    public function store(Request $request)
+    public function store(Request $request, PerkembanganService $service)
     {
         $validated = $request->validate([
             'siswa_id' => 'required|exists:siswas,id',
             'guru_id' => 'nullable|exists:gurus,id',
             'tanggal' => 'required|date',
-            'aspek_perkembangan' => 'required|string|max:100',
+            'aspek_perkembangan' => 'required|string|max:120',
             'catatan' => 'required|string',
             'rekomendasi' => 'nullable|string',
             'status_bagikan' => 'nullable|in:sudah_dibagikan,draft,belum_dibagikan',
         ]);
 
-        $siswa = Siswa::with('kelasModel')->findOrFail($validated['siswa_id']);
-        $user = Auth::user();
-        PerkembanganSiswa::authorizeClassAccess($user, $siswa);
-
-        if ($user && !$user->isAdmin()) {
-            $validated['guru_id'] = $user->guru?->id;
-        } elseif (empty($validated['guru_id'])) {
-            $validated['guru_id'] = $user?->guru?->id;
-        }
-
+        $siswa = Siswa::with(['kelasModel', 'walis'])->findOrFail($validated['siswa_id']);
         $validated['status_bagikan'] = $request->input('status_bagikan', 'sudah_dibagikan');
-        $sk = \App\Models\SiswaKelas::where('siswa_id', $validated['siswa_id'])->where('status', 'aktif')->latest()->first();
-        $validated['siswa_kelas_id'] = $sk?->id;
 
-        $perkembangan = PerkembanganSiswa::create($validated);
-
-        AuditLog::log('create', 'perkembangan_siswas', $perkembangan->id, "Catat perkembangan aspek {$validated['aspek_perkembangan']} santri ID {$validated['siswa_id']}");
-
-        if ($validated['status_bagikan'] === 'sudah_dibagikan') {
-            $siswa = Siswa::with('walis')->find($validated['siswa_id']);
-            if ($siswa && $siswa->walis->isNotEmpty()) {
-                $guruNama = Auth::user()->name;
-                foreach ($siswa->walis as $wali) {
-                    Notifikasi::create([
-                        'user_id' => $wali->user_id,
-                        'wali_murid_id' => $wali->id,
-                        'judul' => 'Observasi Perkembangan: ' . $siswa->nama_lengkap,
-                        'isi' => 'Ustadzah ' . $guruNama . ' telah mencatat hasil observasi perkembangan aspek ' . $validated['aspek_perkembangan'] . ' untuk ananda ' . $siswa->nama_lengkap . '.',
-                        'tipe' => 'perkembangan',
-                        'link_url' => route('wali.perkembangan', ['id' => $siswa->id]),
-                        'dibaca_pada' => null,
-                    ]);
-                }
-            }
-        }
+        $service->recordObservation($siswa, $validated, Auth::user());
 
         return redirect()->route('perkembangan.index')
             ->with('success', 'Catatan observasi perkembangan siswa berhasil disimpan!');
     }
 
-    public function update(Request $request, PerkembanganSiswa $perkembangan)
+    public function update(Request $request, PerkembanganSiswa $perkembangan, PerkembanganService $service)
     {
-        $user = Auth::user();
-        $perkembangan->loadMissing('siswa.kelasModel');
-        PerkembanganSiswa::authorizeClassAccess($user, $perkembangan->siswa);
-
         $validated = $request->validate([
             'siswa_id' => 'required|exists:siswas,id',
             'guru_id' => 'nullable|exists:gurus,id',
             'tanggal' => 'required|date',
-            'aspek_perkembangan' => 'required|string|max:100',
+            'aspek_perkembangan' => 'required|string|max:120',
             'catatan' => 'required|string',
             'rekomendasi' => 'nullable|string',
             'status_bagikan' => 'nullable|in:sudah_dibagikan,draft,belum_dibagikan',
         ]);
 
-        $targetSiswa = Siswa::with('kelasModel')->findOrFail($validated['siswa_id']);
-        PerkembanganSiswa::authorizeClassAccess($user, $targetSiswa);
-
-        if ($user && !$user->isAdmin()) {
-            $validated['guru_id'] = $user->guru?->id ?? $perkembangan->guru_id;
+        $targetSiswa = Siswa::with(['kelasModel', 'walis'])->findOrFail($validated['siswa_id']);
+        if (!$request->filled('status_bagikan')) {
+            unset($validated['status_bagikan']);
         }
 
-        if ((int) $validated['siswa_id'] !== (int) $perkembangan->siswa_id || empty($perkembangan->siswa_kelas_id)) {
-            $sk = \App\Models\SiswaKelas::where('siswa_id', $validated['siswa_id'])->where('status', 'aktif')->latest()->first();
-            $validated['siswa_kelas_id'] = $sk?->id;
-        }
-
-        if ($request->filled('status_bagikan')) {
-            $validated['status_bagikan'] = $request->status_bagikan;
-        }
-
-        $perkembangan->update($validated);
-
-        AuditLog::log('update', 'perkembangan_siswas', $perkembangan->id, "Perbarui catatan observasi perkembangan santri ID {$perkembangan->siswa_id}");
+        $service->updateObservation($perkembangan, $targetSiswa, $validated, Auth::user());
 
         return redirect()->route('perkembangan.index')
             ->with('success', 'Catatan observasi perkembangan siswa berhasil diperbarui!');

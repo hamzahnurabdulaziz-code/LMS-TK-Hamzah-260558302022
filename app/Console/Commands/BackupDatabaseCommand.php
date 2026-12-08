@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\BackupLog;
+use App\Services\System\MysqlBinaryResolver;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -44,39 +45,56 @@ class BackupDatabaseCommand extends Command
                     File::copy($dbPath, $targetFile);
                 }
             } else {
-                $connConfig = config("database.connections.{$connection}", config('database.connections.mysql'));
+                $connConfig = MysqlBinaryResolver::activeMysqlConnectionConfig();
                 $host = (string) ($connConfig['host'] ?? '127.0.0.1');
                 $port = (string) ($connConfig['port'] ?? '3306');
                 $db = (string) ($connConfig['database'] ?? 'sistem_informasi_tkit');
                 $user = (string) ($connConfig['username'] ?? 'root');
                 $pass = (string) ($connConfig['password'] ?? '');
 
-                $mysqldumpBin = $this->resolveMysqlBinary('mysqldump');
+                if (!MysqlBinaryResolver::isProcOpenAvailable()) {
+                    $this->generatePhpSqlDump($targetFile);
+                } else {
+                    $mysqldumpBin = MysqlBinaryResolver::resolve('mysqldump');
 
-                $command = [
-                    $mysqldumpBin,
-                    '-h', $host,
-                    '-P', $port,
-                    '-u', $user,
-                    '--single-transaction',
-                    '--quick',
-                    '--no-tablespaces',
-                    '--result-file=' . $targetFile,
-                    $db,
-                ];
+                    $command = [
+                        $mysqldumpBin,
+                        '-h', $host,
+                        '-P', $port,
+                        '-u', $user,
+                        '--single-transaction',
+                        '--quick',
+                        '--no-tablespaces',
+                        '--result-file=' . $targetFile,
+                        $db,
+                    ];
 
-                $env = $pass !== '' ? ['MYSQL_PWD' => $pass] : [];
-                $result = Process::timeout(120)->env($env)->run($command);
+                    $env = $pass !== '' ? ['MYSQL_PWD' => $pass] : [];
+                    try {
+                        $result = Process::timeout(120)->env($env)->run($command);
 
-                if (!$result->successful() || !File::exists($targetFile) || File::size($targetFile) === 0) {
-                    // Fallback hanya jika mysqldump tidak tersedia di PATH/sistem
-                    if ($result->exitCode() === 127 || str_contains(strtolower($result->errorOutput()), 'not recognized')) {
-                        $this->generatePhpSqlDump($targetFile);
-                    } else {
-                        throw new \RuntimeException(
-                            'mysqldump gagal dengan exit code ' . $result->exitCode()
-                            . ': ' . trim($result->errorOutput() ?: $result->output())
-                        );
+                        if (!$result->successful() || !File::exists($targetFile) || File::size($targetFile) === 0) {
+                            $errLower = strtolower($result->errorOutput() ?: $result->output());
+                            if (
+                                $result->exitCode() === 127
+                                || str_contains($errLower, 'not recognized')
+                                || str_contains($errLower, 'not found')
+                                || str_contains($errLower, 'proc_open')
+                            ) {
+                                $this->generatePhpSqlDump($targetFile);
+                            } else {
+                                throw new \RuntimeException(
+                                    'mysqldump gagal dengan exit code ' . $result->exitCode()
+                                    . ': ' . trim($result->errorOutput() ?: $result->output())
+                                );
+                            }
+                        }
+                    } catch (\Throwable $procErr) {
+                        if (str_contains(strtolower($procErr->getMessage()), 'proc_open')) {
+                            $this->generatePhpSqlDump($targetFile);
+                        } else {
+                            throw $procErr;
+                        }
                     }
                 }
             }
@@ -113,41 +131,6 @@ class BackupDatabaseCommand extends Command
             $this->error('Gagal melakukan backup database: ' . $e->getMessage());
             return Command::FAILURE;
         }
-    }
-
-    private function resolveMysqlBinary(string $name): string
-    {
-        $configured = (string) config("database.binaries.{$name}", '');
-        if ($configured !== '' && File::exists($configured)) {
-            return $configured;
-        }
-
-        if (PHP_OS_FAMILY === 'Windows') {
-            $ext = $name . '.exe';
-            $where = Process::run(['where', $ext]);
-            if ($where->successful()) {
-                $firstLine = trim(explode("\n", str_replace("\r", '', $where->output()))[0] ?? '');
-                if ($firstLine !== '' && File::exists($firstLine)) {
-                    return $firstLine;
-                }
-            }
-
-            $searchRoots = array_filter([
-                config('database.mysql_bin_dir'),
-                'C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin',
-                'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin',
-                'C:\\xampp\\mysql\\bin',
-                'D:\\mysql8\\PFiles64\\MySQL\\MySQL Server 8.4\\bin',
-            ]);
-            foreach ($searchRoots as $dir) {
-                $candidate = rtrim((string) $dir, '\\/') . DIRECTORY_SEPARATOR . $ext;
-                if (File::exists($candidate)) {
-                    return $candidate;
-                }
-            }
-        }
-
-        return $name;
     }
 
     private function generatePhpSqlDump(string $targetFile): void

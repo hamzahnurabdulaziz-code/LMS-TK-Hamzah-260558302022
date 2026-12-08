@@ -17,7 +17,7 @@
 
     <!-- Notification Dropdown Menu (Mobile-Safe Fixed Drawer on 320px+, Popover on sm+) -->
     <div id="notifDropdown"
-         class="hidden fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100vh-5rem)] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 py-2 z-50 text-xs divide-y divide-slate-100">
+         class="hidden fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200 py-2 z-50 text-xs divide-y divide-slate-100">
         <div class="px-4 py-2.5 flex items-center justify-between gap-2 flex-shrink-0">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">🔔</span>
@@ -56,7 +56,7 @@
                     $rawUrl = trim((string) ($ntf->link_url ?? ''));
                     $isLink = $rawUrl !== '' && (str_starts_with($rawUrl, '/') || str_starts_with($rawUrl, 'http://') || str_starts_with($rawUrl, 'https://'));
                     $safeUrl = $isLink ? $rawUrl : '#';
-                    $itemClasses = 'block p-3 hover:bg-slate-50 transition flex items-start gap-2.5 ' . (is_null($ntf->dibaca_pada) ? 'bg-emerald-50/50' : '');
+                    $itemClasses = 'flex items-start gap-2.5 p-3 hover:bg-slate-50 transition ' . (is_null($ntf->dibaca_pada) ? 'bg-emerald-50/50' : '');
                 @endphp
                 @if($isLink)
                     <a href="{{ $safeUrl }}" class="{{ $itemClasses }}">
@@ -75,7 +75,7 @@
                         </div>
                         <p class="text-slate-600 text-[10px] mt-0.5 line-clamp-2 leading-relaxed">{{ $ntf->isi }}</p>
                         <div class="flex items-center justify-between mt-1">
-                            <span class="text-[9px] text-slate-400">{{ $ntf->created_at->diffForHumans() }}</span>
+                            <span class="text-[9px] text-slate-400">{{ $ntf->created_at?->diffForHumans() ?? '-' }}</span>
                             @if($isLink)
                                 <span class="text-[9px] font-bold text-emerald-600 flex items-center gap-0.5 hover:underline">
                                     <span>Buka Detail</span>
@@ -107,7 +107,7 @@
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800">
                             {{ $hp->kategori ?? 'Umum' }}
                         </span>
-                        <span class="text-[9px] text-slate-400">{{ $hp->tanggal_publish->translatedFormat('d M Y') }}</span>
+                        <span class="text-[9px] text-slate-400">{{ $hp->tanggal_publish?->translatedFormat('d M Y') ?? '-' }}</span>
                     </div>
                     <p class="font-bold text-slate-800 text-[11px] line-clamp-1">{{ $hp->judul }}</p>
                     <p class="text-slate-500 text-[10px] mt-0.5 line-clamp-1">{{ Str::limit(strip_tags($hp->isi), 80) }}</p>

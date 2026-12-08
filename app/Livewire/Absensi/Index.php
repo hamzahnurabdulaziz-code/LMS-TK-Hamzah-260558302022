@@ -5,7 +5,10 @@ namespace App\Livewire\Absensi;
 use App\Models\Absensi;
 use App\Models\Kelas;
 use App\Models\Siswa;
+use App\Services\AttendanceService;
+use App\Services\SuratIzinService;
 use Carbon\Carbon;
+use DomainException;
 use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 
@@ -21,6 +24,7 @@ class Index extends Component
 
     // Real-time flash toast
     public string $toastMessage = '';
+    public string $errorMessage = '';
     public string $lastSavedAt = '';
 
     public function mount()
@@ -82,7 +86,7 @@ class Index extends Component
             $query->where('kelas_id', (int) $this->kelas_id);
         }
 
-        $siswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+        $siswas = $query->orderBy('nama_lengkap')->get();
         $this->cachedSiswas = $siswas;
         $tanggalStr = $this->safeDateString();
 
@@ -100,9 +104,12 @@ class Index extends Component
             $status = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
 
             $this->kehadiran[$s->id] = [
+                'id' => $record?->id,
                 'status' => $status,
                 'recorded' => (bool) $record,
                 'keterangan' => $record ? ($record->keterangan ?? '') : '',
+                'approval_status' => $record?->approval_status,
+                'catatan_persetujuan' => $record?->catatan_persetujuan,
             ];
         }
     }
@@ -137,10 +144,11 @@ class Index extends Component
 
     public function setStatus(int $siswaId, string $status)
     {
+        $this->errorMessage = '';
         $rawStatus = strtolower($status);
-        $finalStatus = in_array($rawStatus, ['alpa', 'alpha']) ? 'alpa' : $rawStatus;
+        $finalStatus = in_array($rawStatus, ['alpa', 'alpha'], true) ? 'alpa' : $rawStatus;
 
-        if (!in_array($finalStatus, ['hadir', 'sakit', 'izin', 'alpa'])) {
+        if (!in_array($finalStatus, ['hadir', 'sakit', 'izin', 'alpa'], true)) {
             return;
         }
 
@@ -152,41 +160,32 @@ class Index extends Component
         $rawKeterangan = trim((string) ($this->kehadiran[$siswaId]['keterangan'] ?? ''));
         $keterangan = $rawKeterangan !== '' ? mb_substr($rawKeterangan, 0, 255) : null;
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $tanggalStr, $finalStatus, $guruId, $keterangan) {
-            $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
+        try {
+            $record = app(AttendanceService::class)->recordSingleStatus(
+                $siswaId,
+                $tanggalStr,
+                $finalStatus,
+                $guruId,
+                $keterangan,
+                true
+            );
+        } catch (DomainException $e) {
+            $this->errorMessage = $e->getMessage();
+            session()->flash('error', $e->getMessage());
+            return;
+        }
 
-            $existing = Absensi::where('siswa_id', $siswaId)
-                ->where('tanggal', $tanggalStr)
-                ->lockForUpdate()
-                ->first();
-
-            if ($existing) {
-                $existing->update([
-                    'status_hadir' => $finalStatus,
-                    'guru_id' => $guruId ?? $existing->guru_id,
-                    'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
-                ]);
-            } else {
-                Absensi::updateOrCreate(
-                    ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
-                    [
-                        'siswa_kelas_id' => $sk?->id,
-                        'guru_id' => $guruId,
-                        'status_hadir' => $finalStatus,
-                        'keterangan' => $keterangan,
-                    ]
-                );
-            }
-        });
-
+        $this->kehadiran[$siswaId]['id'] = $record->id;
         $this->kehadiran[$siswaId]['status'] = $finalStatus;
         $this->kehadiran[$siswaId]['recorded'] = true;
+        $this->kehadiran[$siswaId]['approval_status'] = $record->approval_status;
         $this->lastSavedAt = Carbon::now()->format('H:i:s');
         $this->toastMessage = "Presensi santri berhasil disimpan ({$finalStatus})";
     }
 
     public function saveKeterangan(int $siswaId, ?string $keterangan = null)
     {
+        $this->errorMessage = '';
         $this->authorizeStudentAccess($siswaId);
 
         $ket = trim((string) ($keterangan ?? ($this->kehadiran[$siswaId]['keterangan'] ?? '')));
@@ -196,42 +195,33 @@ class Index extends Component
 
         $tanggalStr = $this->safeDateString();
         $guruId = Auth::user()?->guru?->id;
+        $currentStatus = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($siswaId, $tanggalStr, $ket, $guruId) {
-            $existing = Absensi::where('siswa_id', $siswaId)
-                ->where('tanggal', $tanggalStr)
-                ->lockForUpdate()
-                ->first();
+        try {
+            $record = app(AttendanceService::class)->saveSingleKeterangan(
+                $siswaId,
+                $tanggalStr,
+                $ket,
+                $guruId,
+                $currentStatus
+            );
+        } catch (DomainException $e) {
+            $this->errorMessage = $e->getMessage();
+            session()->flash('error', $e->getMessage());
+            return;
+        }
 
-            if ($existing) {
-                $existing->update(['keterangan' => $ket]);
-            } else {
-                $currentStatus = $this->kehadiran[$siswaId]['status'] ?? 'hadir';
-                if (!in_array($currentStatus, ['hadir', 'sakit', 'izin', 'alpa'], true)) {
-                    $currentStatus = 'hadir';
-                }
-                $sk = \App\Models\SiswaKelas::where('siswa_id', $siswaId)->where('status', 'aktif')->latest()->first();
-                Absensi::updateOrCreate(
-                    ['siswa_id' => $siswaId, 'tanggal' => $tanggalStr],
-                    [
-                        'siswa_kelas_id' => $sk?->id,
-                        'guru_id' => $guruId,
-                        'status_hadir' => $currentStatus,
-                        'keterangan' => $ket,
-                    ]
-                );
-                $this->kehadiran[$siswaId]['status'] = $currentStatus;
-                $this->kehadiran[$siswaId]['recorded'] = true;
-            }
-        });
-
+        $this->kehadiran[$siswaId]['id'] = $record->id;
+        $this->kehadiran[$siswaId]['status'] = strtolower($record->status_hadir);
+        $this->kehadiran[$siswaId]['recorded'] = true;
         $this->kehadiran[$siswaId]['keterangan'] = $ket;
         $this->lastSavedAt = Carbon::now()->format('H:i:s');
-        $this->toastMessage = "Catatan santri berhasil disimpan";
+        $this->toastMessage = 'Catatan santri berhasil disimpan';
     }
 
     public function setBatchStatus(string $status, bool $preserveSakitIzin = false)
     {
+        $this->errorMessage = '';
         $rawStatus = strtolower($status);
         $finalStatus = in_array($rawStatus, ['alpa', 'alpha'], true) ? 'alpa' : $rawStatus;
 
@@ -269,6 +259,7 @@ class Index extends Component
             $allowedIds = Siswa::whereIn('id', $siswaIds)
                 ->whereHas('kelasModel', fn ($q) => $q->where('wali_kelas_id', $currentUser->guru->id))
                 ->pluck('id')
+                ->map(fn ($id) => (int) $id)
                 ->all();
             if (count($allowedIds) !== count(array_unique($siswaIds))) {
                 abort(403, 'Anda hanya berwenang mengelola presensi santri pada kelas yang Anda ampu.');
@@ -278,69 +269,81 @@ class Index extends Component
 
         $tanggal = $this->safeDateString();
         $guruId = $currentUser?->guru?->id;
+        $ketMap = [];
+        foreach ($siswaIds as $sid) {
+            $ketMap[$sid] = $this->kehadiran[$sid]['keterangan'] ?? null;
+        }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use (
-            $siswaIds,
-            $tanggal,
-            $guruId,
-            $finalStatus,
-            $preserveSakitIzin
-        ) {
-            $activeSk = \App\Models\SiswaKelas::whereIn('siswa_id', $siswaIds)
-                ->where('status', 'aktif')
-                ->orderByDesc('id')
-                ->get()
-                ->unique('siswa_id')
-                ->keyBy('siswa_id');
+        try {
+            $applied = app(AttendanceService::class)->recordMassStatus(
+                $siswaIds,
+                $tanggal,
+                $finalStatus,
+                $guruId,
+                $ketMap,
+                $preserveSakitIzin
+            );
+        } catch (DomainException $e) {
+            $this->errorMessage = $e->getMessage();
+            session()->flash('error', $e->getMessage());
+            return;
+        }
 
-            $existingMap = Absensi::whereIn('siswa_id', $siswaIds)
-                ->where('tanggal', $tanggal)
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('siswa_id');
-
-            $now = now();
-            $toInsert = [];
-
-            foreach ($siswaIds as $siswaId) {
-                $existing = $existingMap->get($siswaId);
-                if ($preserveSakitIzin && $existing && in_array($existing->status_hadir, ['sakit', 'izin'], true)) {
-                    $this->kehadiran[$siswaId]['status'] = $existing->status_hadir;
-                    continue;
-                }
-
-                $sk = $activeSk->get($siswaId);
-                if ($existing) {
-                    $existing->update([
-                        'status_hadir' => $finalStatus,
-                        'guru_id' => $guruId ?? $existing->guru_id,
-                        'siswa_kelas_id' => $sk?->id ?? $existing->siswa_kelas_id,
-                    ]);
-                } else {
-                    $toInsert[] = [
-                        'siswa_id' => $siswaId,
-                        'siswa_kelas_id' => $sk?->id,
-                        'guru_id' => $guruId,
-                        'tanggal' => $tanggal,
-                        'status_hadir' => $finalStatus,
-                        'keterangan' => $this->kehadiran[$siswaId]['keterangan'] ?? null,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                }
-
-                $this->kehadiran[$siswaId]['status'] = $finalStatus;
-            }
-
-            if (!empty($toInsert)) {
-                Absensi::insert($toInsert);
-            }
-        });
+        foreach ($applied as $sid => $st) {
+            $this->kehadiran[$sid]['status'] = $st;
+            $this->kehadiran[$sid]['recorded'] = true;
+        }
 
         $this->lastSavedAt = Carbon::now()->format('H:i:s');
         $this->toastMessage = $preserveSakitIzin
             ? 'Santri yang belum berstatus Sakit/Izin berhasil ditandai ' . ucfirst($finalStatus)
             : 'Seluruh santri ditandai ' . ucfirst($finalStatus);
+    }
+
+    public function approveIzin(int $siswaId, ?string $catatan = null): void
+    {
+        $this->reviewStudentLeave($siswaId, true, $catatan);
+    }
+
+    public function rejectIzin(int $siswaId, ?string $catatan = null): void
+    {
+        $this->reviewStudentLeave($siswaId, false, $catatan);
+    }
+
+    private function reviewStudentLeave(int $siswaId, bool $approve, ?string $catatan = null): void
+    {
+        $this->errorMessage = '';
+        $this->authorizeStudentAccess($siswaId);
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+
+        $tanggalStr = $this->safeDateString();
+        $absensi = Absensi::where('siswa_id', $siswaId)->where('tanggal', $tanggalStr)->first();
+        if (!$absensi) {
+            $this->errorMessage = 'Data pengajuan izin tidak ditemukan pada tanggal ini.';
+            return;
+        }
+
+        try {
+            $service = app(SuratIzinService::class);
+            $updated = $approve
+                ? $service->approveLeave($absensi->id, $user, $catatan)
+                : $service->rejectLeave($absensi->id, $user, $catatan);
+
+            $this->kehadiran[$siswaId]['id'] = $updated->id;
+            $this->kehadiran[$siswaId]['status'] = strtolower($updated->status_hadir);
+            $this->kehadiran[$siswaId]['approval_status'] = $updated->approval_status;
+            $this->kehadiran[$siswaId]['catatan_persetujuan'] = $updated->catatan_persetujuan;
+            $this->lastSavedAt = Carbon::now()->format('H:i:s');
+            $this->toastMessage = $approve
+                ? 'Pengajuan izin/sakit wali santri berhasil disetujui.'
+                : 'Pengajuan izin/sakit ditolak dan status diperbarui.';
+        } catch (DomainException $e) {
+            $this->errorMessage = $e->getMessage();
+            session()->flash('error', $e->getMessage());
+        }
     }
 
     public function setAllHadir()
@@ -388,7 +391,7 @@ class Index extends Component
             if ($this->cachedSiswas !== null && $search === '') {
                 $allSiswas = $this->cachedSiswas;
             } else {
-                $allSiswas = $query->orderBy('nama_lengkap')->limit(500)->get();
+                $allSiswas = $query->orderBy('nama_lengkap')->get();
             }
         }
 

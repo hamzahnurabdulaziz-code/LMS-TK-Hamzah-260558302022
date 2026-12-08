@@ -44,32 +44,18 @@ class Index extends Component
         abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya Administrator yang dapat menghapus data santri.');
 
         $siswa = Siswa::findOrFail($siswaId);
-        $safety = $siswa->checkSafeDeletion();
-        if (!$safety['can_delete']) {
-            session()->flash('error', $safety['reason']);
-            return;
-        }
-
         $nama = $siswa->nama_lengkap;
-        $nis = $siswa->nis;
-        $fotoPath = $siswa->foto_profil ?: $siswa->foto;
 
         try {
-            \Illuminate\Support\Facades\DB::transaction(function () use ($siswa) {
-                $siswa->siswaKelas()->delete();
-                $siswa->allWaliLinks()->detach();
-                $siswa->delete();
-            });
+            app(\App\Services\SiswaService::class)->deleteSiswa($siswa, auth()->user());
+        } catch (\RuntimeException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
         } catch (\Throwable $e) {
             session()->flash('error', "Data santri {$nama} tidak dapat dihapus karena masih terhubung dengan data akademik.");
             return;
         }
 
-        if ($fotoPath && !\Illuminate\Support\Str::startsWith($fotoPath, ['http://', 'https://']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($fotoPath)) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($fotoPath);
-        }
-
-        \App\Models\AuditLog::log('delete', 'siswas', $siswaId, "Menghapus data santri: {$nama} (NIS: {$nis})");
         session()->flash('success', "Data santri {$nama} berhasil dihapus.");
     }
 

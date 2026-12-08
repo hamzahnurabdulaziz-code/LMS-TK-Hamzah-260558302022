@@ -26,7 +26,7 @@ class GuruPolicy
             return true;
         }
 
-        return $user->isGuru() && ($user->guru?->id === $guru->id || $guru->isActive());
+        return $user->isGuru() && ((int) ($user->guru?->id ?? 0) === (int) $guru->id || $guru->isActive());
     }
 
     public function create(User $user): bool
@@ -49,7 +49,7 @@ class GuruPolicy
         }
 
         // Guru biasa hanya dapat memperbarui profil miliknya sendiri selama berstatus aktif
-        return $user->isGuru() && $user->guru?->id === $guru->id && $guru->isActive();
+        return $user->isGuru() && (int) ($user->guru?->id ?? 0) === (int) $guru->id && $guru->isActive();
     }
 
     public function deactivate(User $user, Guru $guru): bool
@@ -58,7 +58,7 @@ class GuruPolicy
             return false;
         }
 
-        if ($user->guru?->id === $guru->id) {
+        if ((int) ($user->guru?->id ?? 0) === (int) $guru->id) {
             return false;
         }
 
@@ -85,7 +85,7 @@ class GuruPolicy
             return false;
         }
 
-        if ($user->guru?->id === $guru->id) {
+        if ((int) ($user->guru?->id ?? 0) === (int) $guru->id) {
             return false;
         }
 

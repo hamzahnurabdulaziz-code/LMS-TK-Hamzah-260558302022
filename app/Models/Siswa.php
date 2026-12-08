@@ -86,6 +86,47 @@ class Siswa extends Model
         'status',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Siswa $siswa): void {
+            if ($siswa->isDirty('foto_profil') && !$siswa->isDirty('foto')) {
+                $siswa->foto = $siswa->foto_profil;
+            } elseif ($siswa->isDirty('foto') && !$siswa->isDirty('foto_profil')) {
+                $siswa->foto_profil = $siswa->foto;
+            } elseif (empty($siswa->foto_profil) && !empty($siswa->foto)) {
+                $siswa->foto_profil = $siswa->foto;
+            } elseif (empty($siswa->foto) && !empty($siswa->foto_profil)) {
+                $siswa->foto = $siswa->foto_profil;
+            }
+
+            if ($siswa->isDirty('no_hp_orang_tua') && !$siswa->isDirty('no_telepon_orang_tua')) {
+                $siswa->no_telepon_orang_tua = $siswa->no_hp_orang_tua;
+            } elseif ($siswa->isDirty('no_telepon_orang_tua') && !$siswa->isDirty('no_hp_orang_tua')) {
+                $siswa->no_hp_orang_tua = $siswa->no_telepon_orang_tua;
+            } elseif (empty($siswa->no_hp_orang_tua) && !empty($siswa->no_telepon_orang_tua)) {
+                $siswa->no_hp_orang_tua = $siswa->no_telepon_orang_tua;
+            } elseif (empty($siswa->no_telepon_orang_tua) && !empty($siswa->no_hp_orang_tua)) {
+                $siswa->no_telepon_orang_tua = $siswa->no_hp_orang_tua;
+            }
+
+            if (empty($siswa->nama_orang_tua)) {
+                $siswa->nama_orang_tua = $siswa->nama_ayah ?: ($siswa->nama_ibu ?: $siswa->nama_wali);
+            }
+
+            if ($siswa->isDirty('nama_orang_tua') && !$siswa->isDirty('nama_wali') && empty($siswa->nama_wali)) {
+                $siswa->nama_wali = $siswa->nama_orang_tua;
+            }
+
+            if ($siswa->isDirty('kelas_id') && !$siswa->isDirty('kelas')) {
+                $siswa->kelas = $siswa->kelas_id
+                    ? Kelas::where('id', $siswa->kelas_id)->value('nama_kelas')
+                    : null;
+            }
+        });
+        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1'));
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1'));
+    }
+
     protected function casts(): array
     {
         return [

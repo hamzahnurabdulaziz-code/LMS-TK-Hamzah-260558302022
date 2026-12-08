@@ -146,7 +146,7 @@ class InitialSetup extends Component
 
         $this->validate([
             'newKelasNama' => ['required', 'string', 'max:100'],
-            'newKelasTingkat' => ['required', 'string', 'max:20'],
+            'newKelasTingkat' => ['required', 'string', 'max:30', \Illuminate\Validation\Rule::in(Kelas::allowedLevels())],
             'newKelasKapasitas' => ['required', 'integer', 'min:1', 'max:60'],
         ]);
 

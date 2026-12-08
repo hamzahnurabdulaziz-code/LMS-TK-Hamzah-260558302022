@@ -32,6 +32,7 @@ class Index extends Component
         if ($notif->dibaca_pada === null) {
             $notif->update(['dibaca_pada' => now()]);
         }
+        Notifikasi::flushUserHeaderCache((int) $user->id);
 
         session()->flash('success', 'Notifikasi ditandai sudah dibaca.');
     }
@@ -44,6 +45,7 @@ class Index extends Component
         Notifikasi::ownedBy($user)
             ->whereNull('dibaca_pada')
             ->update(['dibaca_pada' => now()]);
+        Notifikasi::flushUserHeaderCache((int) $user->id);
 
         session()->flash('success', 'Semua notifikasi Anda ditandai sudah dibaca.');
     }
@@ -59,6 +61,7 @@ class Index extends Component
         }
 
         $notif->delete();
+        Notifikasi::flushUserHeaderCache((int) $user->id);
         AuditLog::log('delete_notifikasi', 'notifikasis', $id, "Pengguna menghapus notifikasi ID {$id}", $user->id);
 
         session()->flash('success', 'Notifikasi berhasil dihapus.');
@@ -70,6 +73,7 @@ class Index extends Component
         abort_unless($user !== null, 401);
 
         $deleted = Notifikasi::ownedBy($user)->whereNotNull('dibaca_pada')->delete();
+        Notifikasi::flushUserHeaderCache((int) $user->id);
         AuditLog::log('clear_read_notifikasi', 'notifikasis', null, "Pengguna menghapus {$deleted} notifikasi yang sudah dibaca", $user->id);
 
         session()->flash('success', "{$deleted} notifikasi yang sudah dibaca telah dibersihkan.");
@@ -81,6 +85,7 @@ class Index extends Component
         abort_unless($user !== null, 401);
 
         $deleted = Notifikasi::ownedBy($user)->delete();
+        Notifikasi::flushUserHeaderCache((int) $user->id);
         AuditLog::log('clear_all_notifikasi', 'notifikasis', null, "Pengguna membersihkan {$deleted} seluruh notifikasi miliknya", $user->id);
 
         session()->flash('success', 'Seluruh kotak masuk notifikasi Anda berhasil dikosongkan.');

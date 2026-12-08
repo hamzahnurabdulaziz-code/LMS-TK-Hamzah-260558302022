@@ -33,10 +33,28 @@ class AuthAction
         return redirect()->route('login');
     }
 
+    public static function isDemoModeEnabled(): bool
+    {
+        if (!app()->environment(['local', 'testing'])) {
+            return false;
+        }
+
+        $activeDb = (string) config('database.connections.' . config('database.default') . '.database');
+        if ($activeDb === 'sistem_informasi_tkit_production') {
+            return false;
+        }
+
+        $explicit = config('school.demo_mode');
+        if ($explicit === false || strtolower((string) $explicit) === 'false' || $explicit === '0' || $explicit === 0) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function demoLogin(string $role): RedirectResponse
     {
-        $activeDb = (string) config('database.connections.' . config('database.default') . '.database');
-        if (!app()->environment(['local', 'testing']) || $activeDb === 'sistem_informasi_tkit_production') {
+        if (!self::isDemoModeEnabled()) {
             abort(404);
         }
 
@@ -48,7 +66,7 @@ class AuthAction
         };
 
         $user = $email ? User::where('email', $email)->first() : null;
-        if ($user) {
+        if ($user && $user->isAccountActive()) {
             Auth::login($user);
             request()->session()->regenerate();
             return redirect()->route('dashboard')->with('success', 'Berhasil masuk sebagai demo: ' . $user->name);
@@ -103,7 +121,7 @@ class AuthAction
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'no_hp' => ['nullable', 'string', 'max:25'],
+            'no_hp' => ['nullable', 'string', 'max:25', 'regex:/^[0-9+\-\s()]{8,25}$/'],
             'alamat' => ['nullable', 'string', 'max:500'],
             'hubungan' => ['nullable', 'in:Ayah,Ibu,Wali,Orang Tua'],
             'kode_undangan' => ['nullable', 'string', 'max:64'],
@@ -219,28 +237,7 @@ class AuthAction
             'password' => ['required', Rules\Password::defaults(), 'confirmed'],
         ]);
 
-        $user = $request->user();
-
-        $user->update([
-            'password' => Hash::make($validated['password']),
-        ]);
-
-        try {
-            Auth::logoutOtherDevices($validated['password']);
-        } catch (\Throwable) {
-            // Session driver / guard fallback
-        }
-        $request->session()->regenerate();
-
-        try {
-            $user->notify(new \App\Notifications\PasswordChangedNotification(
-                now()->translatedFormat('d F Y, H:i') . ' WIB'
-            ));
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Gagal kirim email notifikasi pembaruan password: ' . $e->getMessage());
-        }
-
-        AuditLog::log('password_updated', 'users', $user->id, "Pembaruan kata sandi berhasil untuk akun {$user->name}");
+        $this->applyPasswordChange($request->user(), (string) $validated['password'], $request);
 
         return back()->with('status', 'password-updated');
     }
@@ -258,13 +255,21 @@ class AuthAction
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        $user = $request->user();
+        $this->applyPasswordChange($request->user(), (string) $validated['password'], $request);
+
+        return back()
+            ->with('status', 'password-updated')
+            ->with('success', 'Alhamdulillah! Kata sandi akun Anda berhasil diperbarui. Silakan gunakan kata sandi baru ini.');
+    }
+
+    private function applyPasswordChange(User $user, string $plainPassword, Request $request): void
+    {
         $user->update([
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($plainPassword),
         ]);
 
         try {
-            Auth::logoutOtherDevices($validated['password']);
+            Auth::logoutOtherDevices($plainPassword);
         } catch (\Throwable) {
             // Session driver / guard fallback
         }
@@ -279,10 +284,6 @@ class AuthAction
         }
 
         AuditLog::log('password_updated', 'users', $user->id, "Pembaruan kata sandi berhasil untuk akun {$user->name}");
-
-        return back()
-            ->with('status', 'password-updated')
-            ->with('success', 'Alhamdulillah! Kata sandi akun Anda berhasil diperbarui. Silakan gunakan kata sandi baru ini.');
     }
 
     public function showVerificationPrompt(Request $request): RedirectResponse|View

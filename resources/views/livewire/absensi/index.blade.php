@@ -31,22 +31,24 @@
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <!-- Date Picker -->
             <div class="sm:col-span-4">
-                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                <label for="absensi-tanggal" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
                     Tanggal Presensi
                 </label>
-                <input type="date"
+                <input id="absensi-tanggal"
+                       type="date"
                        wire:model.live="tanggal"
                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
             </div>
 
             <!-- Class Picker -->
             <div class="sm:col-span-4">
-                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                <label for="absensi-kelas-id" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
                     Rombel / Kelas
                 </label>
-                <select wire:model.live="kelas_id"
+                <select id="absensi-kelas-id"
+                        wire:model.live="kelas_id"
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
-                    <option value="">Semua Rombel (TK-A & TK-B)</option>
+                    <option value="">Semua Rombel</option>
                     @foreach($kelasList as $k)
                         <option wire:key="absensi-kelas-{{ $k->id }}" value="{{ $k->id }}">
                             {{ $k->nama_kelas }} ({{ $k->tahun_ajaran }})
@@ -57,10 +59,11 @@
 
             <!-- Search Filter -->
             <div class="sm:col-span-4">
-                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                <label for="absensi-cari-santri" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">
                     Cari Santri
                 </label>
-                <input type="text"
+                <input id="absensi-cari-santri"
+                       type="search"
                        wire:model.live.debounce.300ms="search"
                        placeholder="Ketik nama / NIS santri..."
                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
@@ -82,8 +85,13 @@
                 @endif
             </div>
 
-            @if($toastMessage)
-                <div class="inline-flex items-center gap-1.5 text-emerald-700 font-bold text-[11px] animate-fade-in">
+            @if($errorMessage)
+                <div role="alert" class="inline-flex items-center gap-1.5 text-rose-700 font-bold text-[11px]">
+                    <span>⚠️</span>
+                    <span>{{ $errorMessage }}</span>
+                </div>
+            @elseif($toastMessage)
+                <div role="status" class="inline-flex items-center gap-1.5 text-emerald-700 font-bold text-[11px] animate-fade-in">
                     <span>✓</span>
                     <span>{{ $toastMessage }}</span>
                 </div>
@@ -197,13 +205,14 @@
                 @php
                     $currentStatus = $kehadiran[$s->id]['status'] ?? 'belum_diabsen';
                     $currentKet = $kehadiran[$s->id]['keterangan'] ?? '';
+                    $approvalStatus = $kehadiran[$s->id]['approval_status'] ?? null;
                 @endphp
                 <div wire:key="absensi-siswa-{{ $s->id }}" class="p-4 sm:px-6 hover:bg-slate-50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $currentStatus === 'alpa' ? 'bg-rose-50/30' : '' }}">
                     
                     <!-- Student Info -->
                     <div class="flex items-center gap-3 min-w-0 lg:w-1/3">
                         <div class="w-10 h-10 rounded-xl {{ $s->jenis_kelamin === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700' }} flex items-center justify-center font-bold text-xs flex-shrink-0">
-                            {{ strtoupper(substr($s->nama_lengkap, 0, 1)) }}
+                            {{ mb_strtoupper(mb_substr($s->nama_lengkap, 0, 1)) }}
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
@@ -231,7 +240,7 @@
                                 wire:click="setStatus({{ $s->id }}, 'hadir')"
                                 wire:loading.attr="disabled"
                                 wire:target="setStatus"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'hadir' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
+                                class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'hadir' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>✓</span>
                             <span>Hadir</span>
                         </button>
@@ -241,7 +250,7 @@
                                 wire:click="setStatus({{ $s->id }}, 'izin')"
                                 wire:loading.attr="disabled"
                                 wire:target="setStatus"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'izin' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
+                                class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'izin' ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>ℹ️</span>
                             <span>Izin</span>
                         </button>
@@ -251,7 +260,7 @@
                                 wire:click="setStatus({{ $s->id }}, 'sakit')"
                                 wire:loading.attr="disabled"
                                 wire:target="setStatus"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'sakit' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
+                                class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'sakit' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>🩺</span>
                             <span>Sakit</span>
                         </button>
@@ -261,26 +270,47 @@
                                 wire:click="setStatus({{ $s->id }}, 'alpa')"
                                 wire:loading.attr="disabled"
                                 wire:target="setStatus"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'alpa' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
+                                class="min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer {{ $currentStatus === 'alpa' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600' }}">
                             <span>⚠️</span>
                             <span>Alpha</span>
                         </button>
                     </div>
 
-                    <!-- Keterangan Input with Blur auto-save -->
-                    <div class="w-full lg:w-1/3">
-                        @if(str_contains(strtolower($currentKet), 'wali') || str_contains($currentKet, '[ai'))
-                            <div class="flex items-center gap-1.5 mb-1 text-[10px] font-bold text-amber-800">
-                                <span class="px-1.5 py-0.2 rounded bg-amber-100 border border-amber-200">Surat Wali Santri</span>
-                                <span class="text-slate-400 text-[9px]">Tercatat Otomatis</span>
+                    <!-- Keterangan Input with Blur auto-save & Leave Approval Controls -->
+                    <div class="w-full lg:w-1/3 space-y-1.5">
+                        @if($approvalStatus === 'pending')
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                                <span>⏳ Surat Izin Wali (Menunggu Persetujuan)</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button"
+                                            wire:click="approveIzin({{ $s->id }})"
+                                            class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+                                        Setujui
+                                    </button>
+                                    <button type="button"
+                                            wire:click="rejectIzin({{ $s->id }}, 'Pengajuan izin ditolak wali kelas')"
+                                            class="px-2 py-0.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition">
+                                        Tolak
+                                    </button>
+                                </div>
+                            </div>
+                        @elseif(str_contains(strtolower($currentKet), 'wali') || str_contains($currentKet, '[ai') || in_array($approvalStatus, ['approved', 'rejected'], true))
+                            <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                                @if($approvalStatus === 'rejected')
+                                    <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">Surat Wali Ditolak</span>
+                                @else
+                                    <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200">Surat Wali Disetujui</span>
+                                @endif
                             </div>
                         @endif
-                        <input type="text"
+                        <label for="absensi-ket-{{ $s->id }}" class="sr-only">Catatan kehadiran {{ $s->nama_lengkap }}</label>
+                        <input id="absensi-ket-{{ $s->id }}"
+                               type="text"
                                wire:model="kehadiran.{{ $s->id }}.keterangan"
                                wire:blur="saveKeterangan({{ $s->id }})"
                                wire:keydown.enter="saveKeterangan({{ $s->id }})"
                                placeholder="Catatan / alasan izin / keperluan..."
-                               class="w-full text-xs rounded-xl border {{ (str_contains(strtolower($currentKet), 'wali') || str_contains($currentKet, '[ai')) ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200' }} px-3 py-1.5 focus:ring-2 focus:ring-emerald-500">
+                               class="w-full text-xs rounded-xl border {{ $approvalStatus === 'pending' ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200' }} px-3 py-2 focus:ring-2 focus:ring-emerald-500">
                     </div>
 
                 </div>

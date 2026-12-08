@@ -55,8 +55,8 @@ class RaporSiswa extends Model
     public static function semesterVariants(mixed $raw): array
     {
         return self::normalizeSemester($raw) === '2'
-            ? ['2', 'genap', 'Genap']
-            : ['1', 'ganjil', 'Ganjil'];
+            ? ['2', 'genap', 'Genap', 'Semester 2', 'semester 2']
+            : ['1', 'ganjil', 'Ganjil', 'Semester 1', 'semester 1'];
     }
 
     public function scopePublished($query)
@@ -125,26 +125,22 @@ class RaporSiswa extends Model
         return in_array($this->status, self::PUBLISHED_STATUSES, true);
     }
 
+    public function getSemesterDateRange(): ?array
+    {
+        $this->loadMissing('tahunAjaran');
+        return $this->tahunAjaran?->getSemesterDateRange((string) $this->semester);
+    }
+
     /**
      * Hitung ulang presensi santri dari sumber data tabel absensis secara akurat per semester.
      */
     public function recalculatePresensi(): void
     {
         $absensiQuery = Absensi::where('siswa_id', $this->siswa_id);
+        $range = $this->getSemesterDateRange();
 
-        if ($this->tahunAjaran && $this->tahunAjaran->tanggal_mulai && $this->tahunAjaran->tanggal_selesai) {
-            $start = $this->tahunAjaran->tanggal_mulai->copy()->startOfDay();
-            $end = $this->tahunAjaran->tanggal_selesai->copy()->endOfDay();
-
-            // Tentukan batas tengah semester berdasarkan kalender tahun ajaran aktual
-            $midPoint = $start->copy()->addDays((int) floor($start->diffInDays($end) / 2));
-            $sem = self::normalizeSemester($this->semester);
-
-            if ($sem === '1') {
-                $absensiQuery->whereBetween('tanggal', [$start->toDateString(), $midPoint->toDateString()]);
-            } else {
-                $absensiQuery->whereBetween('tanggal', [$midPoint->copy()->addDay()->toDateString(), $end->toDateString()]);
-            }
+        if ($range !== null) {
+            $absensiQuery->whereBetween('tanggal', [$range['start_date'], $range['end_date']]);
         } else {
             $siswaKelasId = SiswaKelas::where('siswa_id', $this->siswa_id)
                 ->where('kelas_id', $this->kelas_id)
@@ -153,10 +149,7 @@ class RaporSiswa extends Model
                 ->value('id');
 
             if ($siswaKelasId) {
-                $absensiQuery->where(function ($q) use ($siswaKelasId) {
-                    $q->where('siswa_kelas_id', $siswaKelasId)
-                      ->orWhereNull('siswa_kelas_id');
-                });
+                $absensiQuery->where('siswa_kelas_id', $siswaKelasId);
             } else {
                 $absensiQuery->whereNull('siswa_kelas_id');
             }
@@ -259,19 +252,12 @@ class RaporSiswa extends Model
             ->get();
 
         foreach ($publishedRapors as $rapor) {
-            $ta = $rapor->tahunAjaran;
-            if (!$ta || !$ta->tanggal_mulai || !$ta->tanggal_selesai) {
+            $range = $rapor->tahunAjaran?->getSemesterDateRange((string) $rapor->semester);
+            if ($range === null) {
                 continue;
             }
-            $start = $ta->tanggal_mulai->copy()->startOfDay();
-            $end = $ta->tanggal_selesai->copy()->endOfDay();
-            $midPoint = $start->copy()->addDays((int) floor($start->diffInDays($end) / 2));
-            $sem = self::normalizeSemester($rapor->semester);
 
-            $rangeStart = $sem === '1' ? $start->toDateString() : $midPoint->copy()->addDay()->toDateString();
-            $rangeEnd = $sem === '1' ? $midPoint->toDateString() : $end->toDateString();
-
-            if ($tanggal >= $rangeStart && $tanggal <= $rangeEnd) {
+            if ($tanggal >= $range['start_date'] && $tanggal <= $range['end_date']) {
                 return true;
             }
         }

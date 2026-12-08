@@ -1,0 +1,57 @@
+# MATRIKS UJI FUNGSIONAL LENGKAP (33 FITUR & 28 SKENARIO)
+**Sumber Acuan:** Bagian G (`F-01..F-33`) & Bagian H (`TC-01..TC-28`) Laporan Audit Mentor  
+**Lingkungan Eksekusi:** MySQL 8.4 Terisolasi (`sistem_informasi_tkit_testing`, 419 PHPUnit tests) & Headless Chromium 1248 (`http://127.0.0.1:8012`, 40 alur E2E)
+
+---
+
+## 1. Inventarisasi 33 Fitur (`F-01` s.d. `F-33`)
+
+> *Catatan ketidakkonsistenan dokumen sumber asli:* Ringkasan Sec A menyebut `30 Blocked, 2 Partial, 1 Placeholder`, sedangkan tabel Sec G mencantumkan `29 Blocked, 3 Partial, 1 Placeholder` (keduanya berjumlah `33` fitur). Matriks di bawah merujuk pada `F-01..F-33` aktual pasca remediasi.
+
+| ID | Fitur | Status Awal Mentor (Sec G) | Target Route / Komponen | Pengujian Otomatis / E2E | Status Pasca Remediasi | Catatan Kejujuran Lingkungan |
+|---|---|---|---|---|---|---|
+| **F-01** | Login & Rate Limiter | `ENV BLOCKED` | `/login`, `/demo-login/{role}` (`Auth\Login`, `AuthAction`) | `AuthAndEmailSecurityFinalTest`, Chromium E2E Guest | `FIXED AND VERIFIED` | Demo mode diblokir `404` saat `APP_ENV=production` / DB produksi |
+| **F-02** | Registrasi Wali Murid & `SiswaInvite` | `PARTIAL` | `/register`, `/wali-management`, `/siswa/{siswa}` | `MentorAuditRemediationTest::test_bug05`, Chromium E2E | `FIXED AND VERIFIED` | Mendukung mandiri tanpa kode maupun undangan + revoke UI |
+| **F-03** | Aktivasi Undangan Akun Guru | `ENV BLOCKED` | `/undangan-guru/{token}` (`AcceptGuruInvitation`) | `TeacherManagementCompleteSystemTest` | `ALREADY FIXED AND VERIFIED` | Token SHA-256 sekali pakai |
+| **F-04** | Lupa & Reset Password | `ENV BLOCKED` | `/forgot-password`, `/reset-password/{token}` | `AuthAndEmailSecurityFinalTest` | `FIXED AND VERIFIED` | Dispatch email diuji di `MAIL_MAILER=array`; stub OTP yatim dihapus |
+| **F-05** | Verifikasi Email & Ubah Email | `ENV BLOCKED` | `/verify-email/*`, `/profile/email/*` | `AuthAndEmailSecurityFinalTest` | `ALREADY FIXED AND VERIFIED` | Signed URL + auto-link wali |
+| **F-06** | Manajemen Profil & Ubah Password | `ENV BLOCKED` | `/profile`, `/change-password` | `PasswordVisibilityEyeToggleTest`, `Audit34FindingsRemediationTest` | `FIXED AND VERIFIED` | Password logic dikonsolidasikan di `AuthAction` |
+| **F-07** | Dashboard Admin & Guru | `ENV BLOCKED` | `/dashboard` (`AdminDashboard`) | `MentorAuditRemediationTest`, Chromium E2E Admin/Guru | `FIXED AND VERIFIED` | Filter published pengumuman + null-safe `tanggal_publish` |
+| **F-08** | Dashboard Portal Wali | `ENV BLOCKED` | `/dashboard` (`WaliDashboard`) | `MentorAuditRemediationTest`, Chromium E2E Wali | `FIXED AND VERIFIED` | Multi-anak selector & null-safe blade |
+| **F-09** | Setup Awal Sekolah | `ENV BLOCKED` | `/setup-sekolah` (`InitialSetup`) | `SecurityRegressionMatrixTest`, Chromium E2E Admin | `FIXED AND VERIFIED` | Route dipindah ke grup `can:admin-only` |
+| **F-10** | Manajemen Guru (CRUD, Arsip, Bulk) | `ENV BLOCKED` | `/gurus*` (`Guru\*`, `GuruManagementService`) | `TeacherManagementCompleteSystemTest` | `FIXED AND VERIFIED` | `can_manage_teachers` keluar dari `$fillable`; batch N+1 diperbaiki |
+| **F-11** | Import & Export Excel Guru + PDF | `ENV BLOCKED` | `/gurus/import`, `/gurus/export`, `/gurus/pdf` | `GuruExcelServiceTest`, `SecurityRegressionMatrixTest` | `FIXED AND VERIFIED` | `downloadPdf` memakai `Gate::authorize('export', Guru::class)` |
+| **F-12** | Riwayat Mengajar Guru | `ENV BLOCKED` | `/gurus/{guru}/riwayat-mengajar` | `TeacherManagementCompleteSystemTest` | `ALREADY FIXED AND VERIFIED` | Paginasi lintas tahun ajaran |
+| **F-13** | Manajemen Tahun Ajaran | `ENV BLOCKED` | `/tahun-ajaran*` | `MasterProductionRemediationTest`, `SemesterRangeHelperTest` | `FIXED AND VERIFIED` | Validasi berpasangan tanggal & memoization cache |
+| **F-14** | Manajemen Kelas / Rombel | `ENV BLOCKED` | `/kelas*`, `/kelas-promosi` | `MentorAuditRemediationTest`, Chromium E2E | `FIXED AND VERIFIED` | `{kelas}` routing + tingkat kanonik + Promosi massal |
+| **F-15** | Manajemen Santri & Import Excel | `ENV BLOCKED` | `/siswa*`, `/siswa/import` | `SiswaExcelServiceTest`, `Audit34FindingsRemediationTest` | `FIXED AND VERIFIED` | Auto-link `email_wali` pada tambah/edit manual & mime `png,webp` |
+| **F-16** | Pelajaran & Kegiatan Belajar TK | `ENV BLOCKED` | `/kegiatan*`, `/kategori-kegiatan` | `TkitAkademikDanPenilaianFinalTest`, `MentorAuditRemediationTest` | `FIXED AND VERIFIED` | `KegiatanPolicy` cek `isAccountActive()`; ditambah CRUD Kategori |
+| **F-17** | Penilaian Capaian & Riwayat | `ENV BLOCKED` | `/penilaian*` | `MentorAuditRemediationTest`, `TkitAkademikDanPenilaianFinalTest` | `FIXED AND VERIFIED` | BUG-07 tanggal aman + scope kelas kegiatan + `(int)` cast |
+| **F-18** | Rekapitulasi Nilai Semester | `ENV BLOCKED` | `/rekap-nilai` (`RekapNilai\Index`) | Chromium E2E `320px`/`390px` + `TkitAkademikDanPenilaianFinalTest` | `FIXED AND VERIFIED` | Sticky mobile `<sm` aman + tooltip touch-friendly |
+| **F-19** | Rapor Digital (Draft, Batch, Snapshot, Cetak) | `ENV BLOCKED` | `/rapor*` (`ReportService`, `RaporAction`) | `MentorAuditRemediationTest::test_bug06...`, `ReportServiceTest` | `FIXED AND VERIFIED` | Batch generate/publish + proteksi mutasi rapor terpublikasi |
+| **F-20** | Koreksi Presensi via Rapor | `ENV BLOCKED` | `/rapor/{rapor}/koreksi-presensi` | `RaporEditAndKoreksiPresensiFinalTest` | `FIXED AND VERIFIED` | `ReportService` & `RaporAction` sinkron, versi naik, snapshot terupdate |
+| **F-21** | Observasi Perkembangan Santri | `ENV BLOCKED` | `/perkembangan*` (`PerkembanganService`) | `MentorAuditRemediationTest`, Chromium E2E `/perkembangan/{id}` | `FIXED AND VERIFIED` | `Perkembangan\Show` aktif + pengisian konsisten `siswa_kelas_id` |
+| **F-22** | Absensi Harian & Lock Rapor | `ENV BLOCKED` | `/absensi*` (`AttendanceService`) | `AttendanceServiceTest`, `LivewireAndAiTest` | `FIXED AND VERIFIED` | Lock rapor terpublikasi seragam di semua jalur Guru/Admin |
+| **F-23** | Pengumuman Sekolah & Lampiran | `ENV BLOCKED` | `/pengumuman*` (`PengumumanService`) | `MentorAuditRemediationTest`, `MasterProductionRemediationTest` | `FIXED AND VERIFIED` | `tanggal_publish` nullable, cleanup `afterCommit`, target wali terverifikasi |
+| **F-24** | Laporan Administrasi & Cetak | `ENV BLOCKED` | `/laporan*` (`LaporanAction`) | `SecurityRegressionMatrixTest`, `MentorAuditRemediationTest` | `FIXED AND VERIFIED` | Guard 403 di baris 1, `preview` vs `print_request` terpisah |
+| **F-25** | AI Asisten Guru (Catatan, Pengumuman, FAQ) | `ENV BLOCKED` | `/ai-asisten*` (`GeminiAiService`) | `GeminiAiServiceTest`, `LivewireAndAiTest` | `FIXED AND VERIFIED` | Diuji penuh via Offline Pedagogical Engine; live Gemini tergantung API Key `.env` |
+| **F-26** | Portal Wali (Anak, Absensi, Perkembangan, Jadwal, Pengumuman) | `ENV BLOCKED` | `/wali/{anak,absensi,perkembangan,jadwal,pengumuman}` | Chromium E2E Wali, `ModularRoutingRefactoringTest` | `FIXED AND VERIFIED` | Hanya data anak berstatus pivot `terverifikasi` |
+| **F-27** | Portal Wali: Rapor Digital & Cetak | `ENV BLOCKED` | `/wali/rapor*` (`WaliMuridAction`) | `SecurityRegressionMatrixTest`, `TkitAkademikDanPenilaianFinalTest` | `ALREADY FIXED AND VERIFIED` | Hanya rapor `isPublished()` anak terverifikasi |
+| **F-28** | Portal Wali: Surat Izin AI & Approval | `ENV BLOCKED` | `/wali/surat-izin`, `/wali/kirim-izin` | `MentorAuditRemediationTest::test_pb02_pb03_and_pb04...` | `FIXED AND VERIFIED` | Ditambah workflow `pending/approved/rejected` di `SuratIzinService` |
+| **F-29** | Sistem Notifikasi Header & Inbox | `PARTIAL` | `/notifikasi/*`, `/wali/notifikasi` | `MentorAuditRemediationTest::test_bug01...`, Chromium E2E | `FIXED AND VERIFIED` | `ownedBy($user)` + cache per user ID + perbaikan CSS `#notifDropdown` |
+| **F-30** | Health Check Internal | `ENV BLOCKED` | `/up`, `/internal/health` (`HealthCheckAction`) | `SystemHealthAndMonitoringTest`, `SecurityRegressionMatrixTest` | `FIXED AND VERIFIED` | Token / Admin aktif wajib; detail internal diminimalkan |
+| **F-31** | Backup, Restore & Migrasi CLI | `ENV BLOCKED` | `app:backup-db`, `app:restore-db` | `Audit34FindingsRemediationTest`, `FinalAudit100CompleteRemediationTest` | `FIXED AND VERIFIED` | `MysqlBinaryResolver`, MariaDB support, fallback `proc_open` nonaktif |
+| **F-32** | Jadwal Agenda Sekolah (CRUD) | `PARTIAL` | `/jadwal` (`Jadwal\Index`), `/wali/jadwal` | `MentorAuditRemediationTest`, Chromium E2E Admin/Guru/Wali | `FIXED AND VERIFIED` | CRUD lengkap + status tayang + sinkronisasi ke portal Wali |
+| **F-33** | Pengaturan Sekolah & Status Mail/SMTP | `PLACEHOLDER` | `/pengaturan-sekolah` (`Settings\Index`) | `MentorAuditRemediationTest`, Chromium E2E Admin | `FIXED AND VERIFIED` | Read-only config aman + `SchoolSetting` + uji handshake TCP/SMTP jujur |
+
+---
+
+## 2. Pemetaan 28 Skenario Functional Testing (`TC-01` s.d. `TC-28`)
+
+| Grup Sec H | Skenario | Pengujian Pembuktian | Status Akhir |
+|---|---|---|---|
+| **TC-01 .. TC-06** (Auth, Invite, Reset/Verify Email, Profile, Password) | **TC-01** Login & rate limit; **TC-02** Register Wali + invite/self-service; **TC-03** Aktivasi Guru token; **TC-04** Reset Password; **TC-05** Verifikasi/Ubah Email; **TC-06** Edit Profil & Password + eye toggle | `AuthAndEmailSecurityFinalTest` (46 tests), `PasswordVisibilityEyeToggleTest` (12 tests), `MentorAuditRemediationTest::test_bug05`, Chromium E2E Guest (`5/5` PASS) | `FIXED AND VERIFIED` *(SMTP live bergantung `.env` produksi)* |
+| **TC-07 .. TC-13** (Dashboard, Setup, Guru, Excel/PDF, TA, Kelas, Siswa) | **TC-07** Dashboard Admin/Guru; **TC-08** Dashboard Wali; **TC-09** Setup Awal Sekolah; **TC-10** Manajemen Guru; **TC-11** Import/Export XLSX & PDF Guru; **TC-12** Tahun Ajaran; **TC-13** Kelas A–D, Promosi & Santri/Import | `TeacherManagementCompleteSystemTest` (36 tests), `GuruExcelServiceTest`, `SiswaExcelServiceTest`, `MentorAuditRemediationTest`, Chromium E2E Admin | `FIXED AND VERIFIED` |
+| **TC-14 .. TC-21** (Kegiatan, Penilaian, Rekap, Rapor, Koreksi, Perkembangan, Absensi, Laporan) | **TC-14** Pelajaran/Kegiatan & Kategori; **TC-15** Input Penilaian & tanggal aman; **TC-16** Rekap Nilai; **TC-17** Generate/Publish Rapor (satuan & massal); **TC-18** Koreksi Presensi Rapor; **TC-19** Observasi Perkembangan + Show; **TC-20** Absensi Harian & Lock Rapor; **TC-21** Laporan preview vs cetak + IDOR 403 | `TkitAkademikDanPenilaianFinalTest` (40 tests), `RaporEditAndKoreksiPresensiFinalTest`, `AttendanceServiceTest`, `ReportServiceTest`, `SecurityRegressionMatrixTest`, Chromium E2E Guru (`10/10` PASS) | `FIXED AND VERIFIED` |
+| **TC-22 .. TC-25** (Pengumuman, Notifikasi, AI Asisten, Surat Izin AI) | **TC-22** Pengumuman draft/publish & null date; **TC-23** Notifikasi header & inbox terisolasi; **TC-24** AI Asisten catatan & pengumuman scoped; **TC-25** Surat Izin AI Wali + approval Guru | `MentorAuditRemediationTest`, `LivewireAndAiTest`, `GeminiAiServiceTest`, Chromium E2E (`40/40` PASS) | `FIXED AND VERIFIED` *(Live Gemini API key diuji via fallback; aktif dengan API key `.env`)* |
+| **TC-26 .. TC-28** (Health Check, Backup/Restore/Audit, Jadwal/Settings/Scheduler) | **TC-26** `/up` & `/internal/health`; **TC-27** Backup/Restore & AuditLog monitor; **TC-28** Scheduler CLI (`schedule:list`), `Jadwal` CRUD & `Settings\Index` F-33 | `SystemHealthAndMonitoringTest` (15 tests), `DatabaseMigrationZeroDataLossTest` (6 tests), `MentorAuditRemediationTest`, Chromium E2E Admin | `FIXED AND VERIFIED` |

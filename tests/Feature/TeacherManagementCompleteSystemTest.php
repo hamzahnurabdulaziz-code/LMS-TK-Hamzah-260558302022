@@ -73,6 +73,11 @@ class TeacherManagementCompleteSystemTest extends TestCase
             'email_verified_at' => now(),
         ], $userOverrides));
 
+        $canManage = array_key_exists('can_manage_teachers', $guruOverrides)
+            ? (bool) $guruOverrides['can_manage_teachers']
+            : false;
+        unset($guruOverrides['can_manage_teachers']);
+
         $guru = Guru::create(array_merge([
             'user_id' => $user->id,
             'nip' => $guruOverrides['nip'] ?? null,
@@ -86,6 +91,10 @@ class TeacherManagementCompleteSystemTest extends TestCase
             'status' => 'aktif',
             'is_active' => true,
         ], $guruOverrides));
+
+        if ($canManage) {
+            $guru->forceFill(['can_manage_teachers' => true])->save();
+        }
 
         return [$user, $guru];
     }

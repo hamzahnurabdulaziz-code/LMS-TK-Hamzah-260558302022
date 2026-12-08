@@ -3,13 +3,13 @@
 namespace App\Livewire;
 
 use App\Models\AuditLog;
-use App\Models\Guru;
-use App\Models\Notifikasi;
+use App\Models\Kelas;
 use App\Models\Pengumuman;
 use App\Models\PerkembanganSiswa;
 use App\Models\Siswa;
 use App\Models\User;
 use App\Services\GeminiAiService;
+use App\Services\PerkembanganService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -125,7 +125,11 @@ class AiAsistenRealtime extends Component
 
     public function setTab(string $tab): void
     {
-        $this->activeTab = $tab;
+        if ($tab === 'pengaturan' && !Auth::user()?->isAdmin()) {
+            abort(403, 'Hanya Administrator yang berwenang mengelola pengaturan API Key.');
+        }
+
+        $this->activeTab = in_array($tab, ['rapikan', 'pengumuman', 'faq', 'pengaturan'], true) ? $tab : 'rapikan';
         $this->successAlert = '';
         $this->errorMessage = '';
     }
@@ -179,12 +183,13 @@ class AiAsistenRealtime extends Component
 
             /** @var GeminiAiService $service */
             $service = app(GeminiAiService::class);
+            $customKey = Auth::user()?->isAdmin() ? $this->custom_api_key : null;
             $result = $service->rapikanCatatan(
-                $siswa->nama_lengkap,
+                $siswa->nama_panggilan ?: $siswa->nama_lengkap,
                 $this->aspek,
                 $this->catatan_kasar,
                 $this->tone,
-                $this->custom_api_key
+                $customKey
             );
 
             if (($result['status'] ?? '') === 'success') {
@@ -226,35 +231,13 @@ class AiAsistenRealtime extends Component
 
         /** @var User|null $user */
         $user = Auth::user();
-        PerkembanganSiswa::authorizeClassAccess($user, $siswa);
-
-        $guruId = $user?->guru?->id ?? $siswa->kelasModel?->wali_kelas_id;
-
-        $actorUserId = Auth::id() ?? User::where('role', 'admin')->value('id');
-
-        $perkembangan = PerkembanganSiswa::create([
-            'siswa_id' => $siswa->id,
-            'guru_id' => $guruId,
+        $perkembangan = app(PerkembanganService::class)->recordObservation($siswa, [
             'tanggal' => now()->toDateString(),
             'aspek_perkembangan' => $this->aspek,
             'catatan' => $this->outCatatan,
             'rekomendasi' => $this->outRekomendasi,
             'status_bagikan' => 'sudah_dibagikan',
-        ]);
-
-        if ($siswa->walis->isNotEmpty()) {
-            foreach ($siswa->walis as $wali) {
-                Notifikasi::create([
-                    'user_id' => $wali->user_id ?? $actorUserId,
-                    'wali_murid_id' => $wali->id,
-                    'judul' => "Observasi Baru: Ananda {$siswa->nama_lengkap}",
-                    'isi' => "Ustadz/ah telah menambahkan catatan perkembangan aspek {$this->aspek} untuk {$siswa->nama_lengkap}. Silakan lihat di portal Perkembangan Anak.",
-                    'tipe' => 'perkembangan',
-                    'link_url' => route('wali.perkembangan', ['id' => $siswa->id]),
-                    'dibaca_pada' => null,
-                ]);
-            }
-        }
+        ], $user);
 
         $this->recentGenerations[] = [
             'id' => $perkembangan->id,
@@ -298,12 +281,13 @@ class AiAsistenRealtime extends Component
         try {
             /** @var GeminiAiService $service */
             $service = app(GeminiAiService::class);
+            $customKey = Auth::user()?->isAdmin() ? $this->custom_api_key : null;
             $result = $service->susunPengumuman(
                 $this->pengumumanKategori,
                 $this->pengumumanTopik,
                 $this->pengumumanDetail,
                 $this->pengumumanTarget,
-                $this->custom_api_key
+                $customKey
             );
 
             if (($result['status'] ?? '') === 'success') {
@@ -392,7 +376,8 @@ class AiAsistenRealtime extends Component
         try {
             /** @var GeminiAiService $service */
             $service = app(GeminiAiService::class);
-            $result = $service->tanyaFaqSekolah($this->pertanyaanFaq, $this->custom_api_key);
+            $customKey = Auth::user()?->isAdmin() ? $this->custom_api_key : null;
+            $result = $service->tanyaFaqSekolah($this->pertanyaanFaq, $customKey);
 
             $this->jawabanFaq = $result['jawaban'] ?? '';
             $this->faqSource = $result['source'] ?? 'faq-engine';
@@ -411,10 +396,15 @@ class AiAsistenRealtime extends Component
     }
 
     // -------------------------------------------------------------
-    // FUNGSI TAB 4: UJI KONEKSI & PENGATURAN API KEY
+    // FUNGSI TAB 4: UJI KONEKSI & PENGATURAN API KEY (ADMIN ONLY)
     // -------------------------------------------------------------
     public function testConnection(): void
     {
+        $user = Auth::user();
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Hanya Administrator yang berwenang menguji atau mengubah konfigurasi API Key.');
+        }
+
         /** @var GeminiAiService $service */
         $service = app(GeminiAiService::class);
         $this->connectionResult = $service->testConnection($this->custom_api_key);
@@ -433,6 +423,11 @@ class AiAsistenRealtime extends Component
 
     public function saveApiKeyToSession(): void
     {
+        $user = Auth::user();
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Hanya Administrator yang berwenang menyimpan konfigurasi API Key.');
+        }
+
         if (empty(trim($this->custom_api_key))) {
             session()->forget('gemini_api_key');
             $this->successAlert = 'API Key sesi telah dikosongkan. Sistem akan menggunakan konfigurasi environment default atau mesin offline pedagogis.';
@@ -446,13 +441,18 @@ class AiAsistenRealtime extends Component
 
     public function render()
     {
-        $siswas = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
+        $user = Auth::user();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+        $siswaQuery = Siswa::select(['id', 'nama_lengkap', 'nis', 'kelas_id'])
             ->with('kelasModel:id,nama_kelas')
-            ->orderBy('nama_lengkap')
-            ->get();
+            ->orderBy('nama_lengkap');
+        if ($allowedKelasIds !== null) {
+            $siswaQuery->whereIn('kelas_id', empty($allowedKelasIds) ? [-1] : $allowedKelasIds);
+        }
+        $siswas = $siswaQuery->get();
         $aspekList = PerkembanganSiswa::ASPEK_LIST;
 
-        $hasGemini = !empty(GeminiAiService::getActiveKey($this->custom_api_key));
+        $hasGemini = !empty(GeminiAiService::getActiveKey($user?->isAdmin() ? $this->custom_api_key : null));
 
         return view('livewire.ai-asisten-realtime', [
             'siswas' => $siswas,

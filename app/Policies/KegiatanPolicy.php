@@ -13,7 +13,7 @@ class KegiatanPolicy
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['guru', 'admin']);
+        return $user->isAccountActive() && in_array($user->role, ['guru', 'admin'], true);
     }
 
     /**

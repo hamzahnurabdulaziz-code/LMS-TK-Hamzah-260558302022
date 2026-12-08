@@ -24,7 +24,9 @@ class Anak extends Component
     {
         $user = Auth::user();
         $resolvedWali = $wali ?? $user?->wali;
-        $list = $anakList ?? ($resolvedWali ? $resolvedWali->siswas()->select(['siswas.id'])->get() : collect());
+        $list = $anakList ?? ($resolvedWali
+            ? $resolvedWali->siswas()->select(['siswas.id'])->get()
+            : ($user?->isAdmin() ? Siswa::where('status', 'aktif')->orderBy('nama_lengkap')->limit(30)->get(['id']) : collect()));
 
         $reqId = request('id');
         if ($reqId !== null && $reqId !== '') {
@@ -40,8 +42,11 @@ class Anak extends Component
 
     public function selectAnak(int $id): void
     {
-        $wali = Auth::user()?->wali;
+        $user = Auth::user();
+        $wali = $user?->wali;
         if ($wali && $wali->siswas()->where('siswas.id', $id)->exists()) {
+            $this->selectedAnakId = $id;
+        } elseif ($user?->isAdmin() && Siswa::where('id', $id)->exists()) {
             $this->selectedAnakId = $id;
         }
     }
@@ -73,8 +78,11 @@ class Anak extends Component
 
     public function render()
     {
-        $wali = Auth::user()?->wali;
-        $anakList = $wali ? $wali->siswas()->with(['kelasModel.waliKelas'])->get() : collect();
+        $user = Auth::user();
+        $wali = $user?->wali;
+        $anakList = $wali
+            ? $wali->siswas()->with(['kelasModel.waliKelas'])->get()
+            : ($user?->isAdmin() ? Siswa::where('status', 'aktif')->with(['kelasModel.waliKelas'])->orderBy('nama_lengkap')->limit(30)->get() : collect());
         $pendingLinks = $wali ? $wali->pendingSiswaLinks()->get(['siswas.id']) : collect();
 
         $selectedAnak = $this->selectedAnakId

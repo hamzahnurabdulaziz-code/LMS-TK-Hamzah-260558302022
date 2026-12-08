@@ -49,7 +49,7 @@ class PerkembanganSiswa extends Model
 
     public static function authorizeClassAccess(?User $user, ?Siswa $siswa): void
     {
-        if (!$user || (!$user->isAdmin() && !$user->isGuru())) {
+        if (!$user || !$user->isAccountActive() || (!$user->isAdmin() && !$user->isGuru())) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -57,7 +57,7 @@ class PerkembanganSiswa extends Model
             return;
         }
 
-        if (!$user->guru) {
+        if (!$user->guru || !$user->guru->isActive()) {
             abort(403, 'Akun Anda belum terhubung dengan profil Guru yang aktif.');
         }
 
@@ -70,6 +70,11 @@ class PerkembanganSiswa extends Model
         if ($waliKelasId === null || (int) $waliKelasId !== (int) $user->guru->id) {
             abort(403, 'Anda hanya berwenang mengelola catatan perkembangan santri pada kelas yang Anda ampu.');
         }
+    }
+
+    public function siswaKelas()
+    {
+        return $this->belongsTo(SiswaKelas::class, 'siswa_kelas_id');
     }
 
     protected function casts(): array

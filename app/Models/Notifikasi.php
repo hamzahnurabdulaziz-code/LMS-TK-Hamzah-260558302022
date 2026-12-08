@@ -49,6 +49,52 @@ class Notifikasi extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn (Notifikasi $notif) => static::flushForNotification($notif));
+        static::deleted(fn (Notifikasi $notif) => static::flushForNotification($notif));
+    }
+
+    public static function headerCacheKeyForUser(int $userId): string
+    {
+        return 'header_notif_u_' . $userId;
+    }
+
+    public static function flushUserHeaderCache(?int $userId): void
+    {
+        if (!$userId) {
+            return;
+        }
+        try {
+            \Illuminate\Support\Facades\Cache::forget(static::headerCacheKeyForUser($userId));
+        } catch (\Throwable) {
+            // Ignore cache driver exceptions
+        }
+    }
+
+    public static function flushForNotification(self $notif): void
+    {
+        if ($notif->user_id) {
+            static::flushUserHeaderCache((int) $notif->user_id);
+        }
+        if ($notif->wali_murid_id) {
+            $waliUserId = $notif->relationLoaded('wali')
+                ? $notif->wali?->user_id
+                : Wali::where('id', $notif->wali_murid_id)->value('user_id');
+            if ($waliUserId) {
+                static::flushUserHeaderCache((int) $waliUserId);
+            }
+        }
+        if ($notif->guru_id) {
+            $guruUserId = $notif->relationLoaded('guru')
+                ? $notif->guru?->user_id
+                : Guru::where('id', $notif->guru_id)->value('user_id');
+            if ($guruUserId) {
+                static::flushUserHeaderCache((int) $guruUserId);
+            }
+        }
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

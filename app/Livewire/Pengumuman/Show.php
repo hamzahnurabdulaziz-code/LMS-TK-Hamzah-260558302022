@@ -34,9 +34,13 @@ class Show extends Component
 
         $judul = $this->pengumuman->judul;
         $id = $this->pengumuman->id;
-        $this->pengumuman->delete();
+        $oldLampiran = $this->pengumuman->lampiran;
 
-        AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
+        \Illuminate\Support\Facades\DB::transaction(function () use ($service, $judul, $id, $oldLampiran) {
+            $this->pengumuman->delete();
+            AuditLog::log('delete', 'pengumumans', $id, "Menghapus pengumuman: {$judul}");
+            $service->deleteAttachmentAfterCommit($oldLampiran, $id);
+        });
 
         session()->flash('success', "Pengumuman \"{$judul}\" berhasil dihapus.");
         return redirect()->route('pengumuman.index');

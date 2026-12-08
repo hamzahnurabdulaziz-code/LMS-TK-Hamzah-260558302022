@@ -68,10 +68,6 @@ class HealthCheckAction
 
     protected function isAuthorized(Request $request): bool
     {
-        if (auth()->check() && auth()->user()->role === 'admin') {
-            return true;
-        }
-
         $configuredToken = (string) config('services.monitoring.token', '');
         $providedHeader = $request->header('X-Monitoring-Secret');
 
@@ -79,7 +75,11 @@ class HealthCheckAction
             return true;
         }
 
-        if (app()->environment('testing')) {
+        if (auth()->check()) {
+            return auth()->user()->role === 'admin' && auth()->user()->isAccountActive();
+        }
+
+        if (app()->environment('testing') && $configuredToken === '') {
             return true;
         }
 
@@ -93,9 +93,6 @@ class HealthCheckAction
             'critical' => true,
             'status' => 'HEALTHY',
             'environment' => app()->environment(),
-            'debug' => config('app.debug'),
-            'version' => app()->version(),
-            'php_version' => PHP_VERSION,
         ];
     }
 
@@ -104,8 +101,6 @@ class HealthCheckAction
         $start = microtime(true);
         try {
             DB::connection()->getPdo();
-            $driver = DB::connection()->getDriverName();
-            $database = DB::connection()->getDatabaseName();
 
             $tables = ['users', 'gurus', 'siswas', 'kelas', 'tahun_ajarans', 'absensis', 'penilaian_siswas', 'rapor_siswas'];
             $missing = [];
@@ -123,9 +118,8 @@ class HealthCheckAction
                     'critical' => true,
                     'status' => 'UNHEALTHY',
                     'latency_ms' => $latency,
-                    'driver' => $driver,
-                    'database' => $database,
-                    'error' => 'Tabel kritis tidak ditemukan: ' . implode(', ', $missing),
+                    'missing_tables_count' => count($missing),
+                    'error' => 'Skema tabel inti belum lengkap.',
                 ];
             }
 
@@ -134,17 +128,15 @@ class HealthCheckAction
                 'critical' => true,
                 'status' => 'HEALTHY',
                 'latency_ms' => $latency,
-                'driver' => $driver,
-                'database' => $database,
                 'verified_tables_count' => count($tables),
             ];
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             return [
                 'name' => 'Database (MySQL)',
                 'critical' => true,
                 'status' => 'UNHEALTHY',
                 'latency_ms' => round((microtime(true) - $start) * 1000, 2),
-                'error' => 'Koneksi basis data gagal: ' . $e->getMessage(),
+                'error' => 'Koneksi basis data tidak dapat diverifikasi.',
             ];
         }
     }
@@ -191,13 +183,12 @@ class HealthCheckAction
                 'driver' => $driver,
                 'error' => 'Cache write/read mismatch',
             ];
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             return [
                 'name' => 'Cache Store',
                 'critical' => false,
                 'status' => 'DEGRADED',
-                'driver' => $driver,
-                'error' => $e->getMessage(),
+                'error' => 'Penyimpanan cache mengalami degradasi.',
             ];
         }
     }
@@ -223,11 +214,11 @@ class HealthCheckAction
                 if (!$exists) {
                     $status = 'UNHEALTHY';
                 }
-            } catch (Throwable $e) {
+            } catch (Throwable) {
                 $details[$d] = [
                     'writable' => false,
                     'status' => 'UNHEALTHY',
-                    'error' => $e->getMessage(),
+                    'error' => 'Disk penyimpanan tidak dapat ditulis.',
                 ];
                 $status = 'UNHEALTHY';
             }
@@ -273,7 +264,7 @@ class HealthCheckAction
             'critical' => false,
             'status' => $isConfigured ? 'HEALTHY' : 'DEGRADED',
             'mailer' => $mailer,
-            'from_address' => $fromAddress,
+            'is_configured' => $isConfigured,
         ];
     }
 

@@ -12,11 +12,31 @@ use App\Models\User;
 use App\Models\AuditLog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Builder;
 
 class PengumumanService
 {
+    /**
+     * Hapus berkas lampiran lama setelah transaksi database berhasil commit.
+     */
+    public function deleteAttachmentAfterCommit(?string $path, ?int $excludePengumumanId = null): void
+    {
+        if (empty($path) || Str::startsWith($path, ['http://', 'https://'])) {
+            return;
+        }
+
+        DB::afterCommit(static function () use ($path, $excludePengumumanId): void {
+            $stillReferenced = Pengumuman::where('lampiran', $path)
+                ->when($excludePengumumanId, static fn ($q) => $q->where('id', '!=', $excludePengumumanId))
+                ->exists();
+
+            if (!$stillReferenced && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        });
+    }
     /**
      * Dapatkan daftar kelas yang berhak dikelola oleh pengguna saat ini.
      */
@@ -266,11 +286,14 @@ class PengumumanService
             $pengumuman->update([
                 'status' => 'published',
                 'is_active' => true,
+                'tanggal_publish' => $pengumuman->tanggal_publish
+                    ? $pengumuman->tanggal_publish->toDateString()
+                    : now()->toDateString(),
             ]);
 
             AuditLog::log('update', 'pengumumans', $pengumuman->id, "Mempublikasikan pengumuman: {$pengumuman->judul}");
 
-            // Identifikasi sasaran wali murid
+            // Identifikasi sasaran wali murid terverifikasi
             $target = $pengumuman->target ?? 'Semua';
             $hasSpecificClass = !empty($pengumuman->kelas_id) || $pengumuman->kelasTargets()->exists();
 
@@ -292,13 +315,17 @@ class PengumumanService
 
                 $waliIds = DB::table('siswa_wali_murid')
                              ->whereIn('siswa_id', $siswaIds)
+                             ->where('status', 'terverifikasi')
                              ->pluck('wali_murid_id')
                              ->unique();
 
                 $waliQuery = Wali::whereIn('id', $waliIds);
             } elseif (!$hasSpecificClass && in_array($target, ['Semua', 'Wali Murid'])) {
-                // Semua wali murid (diproses per batch via chunkById agar hemat memori)
-                $waliQuery = Wali::query();
+                // Hanya wali murid yang terverifikasi atau memiliki relasi santri terverifikasi
+                $waliQuery = Wali::query()->where(function ($q) {
+                    $q->where('verification_status', 'terverifikasi')
+                      ->orWhereHas('siswas');
+                });
             } else {
                 // Kumpulkan semua class IDs
                 $classIds = collect([$pengumuman->kelas_id])
@@ -324,13 +351,15 @@ class PengumumanService
             $judulNotif = 'Pengumuman Baru: ' . $pengumuman->judul;
             $isiNotif = Str::limit(strip_tags($pengumuman->isi), 140);
             $linkNotif = route('pengumuman.show', $pengumuman);
+            $notifiedUserIds = [];
 
             $waliQuery->select(['id', 'user_id'])->chunkById(200, function ($walisChunk) use (
                 $pengumuman,
                 $judulNotif,
                 $isiNotif,
                 $linkNotif,
-                $now
+                $now,
+                &$notifiedUserIds
             ) {
                 $existingWaliIds = Notifikasi::where('pengumuman_id', $pengumuman->id)
                     ->whereIn('wali_murid_id', $walisChunk->pluck('id'))
@@ -356,12 +385,19 @@ class PengumumanService
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
+                    if (!empty($wali->user_id)) {
+                        $notifiedUserIds[(int) $wali->user_id] = true;
+                    }
                 }
 
                 if (!empty($rows)) {
                     Notifikasi::insertOrIgnore($rows);
                 }
             });
+
+            foreach (array_keys($notifiedUserIds) as $uid) {
+                Notifikasi::flushUserHeaderCache((int) $uid);
+            }
         });
     }
 
@@ -373,10 +409,14 @@ class PengumumanService
         $user = $user ?? Auth::user();
 
         if ($user && $user->isWaliMurid() && $user->wali) {
-            Notifikasi::where('pengumuman_id', $pengumuman->id)
+            $updated = Notifikasi::where('pengumuman_id', $pengumuman->id)
                       ->where('wali_murid_id', $user->wali->id)
                       ->whereNull('dibaca_pada')
                       ->update(['dibaca_pada' => now()]);
+
+            if ($updated > 0) {
+                Notifikasi::flushUserHeaderCache($user->id);
+            }
         }
     }
 }

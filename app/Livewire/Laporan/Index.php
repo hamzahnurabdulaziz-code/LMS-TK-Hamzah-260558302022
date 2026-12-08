@@ -15,18 +15,29 @@ class Index extends Component
 
     public function render()
     {
-        $totalGuru = Guru::count();
-        $totalSiswa = Siswa::count();
-        $totalPerkembangan = PerkembanganSiswa::count();
-        $totalAbsensi = Absensi::count();
-        $kelasList = Kelas::orderBy('nama_kelas')->get();
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $allowedKelasIds = Kelas::authorizedIdsFor($user);
+
+        $siswaQuery = Siswa::query();
+        $perkembanganQuery = PerkembanganSiswa::query();
+        $absensiQuery = Absensi::query();
+        $kelasQuery = Kelas::orderBy('nama_kelas');
+
+        if ($allowedKelasIds !== null) {
+            $safeIds = empty($allowedKelasIds) ? [-1] : $allowedKelasIds;
+            $siswaQuery->whereIn('kelas_id', $safeIds);
+            $perkembanganQuery->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $safeIds));
+            $absensiQuery->whereHas('siswa', fn ($q) => $q->whereIn('kelas_id', $safeIds));
+            $kelasQuery->whereIn('id', $safeIds);
+        }
 
         return view('livewire.laporan.index', [
-            'totalGuru' => $totalGuru,
-            'totalSiswa' => $totalSiswa,
-            'totalPerkembangan' => $totalPerkembangan,
-            'totalAbsensi' => $totalAbsensi,
-            'kelasList' => $kelasList,
+            'totalGuru' => Guru::count(),
+            'totalSiswa' => $siswaQuery->count(),
+            'totalPerkembangan' => $perkembanganQuery->count(),
+            'totalAbsensi' => $absensiQuery->count(),
+            'kelasList' => $kelasQuery->get(),
+            'canExportGuru' => $user ? $user->can('export', Guru::class) : false,
         ]);
     }
 }

@@ -17,7 +17,6 @@
         @click="show = !show"
         aria-label="Lihat kata sandi"
         :aria-pressed="show ? 'true' : 'false'"
-        :aria-label="show ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'"
         title="Lihat/Sembunyikan kata sandi"
         class="absolute inset-y-0 right-0 pe-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-hidden cursor-pointer"
         tabindex="0"

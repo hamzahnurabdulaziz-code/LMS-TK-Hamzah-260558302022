@@ -3,9 +3,12 @@
 namespace App\Livewire\Rapor;
 
 use App\Models\Kelas;
-use App\Models\TahunAjaran;
-use App\Models\Siswa;
 use App\Models\RaporSiswa;
+use App\Models\Siswa;
+use App\Models\TahunAjaran;
+use App\Services\ReportService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 class Index extends Component
@@ -27,6 +30,68 @@ class Index extends Component
         }
         $firstKelas = $kelasQuery->first();
         $this->kelasId = (string) ($firstKelas?->id ?? '');
+    }
+
+    public function generateBatchKelas(): void
+    {
+        $user = Auth::user();
+        abort_unless($user !== null, 403);
+        Gate::authorize('create', RaporSiswa::class);
+
+        if (empty($this->kelasId) || empty($this->tahunAjaranId)) {
+            session()->flash('error', 'Pilih Rombel Kelas dan Tahun Ajaran terlebih dahulu.');
+            return;
+        }
+
+        $result = app(ReportService::class)->batchGenerateDraftsForKelas(
+            (int) $this->kelasId,
+            (int) $this->tahunAjaranId,
+            $this->semester,
+            $user
+        );
+
+        $msg = "Generate draf rapor kelas selesai: {$result['created']} draf baru dibuat, {$result['existing']} rapor sudah tersedia.";
+        if (!empty($result['incomplete_students'])) {
+            $sample = implode(', ', array_slice($result['incomplete_students'], 0, 3));
+            $msg .= ' Catatan: ' . count($result['incomplete_students'])
+                . " santri masih memiliki kegiatan aktif yang belum dinilai final ({$sample}).";
+        }
+
+        session()->flash('success', $msg);
+    }
+
+    public function publishBatchKelas(): void
+    {
+        $user = Auth::user();
+        abort_unless($user !== null, 403);
+
+        if (empty($this->kelasId) || empty($this->tahunAjaranId)) {
+            session()->flash('error', 'Pilih Rombel Kelas dan Tahun Ajaran terlebih dahulu.');
+            return;
+        }
+
+        $result = app(ReportService::class)->batchPublishForKelas(
+            (int) $this->kelasId,
+            (int) $this->tahunAjaranId,
+            $this->semester,
+            $user
+        );
+
+        if ($result['published'] === 0 && !empty($result['skipped_incomplete'])) {
+            session()->flash(
+                'error',
+                'Belum ada draf rapor yang diterbitkan karena nilai final kegiatan aktif belum lengkap untuk: '
+                . implode(', ', array_slice($result['skipped_incomplete'], 0, 5))
+            );
+            return;
+        }
+
+        $msg = "Berhasil menerbitkan {$result['published']} rapor santri secara resmi.";
+        if (!empty($result['skipped_incomplete'])) {
+            $msg .= ' Dilewati karena nilai belum lengkap: ' . count($result['skipped_incomplete']) . ' santri.';
+        }
+
+        session()->flash('success', $msg);
     }
 
     public function render()

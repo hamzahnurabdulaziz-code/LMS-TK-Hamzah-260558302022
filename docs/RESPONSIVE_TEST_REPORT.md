@@ -17,20 +17,21 @@
 
 ---
 
-## 2. Hasil Pengukuran Multi-Viewport Terobservasi (`31 / 31` Bebas Overflow)
+## 2. Hasil Pengukuran Multi-Viewport Terobservasi (`33 / 33` Bebas Overflow)
 
 | Peran / Halaman Diuji | `320px` | `360px` | `390px` | `768px` | `1024px` | `1366px` | `1920px` | Status |
 |---|---|---|---|---|---|---|---|---|
-| **Guest `/login` & Tab/Eye Toggle** | `0 overflow` | Diuji | Diuji | Diuji | Diuji | `PASS` | Diuji | `PASS` |
+| **Guest `/login` & Tab/Eye Toggle** | `0 overflow` | — | — | — | — | `PASS` (E2E) | — | `PASS` |
 | **Guest `/register`** | — | `0 overflow` | — | — | — | — | — | `PASS` |
 | **Admin `/dashboard` + Hamburger Drawer** | `0 overflow` (drawer buka) | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `PASS` |
 | **Admin `/siswa`** | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `PASS` |
 | **Admin `/jadwal` (CRUD & Modal)** | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `0 overflow` | `PASS` |
-| **Guru `/rekap-nilai` (Tabel Matriks)** | `scrollWidth=320`, `colOverlap=false` | Diuji via suite | `scrollWidth=390`, `colOverlap=false` | Diuji | Diuji | `PASS` | Diuji | `PASS` |
+| **Guru `/rekap-nilai` (Tabel Matriks)** | `scrollWidth=320`, `colOverlap=false` | — | `scrollWidth=390`, `colOverlap=false` | — | — | `PASS` (E2E) | — | `PASS` |
+| **Guru Delegasi `/gurus`** | — | `0 overflow` | — | — | — | `PASS` (E2E) | — | `PASS` |
 | **Wali Portal (8 halaman `/wali/*`)** | — | — | `8/8` `0 overflow` | — | — | — | — | `PASS` |
 
-**Ringkasan Agregat Chromium (`40 / 40 PASS`):**
-- `totalFlows`: `40`, `passedFlows`: `40`, `failedFlows`: `[]`
-- `viewportChecks`: `31`, `viewportOverflows`: `[]`, `pageErrors`: `[]`, `unexpectedHttpErrors`: `[]`
+**Ringkasan Agregat Chromium (`60 / 60 PASS`):**
+- `totalFlows`: `60` *(Guest, Admin, Guru, Guru Delegasi `can_manage_teachers`, Wali Murid)*, `passedFlows`: `60`, `failedFlows`: `[]`
+- `viewportChecks`: `33`, `viewportOverflows`: `[]`, `pageErrors`: `[]`, `unexpectedHttpErrors`: `[]`
 
 *Catatan Atribusi: Peningkatan pola popover viewport-aware, tabel responsif, aksesibilitas `<label>`/`aria`, dan kontrol fokus mengikuti pedoman **Modern Web Guidance**.*

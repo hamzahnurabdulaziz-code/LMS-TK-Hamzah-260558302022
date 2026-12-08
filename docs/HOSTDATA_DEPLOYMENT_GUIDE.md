@@ -1,8 +1,10 @@
 # PANDUAN DEPLOYMENT AMAN HOSTDATA DIRECTADMIN
 **Target Produksi:** `https://lms-tkit.nexora-code.my.id`  
-**Paket Rilis:** `hostdata-update-mentor-final.zip` *(dihitung dari baseline `64fbc24` yang terpasang di HostData)*  
-**Checksum SHA-256 Paket:** `d0839d9dfeb8fcf0808a985e888a1ac7365c817897cd0e9912504aa0d8add45a`  
-**Ukuran & Isi Arsip:** `367.291 bytes` (`147` file runtime + `public/build/*` + `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt`)
+**Paket Rilis:** `hostdata-update-mentor-final.zip` *(dihitung dari baseline `64fbc24` yang terpasang di HostData)*
+
+**Verifikasi Integritas:** Cocokkan SHA-256 `hostdata-update-mentor-final.zip` terhadap `docs/HOSTDATA_DEPLOYMENT_PLAN.md` / berkas `.sha256` rilis final, serta periksa hash seluruh isi ekstrak melalui `HOSTDATA_DEPLOYMENT_MANIFEST.json`.
+
+**Isi Arsip:** Seluruh file runtime berubah/baru (`app/`, `config/`, `database/migrations/`, `resources/`, `routes/`) + `public/build/*` + `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt` + `HOSTDATA_DEPLOYMENT_MANIFEST.json` + `docs/HOSTDATA_DEPLOYMENT_GUIDE.md` + `docs/ROLLBACK_GUIDE.md`.
 
 > **GARANSI PERLINDUNGAN DATA & KONFIGURASI PRODUKSI:**  
 > Paket `hostdata-update-mentor-final.zip` **TIDAK** mengandung `.env`, `APP_KEY`, konfigurasi SMTP, folder `storage/`, dump database, `vendor/`, `node_modules/`, maupun `tests/`. Mengekstrak paket ini pada DirectAdmin **tidak akan menimpa** `.env` maupun berkas upload pengguna di `storage/app/public/`.
@@ -27,14 +29,15 @@
    ```
 3. **Verifikasi SHA-256 & Ekstrak Paket ZIP:**
    - Unggah `hostdata-update-mentor-final.zip` ke direktori root Laravel aplikasi.
-   - Verifikasi checksum:
+   - Verifikasi checksum sebelum mengekstrak:
      ```bash
      sha256sum hostdata-update-mentor-final.zip
-     # Harus cocok: d0839d9dfeb8fcf0808a985e888a1ac7365c817897cd0e9912504aa0d8add45a
+     # Cocokkan tepat terhadap nilai SHA-256 resmi di docs/HOSTDATA_DEPLOYMENT_PLAN.md / laporan rilis
      ```
    - Ekstrak paket ZIP menimpa file runtime yang diperbarui dan aset `public/build/*`.
+   - *(Opsional disarankan)* Verifikasi keutuhan file hasil ekstrak memakai `HOSTDATA_DEPLOYMENT_MANIFEST.json`.
 4. **Hapus File Usang Terverifikasi (Zero Dead Files):**
-   Baca `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt` yang ikut di akar ekstrak dan hapus ke-24 berkas usang tersebut (seluruhnya view/stub yatim yang sudah tergantikan atau ter-redirect):
+   Baca `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt` yang ikut di akar ekstrak dan hapus ke-24 berkas usang tersebut (seluruhnya view/stub yatim yang sudah tergantikan atau ter-redirect), lalu hapus `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt` dan `HOSTDATA_DEPLOYMENT_MANIFEST.json` apabila tidak ingin tersimpan di root web:
    - `app/Livewire/WaliSuratIzinAi.php`
    - `app/Notifications/ResetPasswordOtpNotification.php`
    - `resources/views/absensi/index.blade.php`

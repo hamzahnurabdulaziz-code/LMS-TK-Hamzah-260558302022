@@ -1,6 +1,7 @@
 # RENCANA RILIS PRODUKSI HOSTDATA (DEPLOYMENT PLAN)
-**Paket:** `hostdata-update-mentor-final.zip` (`367.291 bytes`, SHA-256: `d0839d9dfeb8fcf0808a985e888a1ac7365c817897cd0e9912504aa0d8add45a`)  
-**Target Domain:** `https://lms-tkit.nexora-code.my.id` | **Baseline Server:** `64fbc24`
+**Paket:** `hostdata-update-mentor-final.zip` (`382.367 bytes`, SHA-256: `16369ef5aaf33f2bb9eb9cf495b248d5003a4d343f9be87eae963f4d20472717`)
+
+**Target Domain:** `https://lms-tkit.nexora-code.my.id` | **Baseline Server:** `64fbc24` | **Isi:** `152` file (`144` runtime + `4` build assets + `HOSTDATA_DEPLOYMENT_MANIFEST.json` + `HOSTDATA_OBSOLETE_FILES_TO_DELETE.txt` + `HOSTDATA_DEPLOYMENT_GUIDE.md` + `ROLLBACK_GUIDE.md`)
 
 | Fase | Aktivitas | Jendela Waktu Estimasi | Validasi Sukses |
 |---|---|---|---|

@@ -186,6 +186,8 @@ class MentorAuditRemediationTest extends TestCase
 
         // Dashboard dan portal wali tidak crash saat ada draf & draf tidak bocor ke wali
         $this->actingAs($f['guruUserA'])->get(route('dashboard'))->assertStatus(200);
+        $this->actingAs($f['guruUserA'])->get(route('pengumuman.index'))->assertStatus(200)->assertSee('Draf Acara Akhir Tahun');
+        $this->actingAs($waliUser)->get(route('pengumuman.index'))->assertStatus(200)->assertDontSee('Draf Acara Akhir Tahun');
         $this->actingAs($waliUser)->get(route('wali.pengumuman'))->assertStatus(200)->assertDontSee('Draf Acara Akhir Tahun');
 
         // Publikasi via PengumumanService mengisi tanggal_publish & mengirim notifikasi ke penerima yang tepat

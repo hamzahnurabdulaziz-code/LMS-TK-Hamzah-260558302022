@@ -47,6 +47,15 @@ class User extends Authenticatable implements MustVerifyEmail
         'foto_profil',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if (empty($user->role)) {
+                $user->role = 'wali_murid';
+            }
+        });
+    }
+
     protected $hidden = [
         'password',
         'remember_token',

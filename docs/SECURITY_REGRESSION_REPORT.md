@@ -17,7 +17,7 @@
 | **SEC-03A** | Low | Bypass `HealthCheckAction` & eksposur detail diagnostik | Cek `isAccountActive()` admin, wajib `X-Monitoring-Secret` (`hash_equals`) saat token disetel, hilangkan eksposur path/driver internal mentah | `SystemHealthAndMonitoringTest` & `SecurityRegressionMatrixTest` (PASS) |
 | **SEC-03B** | Low | `demoLogin()` hanya andalkan nama DB | Tambah flag eksplisit `config('school.demo_mode')` (`DEMO_MODE=false` di `.env.production.example`), cek `environment(['local','testing'])`, blokir DB `sistem_informasi_tkit_production`, & cek `isAccountActive()` | `SecurityRegressionMatrixTest::test_production_blocks_demo_login...` (PASS) |
 | **SEC-03C** | Low | Header CSP, HSTS & batas Livewire temp upload | Tambah `object-src 'none'`, `Strict-Transport-Security` saat HTTPS, & batas `temporary_file_upload.rules` `10MB` tanpa merusak interaksi Alpine/Livewire maupun pesan penolakan `.xlsm` | `SecurityHeadersMiddleware`, `TeacherManagementCompleteSystemTest::test_36` (PASS) |
-| **SEC-03D** | Low | `can_manage_teachers` ada di `Guru::$fillable` | Dikeluarkan dari `$fillable`; hanya dapat di-set oleh Administrator via `forceFill` di `GuruManagementService` | `SecurityRegressionMatrixTest` (PASS) |
+| **SEC-03D** | Low | `can_manage_teachers` ada di `Guru::$fillable` & default skema `users.role` bernilai `'admin'` | Dikeluarkan dari `$fillable`; hanya dapat di-set oleh Administrator via `forceFill` di `GuruManagementService`; default `User::booted()` & kolom `users.role` dikeraskan ke `'wali_murid'` | `SecurityRegressionMatrixTest` & `MentorAuditRemediationTest` (PASS) |
 
 ---
 
@@ -29,7 +29,7 @@
   - Guru A akses `/laporan/guru` & `/gurus-pdf` -> **`403 Forbidden`**
   - Wali A lihat/cetak Rapor Anak B, ajukan Surat Izin untuk Anak B (`WaliMuridAction::kirimIzin`), atau hapus Notifikasi Wali B -> **`403 Forbidden`**
   - Pengunjung mengirim `role=admin` saat `/register` atau mengisi `can_manage_teachers=true` via `$fillable` -> **Ditolak (`ValidationException` / diabaikan `$fillable`)**
-  - Guru biasa & Guru Delegasi mengakses rute Admin eksklusif (`setup.index`, `kelas.promosi`, `kategori-kegiatan.index`, `system.audit`, `settings.index`, `wali-management.index`) -> **Ditolak (`403 Forbidden` / redirect blokir)**
+  - Guru biasa & Guru Delegasi (`can_manage_teachers`) mengakses rute Admin eksklusif (`setup.index`, `kelas.promosi`, `kategori-kegiatan.index`, `system.audit`, `settings.index`, `wali-management.index`) -> **Ditolak (`403 Forbidden` / redirect blokir); Guru Delegasi tetap dapat mengelola `/gurus*` & `/pengumuman`**
   - Guru berstatus `arsip` mengakses endpoint terproteksi -> **Sesi diinvalidasi & diarahkan keluar ke `/login`**
   - Upload berkas `.php` (disamarkan ke input foto) & macro `.xlsm` -> **Ditolak dengan pesan validasi eksplisit**
   - `composer audit` & `npm audit` -> **`0` advisory kerentanan diketahui**, Repo Doctor -> **`0` temuan deterministik**.

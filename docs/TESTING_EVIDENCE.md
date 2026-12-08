@@ -12,8 +12,8 @@ php -d memory_limit=512M artisan test
 ```
 **Hasil Terobservasi Pasca Perubahan Kode Terakhir:**
 - **Tests:** **`419 passed, 0 failed, 0 skipped`**
-- **Assertions:** **`2.045 assertions`**
-- **Durasi:** `98.23s`
+- **Assertions:** **`2.049 assertions`**
+- **Durasi:** `202.35s`
 - **Rincian Penambahan Test Baru pada Remediasi Mentor:**
   - **7 File Unit Test (`tests/Unit/`):**
     - `ExampleTest.php` (`1` test)
@@ -24,7 +24,7 @@ php -d memory_limit=512M artisan test
     - `ReportServiceTest.php` (`2` tests — normalisasi/varian semester & resolusi dependensi `ReportService`/`AssessmentService`)
     - `SemesterRangeHelperTest.php` (`2` tests — kalkulasi rentang tanggal Semester 1/2 baik tanggal eksplisit maupun fallback pola tahun)
   - **2 File Feature & Security Regression Baru (`tests/Feature/`):**
-    - `MentorAuditRemediationTest.php` (`7` skenario komprehensif mencakup BUG-01..BUG-07, PB-02..PB-04, F-32 Jadwal CRUD, Kelas Promosi, KategoriKegiatan, AuditMonitor, dan F-33 Settings/SMTP)
+    - `MentorAuditRemediationTest.php` (`7` skenario komprehensif mencakup BUG-01..BUG-07, PB-02..PB-04, F-32 Jadwal CRUD, Kelas Promosi, KategoriKegiatan, AuditMonitor, render `/pengumuman` tanpa bocor draf, default `users.role = 'wali_murid'`, dan F-33 Settings/SMTP)
     - `SecurityRegressionMatrixTest.php` (`4` skenario matriks peran negatif: IDOR lintas kelas Guru, isolasi lintas anak Wali, eskalasi mass assignment `role`/`can_manage_teachers`, akun guru arsip, routes khusus Admin, produksi demo-login `404`, health check `403`, dan upload berbahaya `.php`)
 
 ---
@@ -42,8 +42,9 @@ Dijalankan langsung pada `sistem_informasi_tkit_testing`:
 
 | Pemeriksaan | Perintah | Hasil Aktual |
 |---|---|---|
-| **Syntax PHP** | `php -l` pada seluruh 131 file PHP termodifikasi | **PASS** (`0` syntax error) |
-| **PSR-12 Code Style** | `.\vendor\bin\phpcs.bat -s` | **PASS** (`0` errors) |
+| **Syntax PHP** | `php -l` pada seluruh 270 file PHP proyek | **PASS** (`0` syntax error) |
+| **PSR-12 Code Style** | `.\vendor\bin\phpcs.bat --standard="d:\ProjectTKIT\sistem-informasi-tkit\phpcs.xml" -s` & perbaikan path absolut `.vscode/settings.json` | **PASS** (`0` errors, `3.83s`) |
+| **Verifikasi Non-Breeze** | Cek `composer.json`, `composer.lock`, `app/`, & `routes/` | **PASS** (`0` Laravel Breeze package/controller) |
 | **Composer Manifest** | `composer validate --strict` | **PASS** (`./composer.json is valid`) |
 | **Composer Vulnerability** | `composer audit` | **PASS** (`No security vulnerability advisories found`) |
 | **NPM Vulnerability** | `npm audit --audit-level=moderate` | **PASS** (`found 0 vulnerabilities`) |
@@ -58,6 +59,6 @@ Dijalankan langsung pada `sistem_informasi_tkit_testing`:
 
 > **Kejujuran Alat:** Subagent Chrome DevTools MCP gagal terhubung ke browser pengguna karena fitur *remote debugging* Chrome (`DevToolsActivePort`) belum diaktifkan oleh pengguna. Sebagai pengganti pengujian browser interaktif nyata, dijalankan verifikasi E2E langsung menggunakan biner lokal **Chromium 1248** melalui paket sementara `playwright-core` terhadap server Laravel `http://127.0.0.1:8012` (berjalan di database testing terisolasi):
 
-- **Total Alur Diuji (Guest, Admin, Guru, Wali Murid):** **`40 / 40 PASS`** (`0 failedFlows`)
-- **Total Pengukuran Viewport (`320, 360, 390, 768, 1024, 1366, 1920` px):** **`31 / 31 PASS`** (`0` horizontal overflow)
-- **JS Runtime `pageerror` & HTTP Tak Terduga:** **`0`** *(1 pesan `console 403` yang tercatat memang berasal dari skenario uji negatif ketika Guru mencoba membuka `/pengaturan-sekolah` dan ditolak `HTTP 403`)*
+- **Total Alur Diuji (Guest, Admin, Guru, Guru dengan delegasi SDM, dan Wali Murid):** **`60 / 60 PASS`** (`0 failedFlows`)
+- **Total Pengukuran Viewport (`320, 360, 390, 768, 1024, 1366, 1920` px):** **`33 / 33 PASS`** (`0` horizontal overflow)
+- **JS Runtime `pageerror` & HTTP Tak Terduga:** **`0`** *(uji negatif `403` untuk role `Guru`, `DelegatedGuru` pada `/setup-sekolah`, `/pengaturan-sekolah`, `/audit-monitoring`, `/kelas-promosi`, `/kategori-kegiatan`, dan `Wali` tercatat terduga sesuai kontrak kebijakan akses)*

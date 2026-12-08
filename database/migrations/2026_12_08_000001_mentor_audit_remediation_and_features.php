@@ -17,6 +17,11 @@ return new class extends Migration
             DB::statement("ALTER TABLE `kelas` MODIFY COLUMN `tingkat` VARCHAR(30) NULL DEFAULT 'TK-A'");
         }
 
+        // 1b. Pastikan default users.role selalu least-privilege ('wali_murid', bukan 'admin')
+        if ($isMysqlFamily && Schema::hasTable('users') && Schema::hasColumn('users', 'role')) {
+            DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` VARCHAR(255) NOT NULL DEFAULT 'wali_murid'");
+        }
+
         // 2. Kolom persetujuan surat izin pada absensis (pending / approved / rejected)
         if (Schema::hasTable('absensis')) {
             Schema::table('absensis', function (Blueprint $table) {

@@ -53,8 +53,80 @@ class TahunAjaran extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active'));
-        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active'));
+        static::saved(fn () => static::flushActiveCache());
+        static::deleted(fn () => static::flushActiveCache());
+    }
+
+    public static function flushActiveCache(): void
+    {
+        try {
+            \Illuminate\Support\Facades\Cache::forget('tahun_ajaran_active');
+            \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1');
+        } catch (\Throwable) {
+            // Ignore cache driver exceptions during bootstrap/CLI
+        }
+    }
+
+    /**
+     * Hitung rentang tanggal Semester 1 / 2 secara terpusat & deterministik.
+     *
+     * @return array{start: \Illuminate\Support\Carbon, end: \Illuminate\Support\Carbon, start_date: string, end_date: string, semester: string}|null
+     */
+    public function getSemesterDateRange(string $semester): ?array
+    {
+        $normalized = in_array(strtolower(trim($semester)), ['2', 'genap', 'ii', 'semester 2'], true) ? '2' : '1';
+
+        if ($this->tanggal_mulai && $this->tanggal_selesai) {
+            $start = $this->tanggal_mulai->copy()->startOfDay();
+            $end = $this->tanggal_selesai->copy()->endOfDay();
+            if ($end->lt($start)) {
+                [$start, $end] = [$end->copy()->startOfDay(), $start->copy()->endOfDay()];
+            }
+
+            $diffDays = (int) $start->diffInDays($end);
+            if ($diffDays < 1) {
+                return [
+                    'start' => $start,
+                    'end' => $end,
+                    'start_date' => $start->toDateString(),
+                    'end_date' => $end->toDateString(),
+                    'semester' => $normalized,
+                ];
+            }
+
+            $midPoint = $start->copy()->addDays((int) floor($diffDays / 2))->endOfDay();
+            $semStart = $normalized === '1' ? $start : $midPoint->copy()->addDay()->startOfDay();
+            $semEnd = $normalized === '1' ? $midPoint : $end;
+
+            return [
+                'start' => $semStart,
+                'end' => $semEnd,
+                'start_date' => $semStart->toDateString(),
+                'end_date' => $semEnd->toDateString(),
+                'semester' => $normalized,
+            ];
+        }
+
+        if (preg_match('/^(\d{4})\s*\/\s*(\d{4})$/', trim((string) $this->nama), $matches)) {
+            $y1 = (int) $matches[1];
+            $y2 = max($y1, (int) $matches[2]);
+            $semStart = $normalized === '1'
+                ? \Illuminate\Support\Carbon::create($y1, 7, 1)->startOfDay()
+                : \Illuminate\Support\Carbon::create($y2, 1, 1)->startOfDay();
+            $semEnd = $normalized === '1'
+                ? \Illuminate\Support\Carbon::create($y1, 12, 31)->endOfDay()
+                : \Illuminate\Support\Carbon::create($y2, 6, 30)->endOfDay();
+
+            return [
+                'start' => $semStart,
+                'end' => $semEnd,
+                'start_date' => $semStart->toDateString(),
+                'end_date' => $semEnd->toDateString(),
+                'semester' => $normalized,
+            ];
+        }
+
+        return null;
     }
 
     public static function active(): ?self

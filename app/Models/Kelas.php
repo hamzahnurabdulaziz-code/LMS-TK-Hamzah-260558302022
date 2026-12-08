@@ -21,6 +21,8 @@ class Kelas extends Model
 
     protected $table = 'kelas';
 
+    public const DEFAULT_LEVELS = ['KB', 'TK-A', 'TK-B', 'Umum'];
+
     protected $fillable = [
         'nama_kelas',
         'tingkat',
@@ -172,18 +174,51 @@ class Kelas extends Model
     }
 
     /**
-     * Kembalikan daftar kelas_id yang diampu user jika non-admin Guru, atau null untuk Admin (akses penuh).
+     * Daftar tingkat kelas kanonik yang diizinkan (menggabungkan konfigurasi sekolah & tingkat dinamis yang sudah ada).
+     *
+     * @return array<int, string>
+     */
+    public static function allowedLevels(bool $includeExistingDynamic = true): array
+    {
+        $configured = config('school.class_levels', self::DEFAULT_LEVELS);
+        $levels = is_array($configured) && !empty($configured) ? $configured : self::DEFAULT_LEVELS;
+
+        if ($includeExistingDynamic) {
+            try {
+                $existing = static::query()
+                    ->whereNotNull('tingkat')
+                    ->where('tingkat', '!=', '')
+                    ->distinct()
+                    ->pluck('tingkat')
+                    ->all();
+                $levels = array_values(array_unique(array_merge($levels, $existing)));
+            } catch (\Throwable) {
+                // Ignore if table does not exist during early migration
+            }
+        }
+
+        return $levels;
+    }
+
+    /**
+     * Kembalikan daftar kelas_id yang diampu user jika non-admin Guru, atau null untuk Admin aktif (akses penuh).
      *
      * @return array<int, int>|null
      */
     public static function authorizedIdsFor(?User $user): ?array
     {
-        if (!$user || $user->isAdmin()) {
+        if (!$user || !$user->isAccountActive()) {
+            return [];
+        }
+
+        if ($user->isAdmin()) {
             return null;
         }
 
-        return $user->guru
-            ? $user->guru->kelasAmpuan()->pluck('id')->map(fn ($id) => (int) $id)->all()
-            : [];
+        if (!$user->isGuru() || !$user->guru || !$user->guru->isActive()) {
+            return [];
+        }
+
+        return $user->guru->kelasAmpuan()->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 }

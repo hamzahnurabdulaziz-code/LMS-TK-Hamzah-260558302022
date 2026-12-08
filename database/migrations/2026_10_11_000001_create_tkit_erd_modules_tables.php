@@ -87,7 +87,7 @@ return new class extends Migration
                 $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
                 $table->string('judul');
                 $table->text('isi');
-                $table->date('tanggal_publish')->default(now());
+                $table->date('tanggal_publish')->nullable();
                 $table->string('kategori')->default('Umum'); // Umum, Akademik, Kegiatan, Parenting
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();

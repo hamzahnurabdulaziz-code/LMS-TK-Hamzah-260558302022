@@ -52,7 +52,7 @@ return new class extends Migration
         if (!Schema::hasTable($table)) {
             return;
         }
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $exists = DB::select(
                 'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
                 [$table, $indexName]
@@ -69,7 +69,7 @@ return new class extends Migration
         if (!Schema::hasTable($table)) {
             return;
         }
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $exists = DB::select(
                 'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
                 [$table, $indexName]

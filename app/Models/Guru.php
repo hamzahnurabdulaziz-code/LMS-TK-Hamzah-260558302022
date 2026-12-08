@@ -58,8 +58,32 @@ class Guru extends Model
         'alasan_nonaktif',
         'tanggal_nonaktif',
         'is_active',
-        'can_manage_teachers',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Guru $guru): void {
+            if (!empty($guru->no_hp) && empty($guru->no_telepon)) {
+                $guru->no_telepon = $guru->no_hp;
+            } elseif (!empty($guru->no_telepon) && (empty($guru->no_hp) || $guru->isDirty('no_telepon'))) {
+                if (!$guru->isDirty('no_hp')) {
+                    $guru->no_hp = $guru->no_telepon;
+                }
+            }
+
+            if ($guru->isDirty('status') && !$guru->isDirty('is_active')) {
+                $guru->is_active = ($guru->status === 'aktif');
+            } elseif ($guru->isDirty('is_active') && !$guru->isDirty('status')) {
+                if (!$guru->is_active && ($guru->status === 'aktif' || empty($guru->status))) {
+                    $guru->status = 'tidak_aktif';
+                } elseif ($guru->is_active && $guru->status === 'tidak_aktif') {
+                    $guru->status = 'aktif';
+                }
+            }
+        });
+        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1'));
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('sidebar_counts_v1'));
+    }
 
     protected function casts(): array
     {
@@ -96,9 +120,9 @@ class Guru extends Model
     /**
      * Cek apakah guru saat ini masih menjadi wali kelas aktif di tahun ajaran aktif.
      */
-    public function getActiveKelasAmpuan()
+    public function getActiveKelasAmpuan(?TahunAjaran $activeTa = null)
     {
-        $activeTa = TahunAjaran::active();
+        $activeTa = $activeTa ?? TahunAjaran::active();
 
         if ($this->relationLoaded('kelasAmpuan')) {
             return $this->kelasAmpuan

@@ -2,9 +2,6 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\Gate;
 use App\Models\Guru;
 use App\Models\Kegiatan;
 use App\Models\Kelas;
@@ -19,7 +16,14 @@ use App\Policies\PenilaianPolicy;
 use App\Policies\RaporPolicy;
 use App\Policies\SiswaPolicy;
 use App\Policies\TahunAjaranPolicy;
-use Illuminate\Support\Facades\Cache;
+use App\View\Composers\LayoutNavigationComposer;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -42,28 +46,33 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Siswa::class, SiswaPolicy::class);
         Gate::policy(TahunAjaran::class, TahunAjaranPolicy::class);
 
+        Gate::define('admin-only', static function (\App\Models\User $user): bool {
+            return $user->isAdmin() && $user->isAccountActive();
+        });
+
         Livewire::addPersistentMiddleware([
             \App\Http\Middleware\RoleMiddleware::class,
             \App\Http\Middleware\EnsureActiveAccountMiddleware::class,
+            \Illuminate\Auth\Middleware\Authorize::class,
         ]);
 
         // Aktifkan HTTPS saat request terdeteksi aman via TrustProxies atau domain tunnel pengembangan
         if (
-            request()->isSecure() ||
-            str_contains(request()->getHost(), 'lhr.life') ||
-            str_contains(request()->getHost(), 'trycloudflare.com')
+            request()->isSecure()
+            || str_contains(request()->getHost(), 'lhr.life')
+            || str_contains(request()->getHost(), 'trycloudflare.com')
         ) {
             URL::forceScheme('https');
         }
 
         // Kustomisasi Email Reset Password Ramah & Bernuansa Islami (Guru & Wali Murid)
-        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function (object $notifiable, string $token) {
+        ResetPassword::toMailUsing(function (object $notifiable, string $token) {
             $url = route('password.reset', [
                 'token' => $token,
                 'email' => $notifiable->getEmailForPasswordReset(),
             ]);
 
-            return (new \Illuminate\Notifications\Messages\MailMessage())
+            return (new MailMessage())
                 ->subject('Permintaan Reset Kata Sandi Akun - TKIT Al-Kautsar')
                 ->greeting("Assalamu'alaikum Warahmatullahi Wabarakatuh, " . ($notifiable->name ?? 'Pengguna'))
                 ->line('Kami menerima permintaan pengaturan ulang kata sandi untuk akun login Anda di Sistem Informasi Manajemen TKIT Al-Kautsar.')
@@ -74,8 +83,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Kustomisasi Email Verifikasi Akun Ramah & Bernuansa Islami
-        \Illuminate\Auth\Notifications\VerifyEmail::toMailUsing(function (object $notifiable, string $url) {
-            return (new \Illuminate\Notifications\Messages\MailMessage())
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url) {
+            return (new MailMessage())
                 ->subject('Verifikasi Alamat Email Akun - TKIT Al-Kautsar')
                 ->greeting("Assalamu'alaikum Warahmatullahi Wabarakatuh, " . ($notifiable->name ?? 'Pengguna'))
                 ->line('Terima kasih telah bergabung dengan Sistem Informasi Manajemen TKIT Al-Kautsar Kabupaten Bekasi.')
@@ -86,73 +95,12 @@ class AppServiceProvider extends ServiceProvider
                 ->salutation("Wassalamu'alaikum Warahmatullahi Wabarakatuh,\nTim Manajemen TKIT Al-Kautsar");
         });
 
-        view()->composer(['layouts.app', 'layouts.navigation'], function ($view) {
-            static $memoized = [];
-            $user = auth()->user();
-            $cacheKey = 'layout_' . ($user?->id ?? 'guest');
-
-            if (isset($memoized[$cacheKey])) {
-                $view->with($memoized[$cacheKey]);
-                return;
-            }
-
-            $unreadNotifCount = 0;
-            $headerNotifikasis = collect();
-
-            $sidebarCounts = ($user && !$user->isWaliMurid())
-                ? Cache::remember('sidebar_counts_v1', 120, function () {
-                    return [
-                        'guru' => Guru::count(),
-                        'siswa' => \App\Models\Siswa::count(),
-                        'perkembangan' => \App\Models\PerkembanganSiswa::count(),
-                        'pengumuman' => \App\Models\Pengumuman::count(),
-                        'kelas' => Kelas::count(),
-                        'tahun_ajaran' => TahunAjaran::count(),
-                        'kegiatan' => Kegiatan::count(),
-                    ];
-                })
-                : [];
-
-            $headerCacheKey = 'header_pengumuman_u_' . ($user?->id ?? 'guest') . '_' . ($user?->role ?? 'guest');
-            try {
-                $cachedHeaderRows = Cache::get($headerCacheKey);
-                if (is_array($cachedHeaderRows)) {
-                    $headerPengumumans = \App\Models\Pengumuman::hydrate($cachedHeaderRows);
-                } else {
-                    $pengumumanQuery = \App\Models\Pengumuman::query();
-                    $service = app(\App\Services\PengumumanService::class);
-                    $service->filterForUser($pengumumanQuery, $user);
-
-                    $headerPengumumans = $pengumumanQuery
-                        ->where('is_active', true)
-                        ->latest('tanggal_publish')
-                        ->take(4)
-                        ->get();
-
-                    Cache::put(
-                        $headerCacheKey,
-                        $headerPengumumans->map(fn ($item) => $item->getAttributes())->all(),
-                        60
-                    );
-                }
-            } catch (\Throwable) {
-                $headerPengumumans = collect();
-            }
-
-            if ($user) {
-                $notifQuery = \App\Models\Notifikasi::ownedBy($user);
-                $unreadNotifCount = (clone $notifQuery)->whereNull('dibaca_pada')->count();
-                $headerNotifikasis = $notifQuery->latest()->take(6)->get();
-            }
-
-            $payload = [
-                'sidebarCounts' => $sidebarCounts,
-                'headerPengumumans' => $headerPengumumans,
-                'unreadNotifCount' => $unreadNotifCount,
-                'headerNotifikasis' => $headerNotifikasis,
-            ];
-            $memoized[$cacheKey] = $payload;
-            $view->with($payload);
-        });
+        View::composer([
+            'layouts.app',
+            'layouts::app',
+            'layouts.navigation',
+            'layouts.partials.navbar',
+            'layouts.partials.notification-menu',
+        ], LayoutNavigationComposer::class);
     }
 }

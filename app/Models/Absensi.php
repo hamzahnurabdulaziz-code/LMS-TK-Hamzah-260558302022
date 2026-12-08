@@ -18,13 +18,23 @@ class Absensi extends Model
         'tanggal',
         'status_hadir',
         'keterangan',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+        'catatan_persetujuan',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal' => 'date',
+            'approved_at' => 'datetime',
         ];
+    }
+
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function siswa()

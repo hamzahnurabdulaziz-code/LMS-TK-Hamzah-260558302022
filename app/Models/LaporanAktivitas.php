@@ -15,6 +15,7 @@ class LaporanAktivitas extends Model
         'user_id',
         'tahun_ajaran_id',
         'jenis_laporan',
+        'tipe_aktivitas',
         'periode_mulai',
         'periode_selesai',
         'file_laporan',

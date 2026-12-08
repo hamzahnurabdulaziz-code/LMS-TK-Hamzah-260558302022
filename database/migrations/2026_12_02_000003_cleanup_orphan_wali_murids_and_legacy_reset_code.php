@@ -12,7 +12,7 @@ return new class extends Migration
         if (Schema::hasTable('wali_murids') && DB::table('wali_murids')->count() === 0) {
             $hasIncomingFk = false;
 
-            if (DB::getDriverName() === 'mysql') {
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
                 $refs = DB::select(
                     'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = ? LIMIT 1',
                     ['wali_murids']

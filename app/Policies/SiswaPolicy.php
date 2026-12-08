@@ -23,13 +23,14 @@ class SiswaPolicy
             return true;
         }
 
-        if ($user->isGuru() && $user->guru) {
+        if ($user->isGuru() && $user->guru && $user->guru->isActive()) {
             if ($siswa->kelas_id === null) {
-                return false;
+                return $user->canManageTeachers();
             }
             $siswa->loadMissing('kelasModel');
 
-            return (int) ($siswa->kelasModel?->wali_kelas_id ?? 0) === (int) $user->guru->id;
+            return $user->canManageTeachers()
+                || (int) ($siswa->kelasModel?->wali_kelas_id ?? 0) === (int) $user->guru->id;
         }
 
         return false;

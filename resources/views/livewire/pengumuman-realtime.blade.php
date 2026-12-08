@@ -122,7 +122,7 @@
                         </div>
 
                         <span class="text-[11px] text-slate-400 font-medium">
-                            {{ \Carbon\Carbon::parse($p->tanggal_publish)->translatedFormat('d M Y') }}
+                            {{ $p->tanggal_publish?->translatedFormat('d M Y') ?? 'Draf' }}
                         </span>
                     </div>
 

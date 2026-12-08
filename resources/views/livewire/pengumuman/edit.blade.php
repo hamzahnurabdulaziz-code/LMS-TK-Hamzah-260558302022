@@ -418,13 +418,28 @@
                     <button type="button" wire:click="closePreview" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
                 </div>
 
+                @php
+                    try {
+                        $previewPublishLabel = \Carbon\Carbon::parse($tanggalPublish ?: date('Y-m-d'))->translatedFormat('l, d F Y');
+                    } catch (\Throwable $e) {
+                        $previewPublishLabel = now()->translatedFormat('l, d F Y');
+                    }
+                    $previewKegiatanLabel = null;
+                    if (!empty($tanggal_kegiatan)) {
+                        try {
+                            $previewKegiatanLabel = \Carbon\Carbon::parse($tanggal_kegiatan)->translatedFormat('l, d F Y');
+                        } catch (\Throwable $e) {
+                            $previewKegiatanLabel = $tanggal_kegiatan;
+                        }
+                    }
+                @endphp
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-2">
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                             {{ $kategori }}
                         </span>
                         <span class="text-xs text-slate-400">
-                            {{ \Carbon\Carbon::parse($tanggalPublish ?: date('Y-m-d'))->translatedFormat('l, d F Y') }}
+                            {{ $previewPublishLabel }}
                         </span>
                     </div>
 
@@ -447,10 +462,10 @@
                         </p>
                     </div>
 
-                    @if($tanggal_kegiatan || $tempat_kegiatan)
+                    @if($previewKegiatanLabel || $tempat_kegiatan)
                         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                            @if($tanggal_kegiatan)
-                                <p><strong>📅 Tanggal:</strong> {{ \Carbon\Carbon::parse($tanggal_kegiatan)->translatedFormat('l, d F Y') }} {{ $waktu_kegiatan ? '• ' . $waktu_kegiatan : '' }}</p>
+                            @if($previewKegiatanLabel)
+                                <p><strong>📅 Tanggal:</strong> {{ $previewKegiatanLabel }} {{ $waktu_kegiatan ? '• ' . $waktu_kegiatan : '' }}</p>
                             @endif
                             @if($tempat_kegiatan)
                                 <p><strong>📍 Tempat:</strong> {{ $tempat_kegiatan }}</p>

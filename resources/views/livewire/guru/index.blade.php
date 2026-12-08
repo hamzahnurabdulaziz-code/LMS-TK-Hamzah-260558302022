@@ -140,8 +140,9 @@
 
     <!-- Main Card -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <!-- Single-Row Scrollable Status Tabs -->
-        <div role="tablist" aria-label="Filter status guru" class="px-5 pt-4 border-b border-slate-100 flex flex-nowrap items-center gap-2 overflow-x-auto">
+        <!-- Single-Row Scrollable Status Tabs with Mobile Scroll Hint -->
+        <div class="relative">
+            <div role="tablist" aria-label="Filter status guru" class="px-5 pt-4 pr-10 border-b border-slate-100 flex flex-nowrap items-center gap-2 overflow-x-auto scroll-smooth">
             <button type="button"
                     role="tab"
                     aria-selected="{{ $statusFilter === 'aktif' ? 'true' : 'false' }}"
@@ -174,6 +175,8 @@
                 <span>Semua Data</span>
                 <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700">{{ $totalGurus }}</span>
             </button>
+            </div>
+            <div aria-hidden="true" class="pointer-events-none sm:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent"></div>
         </div>
 
         <!-- Search & Multi-Filter Bar -->
@@ -318,7 +321,7 @@
                             </td>
                             <td class="py-3.5 px-4">
                                 <p class="font-medium text-slate-700">{{ $guru->jabatan ?? 'Tenaga Pengajar' }}</p>
-                                @php $activeClasses = $guru->getActiveKelasAmpuan(); @endphp
+                                @php $activeClasses = $guru->getActiveKelasAmpuan($activeTa ?? null); @endphp
                                 @if($activeClasses->isNotEmpty())
                                     <span class="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800 text-[10px] font-bold border border-teal-200">
                                         <span>🏫</span>

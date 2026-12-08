@@ -7,7 +7,7 @@
     <div class="mb-5 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
         <p class="font-bold">Pendaftaran Mandiri Wali Santri</p>
         <p class="mt-1 text-emerald-800 leading-relaxed">
-            Orang tua / Wali dapat mendaftar mandiri dengan mengisi nama ananda (atau memasukkan <strong>Kode Undangan</strong> opsional bila sudah menerima dari sekolah). Akun Tenaga Pendidik (Guru) tetap dibuat khusus oleh Administrator.
+            Orang tua / Wali dapat mendaftar mandiri dengan mengisi nama ananda atau memasukkan <strong>Kode Undangan</strong> dari sekolah. Penautan data anak diaktifkan setelah verifikasi email dan pencocokan bukti yang sah atau persetujuan Administrator. Akun Tenaga Pendidik (Guru) dibuat khusus oleh Administrator.
         </p>
     </div>
 
@@ -136,12 +136,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
                 <label for="no_hp" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Nomor WhatsApp / HP <span class="text-rose-500">*</span>
+                    Nomor WhatsApp / HP <span class="text-slate-400 font-normal normal-case">(Opsional)</span>
                 </label>
                 <input id="no_hp"
                        type="text"
                        wire:model="no_hp"
-                       required
                        placeholder="0812xxxx"
                        class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 @error('no_hp') border-rose-500 @enderror">
                 @error('no_hp') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -156,6 +155,7 @@
                         class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:ring-2 focus:ring-emerald-500">
                     <option value="Ayah">Ayah Kandung</option>
                     <option value="Ibu">Ibu Kandung</option>
+                    <option value="Orang Tua">Orang Tua</option>
                     <option value="Wali">Wali / Keluarga</option>
                 </select>
                 @error('hubungan') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -164,12 +164,11 @@
 
         <div>
             <label for="alamat" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Alamat Domisili <span class="text-rose-500">*</span>
+                Alamat Domisili <span class="text-slate-400 font-normal normal-case">(Opsional)</span>
             </label>
             <textarea id="alamat"
                       wire:model="alamat"
                       rows="2"
-                      required
                       placeholder="Alamat tempat tinggal lengkap..."
                       class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-emerald-500 @error('alamat') border-rose-500 @enderror"></textarea>
             @error('alamat') <p class="text-rose-500 text-[11px] mt-1">{{ $message }}</p> @enderror

@@ -140,6 +140,10 @@
                     </div>
 
                     <div class="flex items-center gap-2">
+                        <a href="{{ route('perkembangan.show', $p) }}"
+                           class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">
+                            Detail
+                        </a>
                         <a href="{{ route('perkembangan.edit', $p) }}"
                            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
                             Edit

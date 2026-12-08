@@ -31,7 +31,7 @@
                 @endif
 
                 <span class="text-xs text-slate-400">
-                    Dipublikasikan pada {{ \Carbon\Carbon::parse($pengumuman->tanggal_publish)->translatedFormat('l, d F Y') }}
+                    {{ $pengumuman->tanggal_publish ? 'Dipublikasikan pada ' . $pengumuman->tanggal_publish->translatedFormat('l, d F Y') : 'Belum dipublikasikan' }}
                 </span>
             </div>
 

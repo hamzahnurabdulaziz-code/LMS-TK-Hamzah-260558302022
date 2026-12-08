@@ -27,20 +27,28 @@
     @endif
 
     @if ($generatedInviteCode)
-        <div class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-900 space-y-1">
-            <p class="font-extrabold">Kode Undangan Opsional Berhasil Dibuat (Sekali Pakai):</p>
+        <div class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-900 space-y-2">
+            <p class="font-extrabold">Kode Undangan Opsional Berhasil Dibuat (Sekali Pakai — Berlaku 72 Jam):</p>
             <p class="font-mono text-base font-black tracking-widest text-emerald-800 select-all">{{ $generatedInviteCode }}</p>
-            <p class="text-[11px] text-emerald-700">Berikan kode ini kepada wali santri bila diperlukan untuk aktivasi langsung saat mendaftar.</p>
+            <div>
+                <label for="wali_mgmt_invite_url" class="block text-[11px] font-bold text-emerald-800 mb-1">Tautan Pendaftaran Langsung (Salin &amp; bagikan ke Wali Murid):</label>
+                <input id="wali_mgmt_invite_url"
+                       type="text"
+                       readonly
+                       value="{{ route('register', ['kode' => $generatedInviteCode]) }}"
+                       onclick="this.select()"
+                       class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 font-mono text-[11px] text-slate-700">
+            </div>
         </div>
     @endif
 
     <!-- Generator Kode Undangan Opsional -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Terbitkan Kode Undangan Opsional</h2>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Terbitkan &amp; Kelola Kode Undangan Opsional</h2>
         <form wire:submit="generateInvite" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
             <div>
-                <label class="block font-bold text-slate-600 mb-1">Santri Tujuan <span class="text-rose-500">*</span></label>
-                <select wire:model="inviteSiswaId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
+                <label for="inv_siswa_id" class="block font-bold text-slate-600 mb-1">Santri Tujuan <span class="text-rose-500">*</span></label>
+                <select id="inv_siswa_id" wire:model="inviteSiswaId" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                     <option value="">-- Pilih Santri Aktif --</option>
                     @foreach($siswaList as $s)
                         <option wire:key="inv-s-{{ $s->id }}" value="{{ $s->id }}">
@@ -51,13 +59,13 @@
                 @error('inviteSiswaId') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block font-bold text-slate-600 mb-1">Email Wali (Opsional Pengunci)</label>
-                <input type="email" wire:model="inviteEmail" placeholder="kosongkan untuk umum" class="w-full rounded-xl border border-slate-300 p-2.5">
+                <label for="inv_email" class="block font-bold text-slate-600 mb-1">Email Wali (Opsional Pengunci)</label>
+                <input id="inv_email" type="email" wire:model="inviteEmail" placeholder="kosongkan untuk umum" class="w-full rounded-xl border border-slate-300 p-2.5">
                 @error('inviteEmail') <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block font-bold text-slate-600 mb-1">Hubungan</label>
-                <select wire:model="inviteHubungan" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
+                <label for="inv_hubungan" class="block font-bold text-slate-600 mb-1">Hubungan</label>
+                <select id="inv_hubungan" wire:model="inviteHubungan" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
                     <option value="Ayah">Ayah</option>
                     <option value="Ibu">Ibu</option>
                     <option value="Wali">Wali</option>
@@ -68,6 +76,52 @@
                 + Buat Kode Undangan
             </button>
         </form>
+
+        @if(isset($recentInvites) && $recentInvites->isNotEmpty())
+            <div class="pt-3 border-t border-slate-100 space-y-2 text-xs">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Daftar Kode Undangan Terbaru ({{ $recentInvites->count() }})</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    @foreach($recentInvites as $inv)
+                        @php
+                            $isUsed = $inv->used_at !== null;
+                            $isRevoked = $inv->revoked_at !== null;
+                            $isExpired = !$isUsed && !$isRevoked && $inv->expires_at && $inv->expires_at->isPast();
+                            $statusLabel = $isUsed ? 'Digunakan' : ($isRevoked ? 'Dicabut' : ($isExpired ? 'Kedaluwarsa' : 'Aktif'));
+                            $statusClass = $isUsed
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : ($isRevoked || $isExpired ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-800');
+                        @endphp
+                        <div wire:key="mgmt-inv-{{ $inv->id }}" class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $statusClass }}">{{ $statusLabel }}</span>
+                                    <span class="font-bold text-slate-800 truncate">{{ $inv->siswa?->nama_lengkap ?? 'Santri' }}</span>
+                                    <span class="text-slate-400">({{ $inv->hubungan }})</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                                    {{ $inv->target_email ?: 'Tanpa kunci email' }}
+                                    @if($inv->expires_at)
+                                        • s/d {{ $inv->expires_at->translatedFormat('d M Y H:i') }}
+                                    @endif
+                                    @if($isUsed && $inv->usedBy)
+                                        • Dipakai: {{ $inv->usedBy->email }}
+                                    @endif
+                                </p>
+                            </div>
+                            @if(!$isUsed && !$isRevoked && !$isExpired)
+                                <button type="button"
+                                        wire:click="revokeInvite({{ $inv->id }})"
+                                        wire:confirm="Cabut kode undangan ini?"
+                                        wire:loading.attr="disabled"
+                                        class="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold hover:bg-rose-100 flex-shrink-0 cursor-pointer">
+                                    Cabut
+                                </button>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     </div>
 
     <!-- Filter & Search -->

@@ -13,7 +13,7 @@
                 <div class="mb-6 pb-4 border-b border-slate-200">
                     <h4 class="text-sm font-bold uppercase tracking-wider text-emerald-800 mb-4 flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                        Pas Foto Profil Santri (JPG / JPEG)
+                        Pas Foto Profil Santri (JPG / JPEG / PNG / WebP)
                     </h4>
                     <div class="flex items-center gap-6 p-4 rounded-xl bg-slate-50 border border-slate-200">
                         <div class="w-20 h-20 rounded-2xl bg-slate-200 border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-2xl flex-shrink-0 overflow-hidden">
@@ -24,9 +24,9 @@
                             @endif
                         </div>
                         <div class="flex-1">
-                            <input type="file" wire:model="foto_profil" name="foto_profil" id="fotoSiswaInput" accept=".jpg,.jpeg,image/jpeg"
+                            <input type="file" wire:model="foto_profil" name="foto_profil" id="fotoSiswaInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                    class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 transition">
-                            <p class="text-[11px] text-slate-400 mt-1">Format resmi yang diizinkan: <strong>.JPG / .JPEG</strong>, ukuran maksimal 2 MB.</p>
+                            <p class="text-[11px] text-slate-400 mt-1">Format resmi yang diizinkan: <strong>.JPG, .JPEG, .PNG, .WebP</strong>, ukuran maksimal 2 MB.</p>
                             @error('foto_profil') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                             @error('foto') <span class="text-xs text-rose-500 font-semibold">{{ $message }}</span> @enderror
                         </div>

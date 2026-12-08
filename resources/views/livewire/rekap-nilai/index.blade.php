@@ -94,14 +94,19 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto custom-scroll">
+            <div class="px-4 py-1.5 bg-amber-50/70 border-b border-amber-100 text-[11px] font-medium text-amber-800 sm:hidden flex items-center justify-between">
+                <span>Geser tabel ke samping untuk melihat seluruh kolom kegiatan</span>
+                <span aria-hidden="true">↔</span>
+            </div>
+
+            <div class="overflow-x-auto custom-scroll" tabindex="0" role="region" aria-label="Matriks Rekapitulasi Nilai Santri">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-100/75 text-[10px] font-extrabold uppercase text-slate-600">
-                            <th class="py-3 px-3 w-10 text-center">No</th>
-                            <th class="py-3 px-4 min-w-[160px] sticky left-0 bg-slate-100/95 z-10 shadow-xs">Nama Santri</th>
+                            <th scope="col" class="py-3 px-3 w-10 text-center">No</th>
+                            <th scope="col" class="py-3 px-4 min-w-[140px] sm:min-w-[180px] sm:sticky sm:left-0 bg-slate-100/95 sm:z-10 sm:shadow-xs">Nama Santri</th>
                             @foreach($kegiatans as $kg)
-                                <th wire:key="rekap-th-kegiatan-{{ $kg->id }}" class="py-3 px-3 text-center min-w-[120px]" title="{{ $kg->nama_kegiatan }}">
+                                <th scope="col" wire:key="rekap-th-kegiatan-{{ $kg->id }}" class="py-3 px-3 text-center min-w-[120px]" title="{{ $kg->nama_kegiatan }}">
                                     <div class="truncate max-w-[130px] font-bold text-slate-800">{{ $kg->nama_kegiatan }}</div>
                                     <div class="text-[9px] text-emerald-700 font-semibold truncate">{{ $kg->kategori?->nama_kategori }}</div>
                                 </th>
@@ -112,30 +117,49 @@
                         @foreach($siswas as $idx => $s)
                             <tr wire:key="rekap-siswa-{{ $s->id }}" class="hover:bg-slate-50/70 transition">
                                 <td class="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">{{ $idx + 1 }}</td>
-                                <td class="py-2.5 px-4 font-bold text-slate-800 sticky left-0 bg-white/95 z-10 shadow-xs whitespace-nowrap">
+                                <th scope="row" class="py-2.5 px-4 text-left font-bold text-slate-800 sm:sticky sm:left-0 bg-white/95 sm:z-10 sm:shadow-xs whitespace-nowrap">
                                     {{ $s->nama_lengkap }}
                                     <span class="block text-[10px] font-normal text-slate-400">NIS: {{ $s->nis }}</span>
-                                </td>
+                                </th>
                                 @foreach($kegiatans as $kg)
                                     @php
                                         $val = $matrix[$s->id][$kg->id] ?? 'Belum Dinilai';
                                     @endphp
                                     <td wire:key="rekap-cell-{{ $s->id }}-{{ $kg->id }}" class="py-2.5 px-3 text-center align-middle">
                                         @if($val === 'Belum Dinilai')
-                                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-50 text-gray-400 border border-gray-200/60">
+                                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-50 text-gray-400 border border-gray-200/60" aria-label="Belum dinilai">
                                                 -
                                             </span>
                                         @else
-                                            @php $skala = $val->skala_capaian; @endphp
-                                            @if($skala === 'BB')
-                                                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800" title="{{ $val->catatan_guru }}">BB</span>
-                                            @elseif($skala === 'MB')
-                                                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-sky-100 text-sky-800" title="{{ $val->catatan_guru }}">MB</span>
-                                            @elseif($skala === 'BSH')
-                                                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800" title="{{ $val->catatan_guru }}">BSH</span>
-                                            @elseif($skala === 'BSB')
-                                                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-purple-100 text-purple-800" title="{{ $val->catatan_guru }}">BSB</span>
-                                            @endif
+                                            @php
+                                                $skala = $val->skala_capaian;
+                                                $badgeStyle = match ($skala) {
+                                                    'BB' => 'bg-amber-100 text-amber-800',
+                                                    'MB' => 'bg-sky-100 text-sky-800',
+                                                    'BSH' => 'bg-emerald-100 text-emerald-800',
+                                                    'BSB' => 'bg-purple-100 text-purple-800',
+                                                    default => 'bg-slate-100 text-slate-700',
+                                                };
+                                            @endphp
+                                            <div x-data="{ openNote: false }" class="relative inline-block">
+                                                <button type="button"
+                                                        @if($val->catatan_guru)
+                                                            @click="openNote = !openNote"
+                                                            @click.outside="openNote = false"
+                                                            aria-label="{{ $skala }} - Lihat catatan guru"
+                                                        @endif
+                                                        title="{{ $val->catatan_guru }}"
+                                                        class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold {{ $badgeStyle }} {{ $val->catatan_guru ? 'cursor-pointer underline decoration-dotted underline-offset-2' : '' }}">
+                                                    {{ $skala }}
+                                                </button>
+                                                @if($val->catatan_guru)
+                                                    <div x-show="openNote"
+                                                         x-cloak
+                                                         class="absolute z-20 bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-48 p-2 rounded-xl bg-slate-900 text-white text-[10px] text-left shadow-lg pointer-events-none">
+                                                        {{ $val->catatan_guru }}
+                                                    </div>
+                                                @endif
+                                            </div>
                                         @endif
                                     </td>
                                 @endforeach

@@ -24,12 +24,19 @@
                 Cetak Rekap Siswa
             </a>
             @if(auth()->user()?->isAdmin())
+                <a href="{{ route('kelas.promosi') }}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-teal-700 font-bold text-xs hover:bg-teal-50 border border-teal-200 shadow-2xs transition">
+                    <span>🎓</span>
+                    <span>Kenaikan Kelas Massal</span>
+                </a>
+            @endif
+            @can('import', \App\Models\Siswa::class)
                 <a href="{{ route('siswa.import') }}"
                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50 border border-emerald-200 shadow-2xs transition">
                     <span>📥</span>
                     <span>Import Excel Santri</span>
                 </a>
-            @endif
+            @endcan
             @can('create', \App\Models\Siswa::class)
                 <a href="{{ route('siswa.create') }}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">

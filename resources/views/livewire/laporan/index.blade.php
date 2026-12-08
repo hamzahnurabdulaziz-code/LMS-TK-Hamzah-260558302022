@@ -17,6 +17,7 @@
     <!-- 4 LAPORAN CARDS -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <!-- 1. Laporan Data Guru -->
+        @if($canExportGuru ?? true)
         <div class="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs hover:border-blue-400 hover:shadow-md transition flex flex-col justify-between">
             <div>
                 <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xl mb-3">
@@ -41,6 +42,7 @@
                 </a>
             </div>
         </div>
+        @endif
 
         <!-- 2. Laporan Data Siswa -->
         <div class="rounded-3xl bg-white border border-slate-200/90 p-6 shadow-xs hover:border-emerald-400 hover:shadow-md transition flex flex-col justify-between">

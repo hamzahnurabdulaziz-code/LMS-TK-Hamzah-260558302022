@@ -23,15 +23,17 @@
             <span>3. Informasi Sekolah & FAQ</span>
         </button>
 
-        <button type="button"
-                wire:click="setTab('pengaturan')"
-                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 whitespace-nowrap {{ $activeTab === 'pengaturan' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' }}">
-            <span>⚙️</span>
-            <span>4. Pengaturan API Gemini</span>
-            @if($hasGemini)
-                <span class="w-2 h-2 rounded-full bg-emerald-300"></span>
-            @endif
-        </button>
+        @if(auth()->user()?->isAdmin())
+            <button type="button"
+                    wire:click="setTab('pengaturan')"
+                    class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 whitespace-nowrap {{ $activeTab === 'pengaturan' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' }}">
+                <span>⚙️</span>
+                <span>4. Pengaturan API Gemini</span>
+                @if($hasGemini)
+                    <span class="w-2 h-2 rounded-full bg-emerald-300"></span>
+                @endif
+            </button>
+        @endif
     </div>
 
     <!-- NOTIFICATION ALERTS -->
